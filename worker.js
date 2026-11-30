@@ -963,6 +963,10 @@ function routeDomain(request, url) {
     return redirect(`${url.origin}${renamedMatch[1]}${RENAMED[renamedMatch[2]]}${url.search}`);
   }
 
+  // Page supprimée (Voice of Freedom) → liste des artistes (301), dans chaque langue.
+  const removedMatch = path.match(/^(\/(?:en|es|it))?\/voice-of-freedom(\.html)?$/);
+  if (removedMatch) return redirect(`${url.origin}${removedMatch[1] || ""}/artistes`);
+
   // .fr : anciennes adresses en .html → adresse propre (301), pour ne garder qu'une URL par page dans Google.
   // Exclus : admin, agenda de groupe, vérification Google, pages boutique (gérées plus haut / sur le .store).
   if (
