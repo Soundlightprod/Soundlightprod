@@ -167,7 +167,7 @@
     return all.filter((c) => {
       if (!isMarque(c)) return false;
       if (vue === 'relance') { if (c.statut === 'perdu' || !c.date_relance || c.date_relance > today()) return false; }
-      else if (vue !== 'tous' && c.statut !== vue) return false;
+      else if (vue !== 'tous' && !(vue === 'prospect' && c.statut === 'perdu') && c.statut !== vue) return false; // un contact perdu reste un prospect
       if (filtreEtape && c.etape !== filtreEtape) return false;
       if (q) {
         const hay = [c.organisation, c.prenom, c.nom, c.ville, c.email, c.telephone, c.code_postal, c.evenement, c.categorie, c.source].join(' ').toLowerCase();
@@ -187,7 +187,7 @@
     const ca = pool.reduce((s, c) => s + (c.ca_accepte || 0), 0), enc = pool.reduce((s, c) => s + (c.devis_en_cours || 0), 0);
     const offEnc = pool.reduce((s, c) => s + (c.offres_en_cours || 0), 0);
     const kpi = (v, l) => `<div class="crm-kpi"><b>${v}</b><span>${l}</span></div>`;
-    $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect'), 'prospects') + kpi(n((c) => c.statut === 'client'), 'clients')
+    $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects') + kpi(n((c) => c.statut === 'client'), 'clients')
       + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente') + kpi(eur(enc) + ' <small>HT</small>', 'devis en attente') + kpi(eur(ca) + ' <small>HT</small>', 'devis acceptés');
     const segs = [['prospect', 'Prospects'], ['client', 'Clients'], ['relance', '⏰ À relancer (' + nLate + ')'], ['perdu', 'Perdus'], ['tous', 'Tous']];
     $('crmSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${vue === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
@@ -233,7 +233,7 @@
     };
     // affichage par catégories (sauf la vue « À relancer », triée par date de relance)
     const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
-    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Perdus']];
+    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Perdus (restent prospects : nouvelles offres possibles)']];
     const shown = rows.slice(0, 300);
     let html;
     if (vue === 'relance') html = shown.map(rowHtml).join('');
