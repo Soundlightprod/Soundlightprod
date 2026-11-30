@@ -407,6 +407,17 @@ export async function handleCrm(request, env, url, origin, json, cors) {
     }
   }
 
+  // GET /offres-liste : toutes les propositions commerciales (tous contacts) avec date d'événement, date d'envoi et PDF joint
+  if (path === "/offres-liste" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement,
+              c.id AS contact_id, c.organisation, c.prenom, c.nom, c.ville, c.code_postal, c.marque, c.statut AS contact_statut, c.date_evenement AS contact_date_evenement, c.evenement AS contact_evenement,
+              (SELECT f.id FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_id,
+              (SELECT f.nom FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_nom
+         FROM crm_offres o JOIN crm_contacts c ON c.id = o.contact_id ORDER BY o.id DESC LIMIT 2000`).all();
+    return json({ offres: results || [] }, 200, origin);
+  }
+
   // Propositions commerciales (envoyées avant le devis) : POST /contacts/:id/offres, PUT|DELETE /offres/:id
   if ((m = path.match(/^\/contacts\/(\d+)\/offres$/)) && method === "POST") {
     const id = +m[1];
