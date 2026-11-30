@@ -203,10 +203,11 @@
       const ra = isOaf(a) ? 2 : isDaf(a) ? 1 : 0, rb = isOaf(b) ? 2 : isDaf(b) ? 1 : 0;
       if (ra !== rb) return rb - ra; // « Devis à faire » toujours en tête
       if (vue === 'relance') return (a.date_relance || '').localeCompare(b.date_relance || '');
-      // nouvelles demandes en tête (la plus récente d'abord), puis les autres par ancienneté (les plus anciennes d'abord)
+      // nouvelles demandes en tête (la plus récente d'abord), puis les autres par dernier contact (le plus ancien d'abord)
       const na = isNouv(a), nb = isNouv(b);
       if (na !== nb) return na ? -1 : 1;
-      return na ? b.id - a.id : a.id - b.id;
+      if (na) return b.id - a.id;
+      return lastQ(a).localeCompare(lastQ(b)) || a.id - b.id; // dernier contact : du plus ancien au plus récent
     });
     const TL = (t) => (TYPES_J.find((x) => x[0] === t) || [0, t])[1];
     const offLines = (c) => { let l = []; try { l = c.offres_json ? JSON.parse(c.offres_json) : []; } catch (e) { l = []; }
