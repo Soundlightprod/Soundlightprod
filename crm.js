@@ -280,10 +280,11 @@ export async function handleCrm(request, env, url, origin, json, cors) {
 
   // GET /export?statut=prospect|client|all&etape=&dept=&ids=1,2,3&mark=1 : CSV prêt à importer dans Brevo
   if (path === "/export" && method === "GET") {
-    const where = ["email IS NOT NULL", "email != ''", "no_mailing = 0", "statut != 'perdu'"];
+    const where = ["email IS NOT NULL", "email != ''", "no_mailing = 0"]; // les contacts « perdus » restent des prospects : ils sont exportés pour de nouvelles offres
     const params = [];
     const st = url.searchParams.get("statut");
-    if (st === "prospect" || st === "client") { where.push("statut = ?"); params.push(st); }
+    if (st === "prospect") where.push("statut IN ('prospect','perdu')");
+    else if (st === "client") { where.push("statut = ?"); params.push(st); }
     const et = url.searchParams.get("etape");
     if (et && ETAPES.includes(et)) { where.push("etape = ?"); params.push(et); }
     if (url.searchParams.get("marque") === "digital") where.push("marque = 'digital'"); else if (url.searchParams.get("marque") === "slp") where.push("COALESCE(marque, 'slp') = 'slp'");
