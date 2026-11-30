@@ -6,20 +6,21 @@
 <title>Admin — SLP</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="admin-manifest.json?v=20261010">
-<meta name="theme-color" content="#0c0b10">
+<meta name="theme-color" content="#f5f6f8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("slp_theme")||"light"}catch(e){}</script>
 <link rel="icon" href="admin-icon-192.png?v=20261010">
 <link rel="apple-touch-icon" href="admin-icon-180.png?v=20261010">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SLP Admin">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700;800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;800&family=Space+Grotesk:wght@700;800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-  :root{ --ink:#0c0b10; --ink-2:#17151e; --paper:#f5f2ec; --muted:#9a93a6; --amber:#ffb238; --pink:#ff4d7d; --violet:#8b5cf6; --blue:#2f9bff; --line:rgba(255,255,255,0.1); }
+  :root{ --ink:#0c0b10; --ink-2:#17151e; --paper:#f5f2ec; --muted:#9a93a6; --amber:#ffb238; --pink:#ff4d7d; --violet:#8b5cf6; --blue:#2f9bff; --line:rgba(var(--tint),0.1); }
   *{box-sizing:border-box;}
   body{background:var(--ink); color:var(--paper); font-family:'Manrope',sans-serif; margin:0; padding:24px 16px;}
   h1{
@@ -51,6 +52,7 @@
   .btn-no{background:var(--pink); color:#fff;}
   .btn-info{background:var(--amber); color:var(--ink);}
   #app{display:none; width:100%; margin:0 auto;}
+  #app.on{display:block;}
   .empty{color:var(--muted); font-size:0.88rem; padding:16px 0;}
 
   .tabs{display:flex; gap:8px; border-bottom:1px solid var(--line); margin-bottom:30px; flex-wrap:wrap;}
@@ -94,7 +96,7 @@
   @media (min-width:900px){ .agenda-grid.as-list.vsem{display:grid !important; grid-template-columns:repeat(7,minmax(0,1fr)) !important;} .agenda-grid.as-list.vsem .agenda-day.lday{min-height:130px !important;} .agenda-grid.as-list.vsem .dispo-item{font-size:.68rem; padding:3px 6px;} }
   .agenda-nav{display:flex; align-items:center; gap:14px; margin-bottom:14px;}
   .agenda-nav button{background:var(--ink-2); color:var(--paper); border:1px solid var(--line); border-radius:8px; padding:6px 14px; cursor:pointer; font-family:'Manrope',sans-serif; font-size:0.9rem;}
-  .agenda-nav button:hover{border-color:rgba(255,255,255,0.3);}
+  .agenda-nav button:hover{border-color:rgba(var(--tint),0.3);}
   .agenda-month{font-family:'Space Grotesk',sans-serif; font-weight:800; font-size:1.05rem; text-transform:capitalize;}
   .agenda-grid{display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; margin-bottom:34px;}
   .agenda-dow{text-align:center; font-family:'JetBrains Mono',monospace; font-size:0.66rem; color:var(--muted); text-transform:uppercase; padding-bottom:6px; letter-spacing:0.04em;}
@@ -335,7 +337,7 @@
   .mt-site .db-spark{grid-column:1/-1; height:40px; margin-top:6px;}
   .mt-site .db-spark svg{width:100%; height:100%; grid-row:auto; display:block;}
   .mt-site.on{border-color:var(--amber);}
-  .mt-site .db-chip{align-self:start; font-size:.72rem; padding:3px 9px; border-radius:20px; background:rgba(255,255,255,.07); color:var(--muted); white-space:nowrap;}
+  .mt-site .db-chip{align-self:start; font-size:.72rem; padding:3px 9px; border-radius:20px; background:rgba(var(--tint),.07); color:var(--muted); white-space:nowrap;}
   .mt-site .db-chip.mt-up{background:rgba(110,231,160,.14);} .mt-site .db-chip.mt-down{background:rgba(255,77,125,.14);}
   .mt-site .mt-more{display:flex; justify-content:space-between;}
   #dbSiteSeg button, #dbDaysSeg button{background:var(--ink-2); border:1px solid var(--line); color:var(--muted); border-radius:100px; padding:7px 14px; font-size:.82rem; cursor:pointer; font-family:'Manrope',sans-serif; display:inline-flex; align-items:center; gap:7px;}
@@ -352,7 +354,7 @@
   #dbSiteSeg button i{display:inline-block; width:9px; height:9px; border-radius:50%;}
   .db-row{display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:7px 0; border-top:1px solid var(--line); font-size:.88rem;}
   .db-row:first-of-type{border-top:0;} .db-row .n{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;} .db-row .v{font-weight:700; color:var(--blue); font-variant-numeric:tabular-nums;}
-  .db-row .bar{grid-column:1/-1; height:4px; border-radius:2px; background:rgba(255,255,255,.07); overflow:hidden;} .db-row .bar i{display:block; height:100%; background:linear-gradient(90deg,#2f9bff,#8b5cf6);}
+  .db-row .bar{grid-column:1/-1; height:4px; border-radius:2px; background:rgba(var(--tint),.07); overflow:hidden;} .db-row .bar i{display:block; height:100%; background:linear-gradient(90deg,#2f9bff,#8b5cf6);}
   .db-tbl th{font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); text-align:right; font-weight:600; padding:8px 8px;} .db-tbl th:first-child,.db-tbl td:first-child{text-align:left;}
   .db-tbl td{white-space:nowrap; padding:9px 8px; text-align:right; font-variant-numeric:tabular-nums; border-top:1px solid var(--line);}
   .db-tbl td .m{display:block; height:3px; border-radius:2px; margin-top:4px; background:linear-gradient(90deg,#ffb238,#ff4d7d);}
@@ -361,20 +363,20 @@
   .ld-top{display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap;}
   .ld-top b{font-size:1.02rem;} .ld-when{color:var(--muted); font-size:.78rem;}
   .ld-heat{font-size:.72rem; padding:3px 10px; border-radius:20px; font-weight:700; margin-right:8px; white-space:nowrap;}
-  .ld-sub{color:var(--muted); font-size:.82rem;} .ld-msg{font-size:.88rem; line-height:1.45; background:rgba(255,255,255,.04); border-radius:10px; padding:8px 10px;}
-  .ld-chips{display:flex; flex-wrap:wrap; gap:6px;} .ld-chip{font-size:.72rem; padding:3px 9px; border-radius:20px; background:rgba(47,155,255,.14); color:var(--blue);} .ld-chip.act{background:rgba(255,77,125,.16); color:var(--pink); font-weight:700;} .ld-chip.pg{background:rgba(255,255,255,.07); color:var(--muted);}
+  .ld-sub{color:var(--muted); font-size:.82rem;} .ld-msg{font-size:.88rem; line-height:1.45; background:rgba(var(--tint),.04); border-radius:10px; padding:8px 10px;}
+  .ld-chips{display:flex; flex-wrap:wrap; gap:6px;} .ld-chip{font-size:.72rem; padding:3px 9px; border-radius:20px; background:rgba(47,155,255,.14); color:var(--blue);} .ld-chip.act{background:rgba(255,77,125,.16); color:var(--pink); font-weight:700;} .ld-chip.pg{background:rgba(var(--tint),.07); color:var(--muted);}
   .ld-act{display:flex; gap:8px; flex-wrap:wrap; margin-top:2px;} .ld-card.off{opacity:.65;}
   .ld-card a{color:var(--amber);}
   .db-tbl td.hot{color:var(--pink);} .db-tbl td:first-child{white-space:normal; text-transform:capitalize;}
 
   .mt-delta{font-size:.75rem; display:block;}
   .mt-g{display:grid; grid-template-columns:repeat(4,1fr); gap:12px;}
-  .mt-bar{display:flex; height:10px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.08); margin:10px 0 6px;}
+  .mt-bar{display:flex; height:10px; border-radius:99px; overflow:hidden; background:rgba(var(--tint),.08); margin:10px 0 6px;}
   .mt-bar span{display:block; height:100%;}
   .mt-legend{display:flex; gap:14px; flex-wrap:wrap; color:var(--muted); font-size:.78rem;}
   .mt-legend i{display:inline-block; width:.6rem; height:.6rem; border-radius:2px; margin-right:5px;}
   .mt-step{display:grid; grid-template-columns:9rem 1fr 3.2rem; gap:10px; align-items:center; font-size:.84rem; margin:5px 0;}
-  .mt-step .t{height:14px; border-radius:6px; background:rgba(255,255,255,.08); overflow:hidden;} .mt-step .f{height:100%; border-radius:6px;}
+  .mt-step .t{height:14px; border-radius:6px; background:rgba(var(--tint),.08); overflow:hidden;} .mt-step .f{height:100%; border-radius:6px;}
   .mt-step .v{text-align:right; font-variant-numeric:tabular-nums; font-weight:700;}
   .mt-pills{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
   .mt-pill{font-size:.75rem; padding:3px 10px; border-radius:99px; border:1px solid var(--line); color:var(--muted);}
@@ -425,7 +427,7 @@
 .agenda-dow{font-size:.62rem; letter-spacing:.08em; padding-bottom:4px;}
 
 .agenda-day{min-width:0; min-height:92px !important; padding:6px !important; gap:4px !important; border-radius:12px !important; transition:border-color .15s, background .15s;}
-.agenda-day:nth-child(7n),.agenda-day:nth-child(7n-1){background:rgba(255,255,255,.02);} /* week-ends légèrement teintés */
+.agenda-day:nth-child(7n),.agenda-day:nth-child(7n-1){background:rgba(var(--tint),.02);} /* week-ends légèrement teintés */
 .agenda-day.empty{background:transparent !important;}
 .agenda-day.today{background:rgba(255,184,0,.07) !important; box-shadow:0 0 0 1px var(--amber) inset;}
 .agenda-daynum{font-size:.7rem !important; font-weight:700; margin-bottom:2px;}
@@ -443,6 +445,7 @@
   .dispo-item .di-del{display:none;}
 }
 </style>
+<link rel="stylesheet" href="admin-theme.css?v=3">
 </head>
 <body>
 
@@ -463,12 +466,12 @@
 </div>
 
 <div id="app">
-  <div style="display:flex; align-items:center; gap:14px; margin-bottom:20px;">
-    <div style="background:#0c0b10; padding:8px 12px; border-radius:10px; flex-shrink:0;">
-      <img src="slp-logo-complet.png" alt="SLP" style="height:64px; width:auto; display:block;">
-    </div>
-    <h1 style="margin-bottom:0; flex:1;">Espace admin SLP</h1>
-    <button onclick="logout()" style="background:none; border:1px solid var(--line); color:var(--muted); border-radius:100px; padding:8px 16px; cursor:pointer; font-family:'Manrope',sans-serif; font-size:0.82rem; flex-shrink:0;">Déconnexion</button>
+  <div class="topbar">
+    <div class="tb-logo"><img src="slp-logo-complet.png" alt="SLP"></div>
+    <div><h1>Administration SLP</h1><span class="tb-sub">Sound Light Prod · Book My Band</span></div>
+    <span style="flex:1"></span>
+    <button class="tb-btn" id="themeBtn" onclick="toggleTheme()" title="Mode clair / sombre">🌙</button>
+    <button class="tb-btn" onclick="logout()">Déconnexion</button>
   </div>
 
   <div class="tabs">
@@ -1591,7 +1594,7 @@
   // ===== Tableau de bord : graphiques =====
   const DB_PAL = ['#ffb238', '#ff2d6f', '#38bdf8', '#a3e635', '#8b5cf6', '#2f9bff', '#fb923c', '#6ee7a0', '#9a93a6'];
   let dbSite = 'slp', dbDays = 1, dbOff = 0, dbLast = null, dbSeq = 0; const dbCharts = {};
-  const dbAx = { ticks:{ color:'#9a93a6', font:{ size:11 }, maxRotation:0, autoSkip:true }, grid:{ color:'rgba(255,255,255,.06)' } };
+  const dbAx = { ticks:{ color:'#9a93a6', font:{ size:11 }, maxRotation:0, autoSkip:true }, grid:{ color:'rgba(128,128,128,.2)' } };
   function dbMake(id, cfg){
     const c = document.getElementById(id); if (!c || typeof Chart === 'undefined') return;
     if (dbCharts[id]) dbCharts[id].destroy();
@@ -1876,7 +1879,7 @@
         datasets: ['slp', 'bmb', 'csa', 'store'].map((s) => ({ label: MT_SITES[s].nom, data: days.map((d) => val(s, d, 'impressions')), backgroundColor: MT_SITES[s].c, borderRadius: 3, stack: 'imp' })) },
       options: { maintainAspectRatio:false, plugins:{ legend:{ labels:{ color:'#9a93a6' } },
           tooltip:{ callbacks:{ afterLabel:(ctx) => `${val(['slp','bmb','csa','store'][ctx.datasetIndex], days[ctx.dataIndex], 'clics')} clic(s)` } } },
-        scales:{ x:{ stacked:true, ticks:{ color:'#9a93a6', maxRotation:0, autoSkipPadding:12 }, grid:{ display:false } }, y:{ stacked:true, ticks:{ color:'#9a93a6', precision:0 }, grid:{ color:'rgba(255,255,255,.06)' } } } }
+        scales:{ x:{ stacked:true, ticks:{ color:'#9a93a6', maxRotation:0, autoSkipPadding:12 }, grid:{ display:false } }, y:{ stacked:true, ticks:{ color:'#9a93a6', precision:0 }, grid:{ color:'rgba(128,128,128,.2)' } } } }
     });
 
     const tb = document.getElementById('mtRequetes'); tb.replaceChildren();
@@ -2122,33 +2125,43 @@
 
   // ---------- Navigation par rubriques ----------
   const NAV_GROUPS = [
-    { id:'planning', ico:'📅', nom:'Planning & agenda', c:'var(--violet)', tabs:['planning','events','agenda','history'] },
-    { id:'groupes',  ico:'🎸', nom:'Groupes',           c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino'] },
-    { id:'crm',      ico:'👥', nom:'Prospects & clients', c:'var(--pink)', tabs:['crm','crmprop'] },
-    { id:'clients',  ico:'📦', nom:'Commandes & chat',  c:'var(--pink)',   tabs:['orders','chat'] },
-    { id:'stats',    ico:'📊', nom:'Stats & visites',   c:'var(--amber)',  tabs:['visits'] },
-    { id:'famille',  ico:'👨‍👩‍👧', nom:'PERSO-Famille',     c:'var(--pink)',   tabs:['famille'] },
-    { id:'reglages', ico:'⚙️', nom:'Réglages',          c:'var(--violet)', tabs:['access','devices'] }
+    { id:'planning', sec:'Activité',         ico:'📅', nom:'Planning & agenda',   c:'var(--violet)', tabs:['planning','events','agenda','history'] },
+    { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino'] },
+    { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop'] },
+    { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes & chat',    c:'var(--pink)',   tabs:['orders','chat'] },
+    { id:'stats',    sec:'Suivi',            ico:'📊', nom:'Stats & visites',     c:'var(--amber)',  tabs:['visits'] },
+    { id:'famille',  sec:'Perso & réglages', ico:'👨‍👩‍👧', nom:'PERSO-Famille',       c:'var(--pink)',   tabs:['famille'] },
+    { id:'reglages', sec:'Perso & réglages', ico:'⚙️', nom:'Réglages',            c:'var(--violet)', tabs:['access','devices'] }
   ];
   function initNav(){
     const tabs = document.querySelector('.tabs');
     if (!tabs || document.getElementById('navMain')) return;
-    const main = document.createElement('div'); main.className = 'navmain'; main.id = 'navMain';
+    const main = document.createElement('nav'); main.className = 'navmain'; main.id = 'navMain';
     tabs.parentNode.insertBefore(main, tabs);
+    let lastSec = '';
     NAV_GROUPS.forEach(g => {
+      if (g.sec !== lastSec){ lastSec = g.sec; const l = document.createElement('div'); l.className = 'navsec'; l.textContent = g.sec; main.appendChild(l); }
       const sub = document.createElement('div'); sub.className = 'subgrp'; sub.id = 'sub-' + g.id; sub.style.setProperty('--gc', g.c);
       g.tabs.forEach(t => {
         const b = document.getElementById('tabBtn-' + t); if (!b) return;
-        const n = b.firstChild; if (n && n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/^\s*\d+\.\s*/, '');
+        const n = b.firstChild; if (n && n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/^\s*\d+[a-z]?\.\s*/, '').replace(/^[^\p{L}\p{N}]+/u, '');
         sub.appendChild(b);
       });
-      tabs.appendChild(sub);
       const bt = document.createElement('button'); bt.className = 'navgrp'; bt.id = 'navgrp-' + g.id; bt.style.setProperty('--gc', g.c);
-      bt.innerHTML = g.ico + ' ' + g.nom + (g.tabs.length > 1 ? ' <span class="ngc">' + g.tabs.length + '</span>' : '') + '<span class="ngdot"></span>';
+      bt.innerHTML = '<span>' + g.ico + '</span> ' + g.nom + '<span class="ngdot"></span>';
       bt.onclick = () => switchTab(g.tabs[0]);
-      main.appendChild(bt);
+      main.appendChild(bt); main.appendChild(sub);
     });
+    const foot = document.createElement('div'); foot.className = 'navfoot';
+    foot.innerHTML = '<a href="https://slp-stats.raspy-silence-d4c7.workers.dev" target="_blank" rel="noopener">↗ SuiviStats</a>';
+    main.appendChild(foot);
   }
+  function toggleTheme(){
+    const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('slp_theme', d); } catch(e){}
+    location.reload();
+  }
+  (function(){ const b = document.getElementById('themeBtn'); if (b) b.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; })();
   function updateNav(name){
     initNav();
     NAV_GROUPS.forEach(g => {
@@ -2381,7 +2394,7 @@
       if (!j.ok) return;
       const unread = j.threads.reduce((n,t) => n + (t.unread_admin||0), 0);
       const b = document.getElementById('chatBadge'); b.style.display = unread ? 'inline' : 'none'; b.textContent = unread; try { const d = document.querySelector('#navgrp-clients .ngdot'); if (d) d.style.display = unread ? 'inline-block' : 'none'; } catch(e){}
-      document.getElementById('chatList').innerHTML = j.threads.length ? j.threads.map(t => `<div onclick="chatOpen(${t.id})" style="cursor:pointer;padding:9px;border-radius:8px;margin-bottom:4px;${t.id===chatCur?'background:rgba(251,198,8,.15);':''}border:1px solid rgba(255,255,255,.1);">
+      document.getElementById('chatList').innerHTML = j.threads.length ? j.threads.map(t => `<div onclick="chatOpen(${t.id})" style="cursor:pointer;padding:9px;border-radius:8px;margin-bottom:4px;${t.id===chatCur?'background:rgba(251,198,8,.15);':''}border:1px solid rgba(var(--tint),.1);">
         <b>${chatEsc(t.name || 'Visiteur')}${t.city?' · '+chatEsc(t.city):''}</b>${t.unread_admin?` <span style="background:#FF0953;color:#fff;border-radius:10px;padding:0 6px;font-size:.72rem;">${t.unread_admin}</span>`:''}${t.status==='closed'?' <small>(close)</small>':''}
         <div style="font-size:.8rem;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.last_sender==='admin'?'Toi : ':''}${chatEsc(t.last_body||'')}</div></div>`).join('') : '<p style="padding:8px;opacity:.7;">Aucune conversation pour le moment.</p>';
       if (chatCur && unread) chatOpen(chatCur, true);
@@ -2402,7 +2415,7 @@
       if (moi) { if (m.tr) note = `Envoyé en ${langue || 'langue du visiteur'} : ${m.tr}`; else if (langue) note = '⚠️ Traduction indisponible : envoyé en français'; }
       else if (m.tr && m.tr !== m.body) note = `Original : ${m.body}`;
       else if (!m.tr && langue) note = '⚠️ Non traduit';
-      return `<div style="max-width:80%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;${moi?'align-self:flex-end;background:#FBC608;color:#0C0A14;':'align-self:flex-start;background:rgba(255,255,255,.12);'}">${chatEsc(texte)}${note?`<div style="font-size:.76rem;opacity:.7;margin-top:4px;">${chatEsc(note)}</div>`:''}<div style="font-size:.68rem;opacity:.6;">${chatEsc(m.created_at)}</div></div>`;
+      return `<div style="max-width:80%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;${moi?'align-self:flex-end;background:#FBC608;color:#0C0A14;':'align-self:flex-start;background:rgba(var(--tint),.12);'}">${chatEsc(texte)}${note?`<div style="font-size:.76rem;opacity:.7;margin-top:4px;">${chatEsc(note)}</div>`:''}<div style="font-size:.68rem;opacity:.6;">${chatEsc(m.created_at)}</div></div>`;
     }).join('');
     if (!keepScroll || j.messages.length !== chatLastCount) box.scrollTop = box.scrollHeight;
     chatLastCount = j.messages.length;
@@ -2559,7 +2572,7 @@
     localStorage.removeItem('slp_admin_token');
     sessionStorage.removeItem('slp_admin_token');
     token = '';
-    document.getElementById('app').style.display = 'none';
+    document.getElementById('app').classList.remove('on');
     document.getElementById('loginBox').style.display = 'block';
     document.getElementById('pwd').value = '';
   }
@@ -2595,7 +2608,7 @@
 
   async function showApp(){
     document.getElementById('loginBox').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
+    document.getElementById('app').classList.add('on');
     renderAgendaLegend();
     renderDispoLegend();
     onEventTypeChange();
@@ -2611,7 +2624,7 @@
 
   let lastStatsRefresh = 0;
   function refreshStats(){
-    if (!token || document.getElementById('app').style.display === 'none') return;
+    if (!token || !document.getElementById('app').classList.contains('on')) return;
     lastStatsRefresh = Date.now();
     try { loadMeteo(); } catch(e){}
     try { loadVisitsSummary(); } catch(e){}
@@ -4126,8 +4139,8 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            x: { ticks: { color: '#9a93a6' }, grid: { color: 'rgba(255,255,255,0.06)' } },
-            y: { beginAtZero: true, ticks: { color: '#9a93a6', precision: 0 }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            x: { ticks: { color: '#9a93a6' }, grid: { color: 'rgba(128,128,128,.2)' } },
+            y: { beginAtZero: true, ticks: { color: '#9a93a6', precision: 0 }, grid: { color: 'rgba(128,128,128,.2)' } },
           },
         },
       });
@@ -4494,7 +4507,7 @@
     navigator.serviceWorker.register('admin-sw.js').catch(() => {});
   }
 </script>
-<script src="admin-crm.js?v=27"></script>
+<script src="admin-crm.js?v=28"></script>
 
 </body>
 </html>

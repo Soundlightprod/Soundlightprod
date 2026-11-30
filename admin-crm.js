@@ -54,7 +54,7 @@
     #tab-crm .ag-leg{margin-left:auto;font-size:.8rem;color:var(--muted)}#tab-crm .ag-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px}
     #tab-crm .ag-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
     #tab-crm .ag-d{text-align:center;font-size:.78rem;color:var(--muted);padding:2px}
-    #tab-crm .ag-c{min-height:68px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+    #tab-crm .ag-c{min-height:68px;background:rgba(var(--tint),.03);border:1px solid var(--line);border-radius:8px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
     #tab-crm .ag-c.off{background:none;border-color:transparent}#tab-crm .ag-c.now{border-color:var(--amber)}
     #tab-crm .ag-n{font-size:.72rem;color:var(--muted)}
     #tab-crm .ag-e{display:block;background:var(--c);color:#10131c;border-radius:5px;padding:1px 4px;font-size:.72rem;font-weight:700;line-height:1.15;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -99,7 +99,7 @@
     #tab-crm .crm-badge.devis{background:#2f9bff;color:#04121f}
     #tab-crm .crm-badge.signe{background:#22c55e;color:#04180b}
     #tab-crm .crm-cat{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;padding:9px 14px;border-radius:10px;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1rem;cursor:pointer;user-select:none;background:var(--ink-2);border-left:6px solid var(--muted)}
-    #tab-crm .crm-cat b{background:rgba(255,255,255,.14);border-radius:100px;padding:1px 11px;font-size:.9rem}
+    #tab-crm .crm-cat b{background:rgba(var(--tint),.14);border-radius:100px;padding:1px 11px;font-size:.9rem}
     #tab-crm .crm-cat.nouv{border-color:var(--amber);color:var(--amber)}
     #tab-crm .crm-cat.opret{border-color:#a855f7;color:#d8b4fe;border-style:dashed}
     #tab-crm .crm-cat.dpret{border-color:#2f9bff;color:#b9dcff;border-style:dashed}
