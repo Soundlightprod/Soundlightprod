@@ -16,6 +16,7 @@
   var L = (path.match(/^\/(en|es|it)(\/|$)/) || [, 'fr'])[1];
   var T = {
     fr: {
+      invite: 'Un membre de l’équipe SLP est disponible pour discuter en ligne.', inviteGo: 'Discuter maintenant',
       open: 'Ouvrir le chat', close: 'Fermer', title: 'SLP', sub: 'Réponse sous 24 h', teaser: 'Une question ? Nous sommes à votre écoute.', call: 'Appeler', wa: 'WhatsApp', sending: 'Envoi en cours…', fail: 'Votre demande n’a pas pu être envoyée. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.', badTel: 'Merci de vérifier votre numéro de téléphone, qui semble incomplet.', badMail: 'Merci de vérifier votre adresse email, qui semble incomplète.',
       hello: 'Bonjour et bienvenue chez Sound Light Prod. Afin de vous répondre au mieux, merci de nous indiquer vos coordonnées et votre demande.',
       f: ['Votre nom (et organisation)', 'Votre numéro de téléphone', 'Votre adresse email', 'Votre demande (date, commune, spectacle…)'],
@@ -30,6 +31,7 @@
       live: { send: 'Envoyer', online: 'Merci, votre message nous est bien parvenu. Nous vous répondons ici dans quelques instants. Si vous quittez la conversation avant notre réponse, nous vous recontacterons par téléphone ou par email.', ph: 'Écrivez votre message…', err: 'Votre message n’a pas pu être envoyé. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.' }
     },
     en: {
+      invite: 'A member of the SLP team is available to chat online.', inviteGo: 'Chat now',
       open: 'Open chat', close: 'Close', title: 'SLP', sub: 'Reply within 24 h', teaser: 'Any question? We are happy to help.', call: 'Call', wa: 'WhatsApp', sending: 'Sending…', fail: 'Your request could not be sent. Please try again, or call us on +33 6 31 94 96 53.', badTel: 'Please check your phone number, which appears to be incomplete.', badMail: 'Please check your email address, which appears to be incomplete.',
       hello: 'Hello and welcome to Sound Light Prod. So that we can best assist you, please share your contact details and your request.',
       f: ['Your name (and organisation)', 'Your phone number', 'Your email address', 'Your request (date, town, show…)'],
@@ -44,6 +46,7 @@
       live: { auto: 'Messages are translated automatically.', send: 'Send', online: 'Thank you, we have received your message. We will reply here in a few moments. If you leave the conversation before we reply, we will contact you by phone or email.', ph: 'Write your message…', err: 'Your message could not be sent. Please try again, or call us on +33 6 31 94 96 53.' }
     },
     es: {
+      invite: 'Un miembro del equipo de SLP está disponible para chatear en línea.', inviteGo: 'Chatear ahora',
       open: 'Abrir el chat', close: 'Cerrar', title: 'SLP', sub: 'Respuesta en 24 h', teaser: '¿Alguna pregunta? Estamos a su disposición.', call: 'Llamar', wa: 'WhatsApp', sending: 'Enviando…', fail: 'No se ha podido enviar su solicitud. Inténtelo de nuevo o llámenos al +33 6 31 94 96 53.', badTel: 'Le rogamos que revise su número de teléfono, que parece incompleto.', badMail: 'Le rogamos que revise su correo electrónico, que parece incompleto.',
       hello: 'Hola y bienvenido a Sound Light Prod. Para atenderle mejor, le rogamos que nos indique sus datos de contacto y su solicitud.',
       f: ['Su nombre (y organización)', 'Su número de teléfono', 'Su correo electrónico', 'Su solicitud (fecha, localidad, espectáculo…)'],
@@ -58,6 +61,7 @@
       live: { auto: 'Los mensajes se traducen automáticamente.', send: 'Enviar', online: 'Gracias, hemos recibido su mensaje. Le respondemos aquí en unos instantes. Si abandona la conversación antes de nuestra respuesta, le contactaremos por teléfono o por correo electrónico.', ph: 'Escriba su mensaje…', err: 'No se ha podido enviar su mensaje. Inténtelo de nuevo o llámenos al +33 6 31 94 96 53.' }
     },
     it: {
+      invite: 'Un membro del team SLP è disponibile a chattare online.', inviteGo: 'Chatta ora',
       open: 'Apri la chat', close: 'Chiudi', title: 'SLP', sub: 'Risposta entro 24 h', teaser: 'Ha una domanda? Siamo a sua disposizione.', call: 'Chiama', wa: 'WhatsApp', sending: 'Invio in corso…', fail: 'Non è stato possibile inviare la richiesta. Riprovi o ci chiami al +33 6 31 94 96 53.', badTel: 'La preghiamo di controllare il numero di telefono, che sembra incompleto.', badMail: 'La preghiamo di controllare l’indirizzo email, che sembra incompleto.',
       hello: 'Buongiorno e benvenuto in Sound Light Prod. Per risponderle al meglio, la preghiamo di indicarci i suoi recapiti e la sua richiesta.',
       f: ['Il suo nome (e organizzazione)', 'Il suo numero di telefono', 'Il suo indirizzo email', 'La sua richiesta (data, località, spettacolo…)'],
@@ -89,6 +93,11 @@
     '#slpc-btn{position:fixed;right:18px;bottom:18px;z-index:99990;width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(90deg,#FF0953,#FC8024 55%,#FBC608);box-shadow:0 8px 28px rgba(255,9,83,.38);display:flex;align-items:center;justify-content:center;transition:transform .18s}' +
     '#slpc-btn:hover{transform:scale(1.07)}#slpc-btn svg{width:26px;height:26px;fill:#0C0A14}' +
     '#slpc-tip{position:fixed;right:84px;bottom:30px;z-index:99990;background:#F7F5F0;color:#0C0A14;font:600 .85rem "Instrument Sans",system-ui,sans-serif;padding:10px 14px;border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.35);display:none;max-width:210px}' +
+    // Invitation « un membre de l'équipe est disponible » : affichée seulement si l'équipe est en ligne
+    '#slpc-inv{position:fixed;right:18px;bottom:88px;z-index:99990;width:300px;max-width:calc(100vw - 36px);box-sizing:border-box;background:#F7F5F0;color:#0C0A14;border-radius:18px;border-bottom-right-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.45);padding:14px 16px 16px;font:600 .92rem/1.4 "Instrument Sans",system-ui,sans-serif}' +
+    '#slpc-inv p{margin:0 30px 12px 0}#slpc-inv p::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#1FA855;margin-right:7px}' +
+    '#slpc-go{display:block;width:100%;border:0;border-radius:100px;padding:11px 14px;cursor:pointer;font:700 .9rem "Instrument Sans",system-ui,sans-serif;color:#0C0A14;background:linear-gradient(90deg,#FF0953,#FC8024 55%,#FBC608)}' +
+    '#slpc-no{position:absolute;top:6px;right:8px;background:none;border:0;color:#0C0A14;font-size:1.4rem;line-height:1;cursor:pointer;padding:5px 8px}' +
     '#slpc{position:fixed;right:18px;bottom:88px;z-index:99991;width:370px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 110px);background:#17142A;color:#F7F5F0;border-radius:20px;box-shadow:0 18px 60px rgba(0,0,0,.55);display:none;flex-direction:column;overflow:hidden;font:400 .92rem/1.45 "Instrument Sans",system-ui,sans-serif;border:1px solid rgba(247,245,240,.12)}' +
     '#slpc.on{display:flex}' +
     '#slpc-h{padding:14px 16px;background:#0C0A14;position:relative;display:flex;align-items:center;gap:10px}' +
@@ -116,7 +125,7 @@
     '@media(max-width:480px){#slpc{right:8px;left:8px;bottom:82px;width:auto;max-width:none;height:calc(100vh - 100px)}}' +
     // Téléphone : la barre de contact (.ctabar, ≤ 760 px) occupe le bas de l'écran → la bulle remonte au-dessus quand elle est affichée
     '#slpc-btn,#slpc-tip,#slpc{transition:bottom .3s ease,transform .18s}' +
-    '@media(max-width:760px){body:has(.ctabar.on) #slpc-btn{bottom:92px}body:has(.ctabar.on) #slpc-tip{bottom:104px}body:has(.ctabar.on) #slpc{bottom:160px;max-height:calc(100vh - 180px)}}' +
+    '@media(max-width:760px){body:has(.ctabar.on) #slpc-btn{bottom:92px}body:has(.ctabar.on) #slpc-tip{bottom:104px}body:has(.ctabar.on) #slpc{bottom:160px;max-height:calc(100vh - 180px)}body:has(.ctabar.on) #slpc-inv{bottom:162px}}' +
     // Ordinateur : bouton avec texte, plus visible qu'une simple icône (la bulle d'accueil devient inutile)
     '#slpc-btn .slpc-l{display:none}' +
     '@media(min-width:761px){#slpc-btn{width:auto;padding:0 22px 0 18px;gap:9px;border-radius:999px;font:700 .95rem "Instrument Sans",system-ui,sans-serif;color:#0C0A14}#slpc-btn .slpc-l{display:inline}#slpc-btn:hover{transform:translateY(-2px)}#slpc-tip{display:none!important}}' +
@@ -245,6 +254,7 @@
   var opened = false;
   function toggle(on) {
     box.classList.toggle('on', on); tip.style.display = 'none';
+    if (on) { markInvited(); hideInvite(); }
     if (on) refreshStatus();
     if (on && window.slpAS && window.slpAS.need) window.slpAS.need();
     if (on && !opened) { opened = true; track('chat'); if (tok) { say(t.back); live(); } else showForm(); }
@@ -255,6 +265,37 @@
   box.querySelector('#slpc-x').addEventListener('click', function () { toggle(false); btn.focus(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('on')) { toggle(false); btn.focus(); } });
   if (tok) pollNext();
+  /* ---- Invitation après 30 s de visite (temps cumulé d'une page à l'autre, onglet affiché), une fois par visite ---- */
+  var INVITE_MS = 30000, RETRY_MS = 60000, inv = null, invited = false, checking = false, vis = 0, nextTry = INVITE_MS, lastTick = Date.now(), invT = null;
+  try { invited = !!sessionStorage.getItem('slpc_inv'); vis = parseInt(sessionStorage.getItem('slpc_vis') || '0', 10) || 0; } catch (e) {}
+  nextTry = Math.max(INVITE_MS, vis + 1000);
+  function markInvited() { invited = true; clearInterval(invT); try { sessionStorage.setItem('slpc_inv', '1'); } catch (e) {} }
+  function hideInvite() { if (inv) { inv.remove(); inv = null; } }
+  function showInvite() {
+    markInvited(); tip.style.display = 'none';
+    inv = document.createElement('div'); inv.id = 'slpc-inv'; inv.setAttribute('role', 'status');
+    var p = document.createElement('p'); p.textContent = t.invite;
+    var go = document.createElement('button'); go.id = 'slpc-go'; go.type = 'button'; go.textContent = t.inviteGo;
+    var no = document.createElement('button'); no.id = 'slpc-no'; no.type = 'button'; no.textContent = '×'; no.setAttribute('aria-label', t.close);
+    go.addEventListener('click', function () { step('invitation-acceptee'); toggle(true); });
+    no.addEventListener('click', function () { step('invitation-fermee'); hideInvite(); });
+    inv.append(p, no, go); document.body.appendChild(inv);
+    step('invitation-affichee');
+  }
+  function inviteTick() {
+    var now = Date.now(), d = now - lastTick; lastTick = now;
+    if (document.visibilityState !== 'visible') return;
+    vis += Math.min(d, 2000); try { sessionStorage.setItem('slpc_vis', String(vis)); } catch (e) {}
+    if (invited || checking || tok || vis < nextTry || box.classList.contains('on')) return;
+    if (document.getElementById('slp-consent')) return; // le bandeau d'audience passe d'abord
+    checking = true; nextTry = vis + RETRY_MS;
+    api('/api/chat/status').then(function (j) {
+      checking = false;
+      if (j && j.ok && j.online && !invited && !box.classList.contains('on')) showInvite();
+    }, function () { checking = false; });
+  }
+  if (!invited && !tok) invT = setInterval(inviteTick, 1000);
+
   var seen = false; try { seen = sessionStorage.getItem('slpc_tip'); } catch (e) {}
   if (!seen) setTimeout(function () { if (!box.classList.contains('on')) { tip.style.display = 'block'; try { sessionStorage.setItem('slpc_tip', '1'); } catch (e) {} setTimeout(function () { tip.style.display = 'none'; }, 10000); } }, 5000);
 })();
