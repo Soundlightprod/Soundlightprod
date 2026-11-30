@@ -485,7 +485,8 @@
     <button class="tab-btn" id="tabBtn-chat" onclick="switchTab('chat')">11. 💬 Chat <span id="chatBadge" style="display:none;background:#FF0953;color:#fff;border-radius:10px;padding:0 7px;font-size:.75rem;margin-left:4px;"></span></button>
     <button class="tab-btn" id="tabBtn-supernova" onclick="switchTab('supernova')">12. 🌠 Supernova</button>
     <button class="tab-btn" id="tabBtn-bambino" onclick="switchTab('bambino')">15. 🎭 Bambino</button>
-    <button class="tab-btn" id="tabBtn-crm" onclick="switchTab('crm')">13. 👥 Prospects &amp; clients</button>
+    <button class="tab-btn" id="tabBtn-crm" onclick="switchTab('crm')">13. 👥 Liste des contacts</button>
+    <button class="tab-btn" id="tabBtn-crmprop" onclick="switchTab('crmprop')">📨 Propositions &amp; dates</button>
     <button class="tab-btn" id="tabBtn-famille" onclick="switchTab('famille')">14. 👨‍👩‍👧 PERSO-Famille</button>
   </div>
 
@@ -1248,6 +1249,7 @@
   <!-- ============ ONGLET 12 : SUPERNOVA (espace privé des musiciens) ============ -->
   <!-- ============ ONGLET 13 : PROSPECTS & CLIENTS (CRM) ============ -->
   <div class="tab-content" id="tab-crm"></div>
+  <div class="tab-content" id="tab-crmprop"></div>
 
   <div class="tab-content" id="tab-supernova">
     <h2>Supernova</h2>
@@ -2122,7 +2124,8 @@
   const NAV_GROUPS = [
     { id:'planning', ico:'📅', nom:'Planning & agenda', c:'var(--violet)', tabs:['planning','events','agenda','history'] },
     { id:'groupes',  ico:'🎸', nom:'Groupes',           c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino'] },
-    { id:'clients',  ico:'👥', nom:'Clients',           c:'var(--pink)',   tabs:['crm','orders','chat'] },
+    { id:'crm',      ico:'👥', nom:'Prospects & clients', c:'var(--pink)', tabs:['crm','crmprop'] },
+    { id:'clients',  ico:'📦', nom:'Commandes & chat',  c:'var(--pink)',   tabs:['orders','chat'] },
     { id:'stats',    ico:'📊', nom:'Stats & visites',   c:'var(--amber)',  tabs:['visits'] },
     { id:'famille',  ico:'👨‍👩‍👧', nom:'PERSO-Famille',     c:'var(--pink)',   tabs:['famille'] },
     { id:'reglages', ico:'⚙️', nom:'Réglages',          c:'var(--violet)', tabs:['access','devices'] }
@@ -2172,6 +2175,7 @@
     }
     if (name === 'groupview') renderGroupView();
     if (name === 'crm' && window.crmOpen) crmOpen();
+    if (name === 'crmprop' && window.crmPropOpen) crmPropOpen();
     if (name === 'supernova') { snEmbed(); snLoad(); }
     if (name === 'bambino') bbEmbed();
     if (name === 'famille') famLoad();
@@ -4490,7 +4494,7 @@
     navigator.serviceWorker.register('admin-sw.js').catch(() => {});
   }
 </script>
-<script src="admin-crm.js?v=25"></script>
+<script src="admin-crm.js?v=26"></script>
 
 </body>
 </html>

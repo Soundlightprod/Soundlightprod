@@ -612,6 +612,94 @@
     };
   }
 
+
+  // ===== Onglet « Propositions & dates » : tout ce qui est proposé, pour quel événement, et envoyé quand =====
+  let props = [], pSeg = 'suivre', pQ = '';
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const PST = { brouillon: ['À envoyer', '#f59e0b'], envoyee: ['Envoyée', '#a855f7'], acceptee: ['Acceptée', '#22c55e'], refusee: ['Refusée', '#ef4444'] };
+  const joursDepuis = (d) => (d ? Math.floor((Date.parse(today()) - Date.parse(d)) / 86400000) : null);
+  const dEvt = (o) => o.date_evenement || o.contact_date_evenement || '';
+  const lieu = (o) => o.organisation || o.ville || [o.prenom, o.nom].filter(Boolean).join(' ') || 'Sans nom';
+  function propStyle() {
+    if (document.getElementById('crmPropStyle')) return;
+    const s = document.createElement('style'); s.id = 'crmPropStyle';
+    s.textContent = `
+    #tab-crmprop .crm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+    #tab-crmprop .crm-kpi{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+    #tab-crmprop .crm-kpi b{font-family:'Space Grotesk',sans-serif;font-size:1.8rem;line-height:1.1;color:var(--paper)}
+    #tab-crmprop .crm-kpi b small{font-size:.9rem;color:var(--amber)}
+    #tab-crmprop .crm-kpi span{font-size:.95rem;color:var(--muted)}
+    #tab-crmprop .crm-seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+    #tab-crmprop .crm-seg .period-btn.on{background:var(--amber);color:#1b1300;border-color:var(--amber);font-weight:700}
+    #tab-crmprop input[type=search]{background:var(--ink-2);border:1px solid var(--line);color:var(--paper);border-radius:12px;padding:10px 14px;font-size:1rem}
+    #tab-crmprop .pm-h{margin:22px 0 8px;font-size:1.15rem;text-transform:capitalize;color:var(--amber);font-family:'Space Grotesk',sans-serif}
+    #tab-crmprop .pm-r{display:grid;grid-template-columns:120px 1.5fr 1.4fr 110px 190px 60px;gap:10px;align-items:center;padding:11px 14px;border:1px solid var(--line);border-left:4px solid var(--c,#888);border-radius:12px;background:var(--ink-2);margin-bottom:6px;cursor:pointer}
+    #tab-crmprop .pm-r:hover{background:var(--ink-3,#1c1f2a)}
+    #tab-crmprop .pm-r b{color:var(--paper)}
+    #tab-crmprop .pm-r small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+    #tab-crmprop .pm-d{font-family:'Space Grotesk',sans-serif;font-size:1.05rem}
+    #tab-crmprop .pm-m{text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--paper)}
+    #tab-crmprop .pm-st{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:700;color:#10131c;background:var(--c,#888)}
+    #tab-crmprop .pm-late{color:#ff6b6b;font-weight:700}
+    #tab-crmprop .pm-pdf{color:var(--blue);text-decoration:none;font-weight:700;text-align:center}
+    @media (max-width:820px){#tab-crmprop .pm-r{grid-template-columns:1fr 1fr}#tab-crmprop .pm-m{text-align:left}}`;
+    document.head.appendChild(s);
+  }
+  function propRender() {
+    const t = $('crmPropList'); if (!t) return;
+    const base = props.filter((o) => (o.marque || 'slp') === 'slp');
+    const enAtt = base.filter((o) => o.statut === 'brouillon' || o.statut === 'envoyee');
+    const seen = {}; let total = 0; // même événement = propositions au choix : un seul montant compté (le plus élevé), comme dans la liste des contacts
+    enAtt.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); seen[k] = Math.max(seen[k] || 0, o.montant_ht || 0); });
+    Object.values(seen).forEach((v) => { total += v; });
+    const aRelancer = base.filter((o) => o.statut === 'envoyee' && joursDepuis(o.date_envoi) >= 7).length;
+    const kpi = (v, l) => `<div class="crm-kpi"><b>${v}</b><span>${l}</span></div>`;
+    $('crmPropStats').innerHTML = kpi(base.filter((o) => o.statut === 'envoyee').length, 'envoyées, en attente de réponse') + kpi(base.filter((o) => o.statut === 'brouillon').length, 'prêtes / à envoyer')
+      + kpi(eur(total) + ' <small>HT</small>', 'montant en attente') + kpi(aRelancer, 'sans réponse depuis 7 jours et +') + kpi(base.filter((o) => o.statut === 'acceptee').length, 'acceptées');
+    const segs = [['suivre', 'En cours (' + enAtt.length + ')'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['toutes', 'Toutes (' + base.length + ')']];
+    $('crmPropSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${pSeg === k ? ' on' : ''}" data-s="${k}">${l}</button>`).join('');
+    $('crmPropSeg').querySelectorAll('button').forEach((b) => (b.onclick = () => { pSeg = b.dataset.s; propRender(); }));
+    const rows = base.filter((o) => (pSeg === 'toutes' ? true : pSeg === 'suivre' ? (o.statut === 'brouillon' || o.statut === 'envoyee') : o.statut === pSeg)
+      && (!pQ || [lieu(o), o.ville, o.objet, o.evenement, o.contact_evenement, o.ref].join(' ').toLowerCase().includes(pQ)))
+      .sort((a, b) => (dEvt(a) || '9999').localeCompare(dEvt(b) || '9999') || (a.date_envoi || '').localeCompare(b.date_envoi || '') || a.id - b.id);
+    if (!rows.length) { t.innerHTML = '<p class="vz-note">Aucune proposition dans cette vue.</p>'; return; }
+    let html = '', mois = null;
+    rows.forEach((o) => {
+      const d = dEvt(o), m = d ? MOIS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : "Date d'événement non renseignée";
+      if (m !== mois) { mois = m; html += `<h3 class="pm-h">${ce(m)}</h3>`; }
+      const [lbl, col] = PST[o.statut] || [o.statut, '#888'];
+      const j = o.statut === 'envoyee' ? joursDepuis(o.date_envoi) : null;
+      const sent = o.date_envoi ? 'envoyée le ' + fmtD(o.date_envoi) + (j != null && o.statut === 'envoyee' ? ` · <span class="${j >= 7 ? 'pm-late' : ''}">il y a ${j} j</span>` : '') : (o.statut === 'brouillon' ? 'pas encore envoyée' : '');
+      html += `<div class="pm-r" style="--c:${col}" data-c="${o.contact_id}">
+        <div class="pm-d">${d ? fmtD(d) : '—'}<small>${o.evenement || o.contact_evenement ? ce(o.evenement || o.contact_evenement) : 'événement'}</small></div>
+        <div><b>${ce(lieu(o))}</b>${o.ville && o.organisation ? `<small>${ce(o.ville)}</small>` : ''}</div>
+        <div>${ce(o.objet || o.ref || 'Proposition')}${o.ref && o.objet ? `<small>${ce(o.ref)}</small>` : ''}${o.complement ? `<small>${ce(o.complement)}</small>` : ''}</div>
+        <div class="pm-m">${o.montant_ht != null ? eur(o.montant_ht) + ' HT' : 'montant ?'}</div>
+        <div><span class="pm-st">${lbl}</span><small>${sent}</small></div>
+        <div>${o.pdf_id ? `<a class="pm-pdf" href="#" data-pdf="${o.pdf_id}" data-nom="${ce(o.pdf_nom)}">👁 PDF</a>` : ''}</div></div>`;
+    });
+    t.innerHTML = html;
+    t.querySelectorAll('.pm-r').forEach((r) => (r.onclick = () => openDetail(+r.dataset.c)));
+    t.querySelectorAll('[data-pdf]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); viewFile(a.dataset.pdf, a.dataset.nom); }));
+  }
+  async function propLoad() {
+    try { props = (await api('/offres-liste')).offres; propRender(); }
+    catch (e) { $('crmPropList').innerHTML = `<p class="vz-note">Erreur : ${ce(e.message)}</p>`; }
+  }
+  window.crmPropOpen = function () {
+    if (!ready) { build(); ready = true; load(); }
+    propStyle();
+    const t = $('tab-crmprop');
+    if (!$('crmPropList')) {
+      t.innerHTML = `<h2>Propositions & dates</h2>
+        <p class="vz-sub">Toutes les propositions commerciales : ce que tu proposes, pour quel événement (date), et quand elle a été envoyée. Classées par date d'événement ; clique sur une ligne pour ouvrir la fiche du contact.</p>
+        <div id="crmPropStats" class="crm-kpis"></div><div class="crm-seg" id="crmPropSeg"></div>
+        <input id="crmPropQ" type="search" placeholder="Rechercher (commune, événement, spectacle…)" style="width:100%;max-width:420px;margin:6px 0 4px"><div id="crmPropList"><p class="vz-note">Chargement…</p></div>`;
+      $('crmPropQ').oninput = (e) => { pQ = e.target.value.trim().toLowerCase(); propRender(); };
+    }
+    return propLoad();
+  };
+
   window.crmNew = function () { if (!ready) { build(); ready = true; } load(); openForm(null); };
   window.crmOpen = function () { if (!ready) { build(); ready = true; } return load(); };
   window.crmView = function (v) { vue = v; filtreEtape = ''; if (ready) render(); };
