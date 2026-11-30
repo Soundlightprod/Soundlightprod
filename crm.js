@@ -356,6 +356,10 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     } else if (b.statut === "perdu") {
       await env.DB.prepare("UPDATE crm_contacts SET statut = 'perdu', perdu_raison = ?, date_relance = NULL, maj_le = datetime('now') WHERE id = ?").bind(clean(b.raison, 200), id).run();
       await logEvent(env, id, "statut", "Classé perdu" + (b.raison ? ` : ${clean(b.raison, 200)}` : ""));
+      // Offre perdue : les propositions et devis encore ouverts sortent du planning (ils passent en « refusé »)
+      await env.DB.prepare("UPDATE crm_offres SET statut = 'refusee' WHERE contact_id = ? AND statut IN ('brouillon','envoyee')").bind(id).run();
+      const ouverts = (await env.DB.prepare("SELECT id FROM crm_devis WHERE contact_id = ? AND statut IN ('brouillon','envoye')").bind(id).all()).results || [];
+      for (const d of ouverts) { await env.DB.prepare("UPDATE crm_devis SET statut = 'refuse' WHERE id = ?").bind(d.id).run(); await syncAgenda(env, hooks, d.id); }
     } else {
       await env.DB.prepare("UPDATE crm_contacts SET statut = 'prospect', perdu_raison = NULL, maj_le = datetime('now') WHERE id = ?").bind(id).run();
       await logEvent(env, id, "statut", "Remis en prospect");
