@@ -445,7 +445,7 @@
   .dispo-item .di-del{display:none;}
 }
 </style>
-<link rel="stylesheet" href="admin-theme.css?v=3">
+<link rel="stylesheet" href="admin-theme.css?v=4">
 </head>
 <body>
 
@@ -2127,8 +2127,8 @@
   const NAV_GROUPS = [
     { id:'planning', sec:'Activité',         ico:'📅', nom:'Planning & agenda',   c:'var(--violet)', tabs:['planning','events','agenda','history'] },
     { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino'] },
-    { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop'] },
-    { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes & chat',    c:'var(--pink)',   tabs:['orders','chat'] },
+    { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop','chat'] },
+    { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes',    c:'var(--pink)',   tabs:['orders'] },
     { id:'stats',    sec:'Suivi',            ico:'📊', nom:'Stats & visites',     c:'var(--amber)',  tabs:['visits'] },
     { id:'famille',  sec:'Perso & réglages', ico:'👨‍👩‍👧', nom:'PERSO-Famille',       c:'var(--pink)',   tabs:['famille'] },
     { id:'reglages', sec:'Perso & réglages', ico:'⚙️', nom:'Réglages',            c:'var(--violet)', tabs:['access','devices'] }
@@ -2147,6 +2147,7 @@
         const n = b.firstChild; if (n && n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/^\s*\d+[a-z]?\.\s*/, '').replace(/^[^\p{L}\p{N}]+/u, '');
         sub.appendChild(b);
       });
+      if (g.id === 'stats'){ const a = document.createElement('a'); a.className = 'tab-btn'; a.href = 'https://slp-stats.raspy-silence-d4c7.workers.dev'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '↗ SuiviStats'; a.style.textDecoration = 'none'; sub.appendChild(a); }
       const bt = document.createElement('button'); bt.className = 'navgrp'; bt.id = 'navgrp-' + g.id; bt.style.setProperty('--gc', g.c);
       bt.innerHTML = '<span>' + g.ico + '</span> ' + g.nom + '<span class="ngdot"></span>';
       bt.onclick = () => switchTab(g.tabs[0]);
