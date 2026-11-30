@@ -90,6 +90,7 @@
     #tab-crm .crm-cat.nego{border-color:#ff7a1a;color:#ffb27a}
     #tab-crm .crm-cat.cours{border-color:#8b8aa0}
     #tab-crm .crm-cat.signe{border-color:#22c55e;color:#86efac}
+    #tab-crm .crm-cat.refus{border-color:#ff4d7d;color:#ffc2d3;border-style:dashed}
     #tab-crm .crm-cat.perdu{border-color:#ff4d7d;color:#ffc2d3}
     #tab-crm .crm-badge.nouv{background:var(--amber);color:#1b1300}
     #tab-crm .crm-badge.late{background:rgba(255,77,125,.3);color:#ffc2d3}
@@ -232,8 +233,8 @@
         </div></div>`;
     };
     // affichage par catégories (sauf la vue « À relancer », triée par date de relance)
-    const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
-    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Perdus (restent prospects : nouvelles offres possibles)']];
+    const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'refus' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
+    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['refus', '❌ Offres refusées (restent prospects)'], ['perdu', '✖ Perdus (restent prospects : nouvelles offres possibles)']];
     const shown = rows.slice(0, 300);
     let html;
     if (vue === 'relance') html = shown.map(rowHtml).join('');
