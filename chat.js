@@ -16,7 +16,7 @@
   var L = (path.match(/^\/(en|es|it)(\/|$)/) || [, 'fr'])[1];
   var T = {
     fr: {
-      invite: 'Un membre de l’équipe SLP est disponible pour discuter en ligne.', inviteGo: 'Discuter maintenant',
+      invite: 'Un membre de l’équipe SLP est en ligne : un vrai humain, ni robot ni IA 😉', inviteGo: 'Discuter maintenant',
       open: 'Ouvrir le chat', close: 'Fermer', title: 'SLP', sub: 'Réponse sous 24 h', teaser: 'Une question ? Nous sommes à votre écoute.', call: 'Appeler', wa: 'WhatsApp', sending: 'Envoi en cours…', fail: 'Votre demande n’a pas pu être envoyée. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.', badTel: 'Merci de vérifier votre numéro de téléphone, qui semble incomplet.', badMail: 'Merci de vérifier votre adresse email, qui semble incomplète.',
       hello: 'Bonjour et bienvenue chez Sound Light Prod. Afin de vous répondre au mieux, merci de nous indiquer vos coordonnées et votre demande.',
       f: ['Votre nom (et organisation)', 'Votre numéro de téléphone', 'Votre adresse email', 'Votre demande (date, commune, spectacle…)'],
@@ -31,7 +31,7 @@
       live: { send: 'Envoyer', online: 'Merci, votre message nous est bien parvenu. Nous vous répondons ici dans quelques instants. Si vous quittez la conversation avant notre réponse, nous vous recontacterons par téléphone ou par email.', ph: 'Écrivez votre message…', err: 'Votre message n’a pas pu être envoyé. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.' }
     },
     en: {
-      invite: 'A member of the SLP team is available to chat online.', inviteGo: 'Chat now',
+      invite: 'A member of the SLP team is online: a real human, no robot or AI 😉', inviteGo: 'Chat now',
       open: 'Open chat', close: 'Close', title: 'SLP', sub: 'Reply within 24 h', teaser: 'Any question? We are happy to help.', call: 'Call', wa: 'WhatsApp', sending: 'Sending…', fail: 'Your request could not be sent. Please try again, or call us on +33 6 31 94 96 53.', badTel: 'Please check your phone number, which appears to be incomplete.', badMail: 'Please check your email address, which appears to be incomplete.',
       hello: 'Hello and welcome to Sound Light Prod. So that we can best assist you, please share your contact details and your request.',
       f: ['Your name (and organisation)', 'Your phone number', 'Your email address', 'Your request (date, town, show…)'],
@@ -46,7 +46,7 @@
       live: { auto: 'Messages are translated automatically.', send: 'Send', online: 'Thank you, we have received your message. We will reply here in a few moments. If you leave the conversation before we reply, we will contact you by phone or email.', ph: 'Write your message…', err: 'Your message could not be sent. Please try again, or call us on +33 6 31 94 96 53.' }
     },
     es: {
-      invite: 'Un miembro del equipo de SLP está disponible para chatear en línea.', inviteGo: 'Chatear ahora',
+      invite: 'Un miembro del equipo de SLP está en línea: una persona de verdad, ni robot ni IA 😉', inviteGo: 'Chatear ahora',
       open: 'Abrir el chat', close: 'Cerrar', title: 'SLP', sub: 'Respuesta en 24 h', teaser: '¿Alguna pregunta? Estamos a su disposición.', call: 'Llamar', wa: 'WhatsApp', sending: 'Enviando…', fail: 'No se ha podido enviar su solicitud. Inténtelo de nuevo o llámenos al +33 6 31 94 96 53.', badTel: 'Le rogamos que revise su número de teléfono, que parece incompleto.', badMail: 'Le rogamos que revise su correo electrónico, que parece incompleto.',
       hello: 'Hola y bienvenido a Sound Light Prod. Para atenderle mejor, le rogamos que nos indique sus datos de contacto y su solicitud.',
       f: ['Su nombre (y organización)', 'Su número de teléfono', 'Su correo electrónico', 'Su solicitud (fecha, localidad, espectáculo…)'],
@@ -61,7 +61,7 @@
       live: { auto: 'Los mensajes se traducen automáticamente.', send: 'Enviar', online: 'Gracias, hemos recibido su mensaje. Le respondemos aquí en unos instantes. Si abandona la conversación antes de nuestra respuesta, le contactaremos por teléfono o por correo electrónico.', ph: 'Escriba su mensaje…', err: 'No se ha podido enviar su mensaje. Inténtelo de nuevo o llámenos al +33 6 31 94 96 53.' }
     },
     it: {
-      invite: 'Un membro del team SLP è disponibile a chattare online.', inviteGo: 'Chatta ora',
+      invite: 'Un membro del team SLP è online: una persona vera, né robot né IA 😉', inviteGo: 'Chatta ora',
       open: 'Apri la chat', close: 'Chiudi', title: 'SLP', sub: 'Risposta entro 24 h', teaser: 'Ha una domanda? Siamo a sua disposizione.', call: 'Chiama', wa: 'WhatsApp', sending: 'Invio in corso…', fail: 'Non è stato possibile inviare la richiesta. Riprovi o ci chiami al +33 6 31 94 96 53.', badTel: 'La preghiamo di controllare il numero di telefono, che sembra incompleto.', badMail: 'La preghiamo di controllare l’indirizzo email, che sembra incompleto.',
       hello: 'Buongiorno e benvenuto in Sound Light Prod. Per risponderle al meglio, la preghiamo di indicarci i suoi recapiti e la sua richiesta.',
       f: ['Il suo nome (e organizzazione)', 'Il suo numero di telefono', 'Il suo indirizzo email', 'La sua richiesta (data, località, spettacolo…)'],
