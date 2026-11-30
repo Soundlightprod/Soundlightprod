@@ -9,6 +9,11 @@
   const DEVIS_ST = [['brouillon', 'Prêt à envoyer (pas encore envoyé)'], ['envoye', 'Envoyé'], ['accepte', 'Accepté'], ['refuse', 'Refusé']];
 
   let all = [], marque = 'slp', vue = 'prospect', filtreEtape = '', q = '', ready = false, cur = null;
+  let stage = 'nouv', agOffres = [], agDevis = [], agMonth = '';
+  // Une page par étape : chaque étape regroupe des catégories de la liste ; le contact passe d'une étape à l'autre quand tu avances
+  const STAGES = [['nouv', '🆕 Nouvelles', ['nouv']], ['cours', '💬 Échange', ['cours']], ['prop', '📝 Proposition à faire / prête', ['oaf', 'opret']], ['propenv', '📨 Proposition envoyée', ['prop']],
+    ['nego', '🔥 Négociation', ['nego']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
+  const AG_STAGES = ['prop', 'propenv', 'nego', 'devis'];
   const $ = (id) => document.getElementById(id);
   const ce = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => new Date().toISOString().slice(0, 10);
@@ -43,6 +48,19 @@
     #tab-crm .crm-kpi b small{font-size:.9rem;color:var(--amber)}
     #tab-crm .crm-kpi span{font-size:.95rem;color:var(--muted)}
     #tab-crm .crm-badge.money{font-size:.95rem;padding:4px 12px}
+    #tab-crm .crm-stages .period-btn b{margin-left:4px;opacity:.85}
+    #tab-crm .ag{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0 14px}
+    #tab-crm .ag-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#tab-crm .ag-h b{font-family:'Space Grotesk',sans-serif;font-size:1.1rem;min-width:140px;text-align:center}
+    #tab-crm .ag-leg{margin-left:auto;font-size:.8rem;color:var(--muted)}#tab-crm .ag-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px}
+    #tab-crm .ag-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+    #tab-crm .ag-d{text-align:center;font-size:.78rem;color:var(--muted);padding:2px}
+    #tab-crm .ag-c{min-height:68px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+    #tab-crm .ag-c.off{background:none;border-color:transparent}#tab-crm .ag-c.now{border-color:var(--amber)}
+    #tab-crm .ag-n{font-size:.72rem;color:var(--muted)}
+    #tab-crm .ag-e{display:block;background:var(--c);color:#10131c;border-radius:5px;padding:1px 4px;font-size:.72rem;font-weight:700;line-height:1.15;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #tab-crm .ag-e small{display:block;font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+    #tab-crm .ag-more{font-size:.7rem;color:var(--muted)}
+    @media (max-width:640px){#tab-crm .ag-c{min-height:54px}#tab-crm .ag-e small{display:none}}
     #tab-crm .crm-seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
     #tab-crm .crm-seg .period-btn.on,#tab-crm .crm-chip.on{background:var(--amber);color:#1b1300;border-color:var(--amber);font-weight:700}
     #tab-crm .crm-chip{background:var(--ink-2);border:1px solid var(--line);color:var(--muted);border-radius:100px;padding:5px 12px;font-size:.78rem;cursor:pointer}
@@ -138,6 +156,8 @@
       <p class="vz-sub">Une seule base : tu suis chaque contact jusqu'au devis accepté, il devient alors client automatiquement. Export prêt à importer dans Brevo.</p>
       <div class="crm-seg" id="crmMarque"></div>
       <div id="crmStats" class="crm-kpis"></div>
+      <div class="crm-seg crm-stages" id="crmStages"></div>
+      <div id="crmAgenda"></div>
       <div class="crm-seg" id="crmSeg"></div>
       <div class="crm-bar">
         <input id="crmQ" type="search" placeholder="Rechercher (nom, ville, email, tel…)" style="flex:1 1 220px">
@@ -164,9 +184,16 @@
   const isOaf = (c) => !!c.offre_a_faire && !c.pdf_offre_id && !c.offres_pretes && c.statut !== 'perdu'; // proposition déjà jointe en PDF = envoyée, plus à faire
   const clsEtat = (c) => isDaf(c) || isOaf(c) ? ' daf' : isNouv(c) ? ' nouv' : c.statut === 'client' ? ' signe' : c.statut === 'prospect' && c.etape === 'devis' ? ' devis' : c.statut === 'prospect' && c.etape === 'negociation' ? ' nego' : c.statut === 'prospect' && c.etape === 'proposition' ? ' prop' : '';
   const isMarque = (c) => (c.marque || 'slp') === marque;
+  const catOf = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'refus' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
+  const stageCats = () => (STAGES.find((x) => x[0] === stage) || [])[2];
   function filtered() {
     return all.filter((c) => {
       if (!isMarque(c)) return false;
+      if (stageCats()) {
+        if (!stageCats().includes(catOf(c))) return false;
+        if (q && ![c.organisation, c.prenom, c.nom, c.ville, c.email, c.telephone, c.code_postal, c.evenement, c.categorie, c.source].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      }
       if (vue === 'relance') { if (c.statut === 'perdu' || !c.date_relance || c.date_relance > today()) return false; }
       else if (vue !== 'tous' && !(vue === 'prospect' && c.statut === 'perdu') && c.statut !== vue) return false; // un contact perdu reste un prospect
       if (filtreEtape && c.etape !== filtreEtape) return false;
@@ -176,6 +203,71 @@
       }
       return true;
     });
+  }
+
+  // ----- Étape suivante : un clic fait passer le contact à l'étape d'après -----
+  const NEXT = { nouv: ['Contacté'], cours: ['Proposition à faire'], oaf: ['Proposition envoyée'], opret: ['Proposition envoyée'], prop: ['Négociation'], nego: ['Devis à faire'], daf: ['Devis envoyé'], dpret: ['Devis envoyé'], devis: ['Devis signé'], refus: ['Nouvelle proposition'], perdu: ['Nouvelle proposition'] };
+  async function nextStep(c) {
+    const cat = catOf(c);
+    try {
+      let msg = '';
+      if (cat === 'nouv') await api('/contacts/' + c.id, { method: 'PUT', body: { etape: 'contacte' } });
+      else if (cat === 'cours') await api('/contacts/' + c.id, { method: 'PUT', body: { offre_a_faire: 1 } });
+      else if (cat === 'oaf') await api('/contacts/' + c.id, { method: 'PUT', body: { offre_a_faire: 0, etape: 'proposition' } });
+      else if (cat === 'opret') { const d = await api('/contacts/' + c.id); for (const o of (d.offres || []).filter((x) => x.statut === 'brouillon')) await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'envoyee' } }); }
+      else if (cat === 'prop') await api('/contacts/' + c.id, { method: 'PUT', body: { etape: 'negociation' } });
+      else if (cat === 'nego') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 1 } });
+      else if (cat === 'daf') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 0, etape: 'devis' } });
+      else if (cat === 'dpret') { const d = await api('/contacts/' + c.id); for (const v of (d.devis || []).filter((x) => x.statut === 'brouillon')) await api('/devis/' + v.id, { method: 'PUT', body: { statut: 'envoye' } }); }
+      else if (cat === 'devis') {
+        if (!confirm('Marquer le devis comme signé ? Le contact devient client et le spectacle est ajouté à l\'agenda principal de SLP.')) return;
+        const d = await api('/contacts/' + c.id); const v = (d.devis || []).find((x) => x.statut === 'envoye');
+        if (!v) { alert("Aucun devis « envoyé » sur cette fiche : ouvre la fiche pour l'enregistrer."); return; }
+        const r = await api('/devis/' + v.id, { method: 'PUT', body: { statut: 'accepte' } });
+        msg = r.agenda && r.agenda.ajoute ? "✅ Devis signé : ajouté à l'agenda SLP le " + fmtD(r.agenda.date) + (r.agenda.conflit ? ' (attention : date déjà occupée pour ce spectacle)' : '')
+          : r.agenda && r.agenda.manque ? "Devis signé. Pour l'ajouter à l'agenda SLP, ouvre la fiche et renseigne le spectacle et la date sur le devis (ou la proposition)." : 'Devis signé.';
+      } else if (cat === 'refus' || cat === 'perdu') await api('/contacts/' + c.id, { method: 'PUT', body: { statut: 'prospect', etape: 'echange', offre_a_faire: 1 } });
+      await load(); if (msg) alert(msg);
+    } catch (e) { alert(e.message); }
+  }
+
+  // ----- Agenda : les propositions et les devis en cours, à la date de l'événement (ils passent dans l'agenda principal une fois le devis signé) -----
+  async function loadAgenda() {
+    try { const [o, d] = await Promise.all([api('/offres-liste'), api('/devis-liste')]); agOffres = o.offres || []; agDevis = d.devis || []; agMonth = ''; renderAgenda(); } catch (e) { /* l'agenda est facultatif */ }
+  }
+  const MOIS_AG = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  function agItems() {
+    const ok = (x) => (x.marque || 'slp') === 'slp';
+    const art = (x) => (typeof ARTIST_LABELS !== 'undefined' && ARTIST_LABELS[x.artiste]) || x.objet || '';
+    const lieuOf = (x) => x.organisation || x.ville || [x.prenom, x.nom].filter(Boolean).join(' ') || 'Sans nom';
+    const items = [];
+    agOffres.filter(ok).filter((x) => x.statut === 'brouillon' || x.statut === 'envoyee').forEach((x) => items.push({ k: 'prop', c: '#a855f7', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.statut === 'brouillon' ? 'proposition à envoyer' : 'proposition envoyée' }));
+    agDevis.filter(ok).filter((x) => x.statut === 'brouillon' || x.statut === 'envoye').forEach((x) => items.push({ k: 'devis', c: '#2f9bff', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.statut === 'brouillon' ? 'devis à envoyer' : 'devis envoyé' }));
+    agDevis.filter(ok).filter((x) => x.statut === 'accepte').forEach((x) => items.push({ k: 'signe', c: '#22c55e', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.agenda_actu_id ? 'signé : dans l\'agenda SLP' : 'signé' }));
+    return items;
+  }
+  function renderAgenda() {
+    const box = $('crmAgenda'); if (!box) return;
+    if (!AG_STAGES.includes(stage)) { box.innerHTML = ''; return; }
+    const items = agItems();
+    const dated = items.filter((i) => i.date);
+    if (!agMonth) { const fut = dated.map((i) => i.date).filter((d) => d >= today()).sort()[0]; agMonth = (fut || today()).slice(0, 7); }
+    const [Y, M] = agMonth.split('-').map(Number);
+    const first = new Date(Date.UTC(Y, M - 1, 1)), nb = new Date(Date.UTC(Y, M, 0)).getUTCDate(), lead = (first.getUTCDay() + 6) % 7;
+    const byDay = {}; dated.filter((i) => i.date.slice(0, 7) === agMonth).forEach((i) => { (byDay[+i.date.slice(8, 10)] = byDay[+i.date.slice(8, 10)] || []).push(i); });
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<div class="ag-c off"></div>';
+    for (let d = 1; d <= nb; d++) {
+      const l = byDay[d] || [], iso = agMonth + '-' + String(d).padStart(2, '0');
+      cells += `<div class="ag-c${iso === today() ? ' now' : ''}"><span class="ag-n">${d}</span>${l.slice(0, 3).map((i) => `<a href="#" class="ag-e" data-cid="${i.cid}" style="--c:${i.c}" title="${ce(i.lieu + ' · ' + i.sp + ' · ' + i.st)}">${ce(i.lieu)}<small>${ce(i.sp)}</small></a>`).join('')}${l.length > 3 ? `<span class="ag-more">+${l.length - 3}</span>` : ''}</div>`;
+    }
+    const sans = items.filter((i) => !i.date && i.k !== 'signe').length;
+    box.innerHTML = `<div class="ag"><div class="ag-h"><button type="button" class="period-btn" data-ag="-1">◀</button><b>${MOIS_AG[M - 1]} ${Y}</b><button type="button" class="period-btn" data-ag="1">▶</button><button type="button" class="period-btn" data-ag="0">Aujourd'hui</button>
+      <span class="ag-leg"><i style="background:#a855f7"></i>proposition <i style="background:#2f9bff"></i>devis <i style="background:#22c55e"></i>signé</span></div>
+      <div class="ag-g">${['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].map((x) => `<div class="ag-d">${x}</div>`).join('')}${cells}</div>
+      <p class="vz-note">Propositions et devis placés à la date de l'événement. Quand le devis est signé, le spectacle passe dans l'agenda principal de SLP.${sans ? ` ${sans} sans date d'événement (à renseigner sur la fiche).` : ''}</p></div>`;
+    box.querySelectorAll('[data-ag]').forEach((b) => (b.onclick = () => { const v = +b.dataset.ag; if (!v) agMonth = today().slice(0, 7); else { const dt = new Date(Date.UTC(Y, M - 1 + v, 1)); agMonth = dt.toISOString().slice(0, 7); } renderAgenda(); }));
+    box.querySelectorAll('.ag-e').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); openDetail(+a.dataset.cid); }));
   }
 
   function render() {
@@ -195,6 +287,12 @@
     $('crmSeg').querySelectorAll('button').forEach((b) => (b.onclick = () => { vue = b.dataset.v; filtreEtape = ''; render(); }));
     $('crmChips').innerHTML = vue === 'prospect' ? `<span class="crm-chip${!filtreEtape ? ' on' : ''}" data-e="">Toutes étapes</span>` + ETAPES.map(([k, l]) => `<span class="crm-chip${filtreEtape === k ? ' on' : ''}" data-e="${k}">${l} (${n((c) => c.statut === 'prospect' && c.etape === k)})</span>`).join('') : '';
     $('crmChips').querySelectorAll('.crm-chip').forEach((b) => (b.onclick = () => { filtreEtape = b.dataset.e; render(); }));
+    // onglets par étape : nombre de contacts dans chaque étape (hors recherche)
+    $('crmStages').innerHTML = STAGES.map(([k, l, cats]) => `<button type="button" class="period-btn${stage === k ? ' on' : ''}" data-stg="${k}">${l}${cats ? ' <b>' + n((c) => cats.includes(catOf(c))) + '</b>' : ''}</button>`).join('');
+    $('crmStages').querySelectorAll('button').forEach((b) => (b.onclick = () => { stage = b.dataset.stg; render(); }));
+    const enEtape = !!stageCats();
+    $('crmSeg').style.display = enEtape ? 'none' : ''; $('crmChips').style.display = enEtape ? 'none' : '';
+    renderAgenda();
     const last = (c) => { if (!c._dern) { try { c._dern = c.dernier ? JSON.parse(c.dernier) : 0; } catch (e) { c._dern = 0; } } return c._dern; };
     // date du tout premier contact : le plus ancien entre l'arrivée de la fiche (UTC → Paris) et le premier échange noté
     const origine = (c) => { const cr = c.cree_le ? parisFmt.format(new Date(c.cree_le.replace(' ', 'T') + 'Z')) : ''; const pe = c.premier_echange || ''; return (pe && (!cr || pe < cr) ? pe : cr) || ''; };
@@ -226,6 +324,7 @@
         <div class="c-last"><span class="crm-sub">📅 Premier contact : <b>${fmtD(origine(c).slice(0, 10))}</b></span>${d ? `<b>Dernier contact : ${fmtDT(q)}</b><span class="crm-sub">${ce(TL(d.t))}${ex ? ' · ' + ce(ex) : ''}</span>` : '<span class="crm-sub">Aucun échange noté</span>'}</div>
         <div class="c-money">${offLines(c)}${c.devis_en_cours ? `<span class="crm-badge prio money">Devis ${eur(c.devis_en_cours)} HT</span>` : ''}${c.devis_prets ? `<span class="crm-badge prio money">Devis ${c.devis_prets_ht ? eur(c.devis_prets_ht) + ' HT' : 'montant ?'} · prêt à envoyer</span>` : ''}</div>
         <div class="c-acts" onclick="event.stopPropagation()">
+          ${NEXT[catOf(c)] ? `<a href="#" data-next="${c.id}" style="background:#22c55e;color:#06210f;border-color:#22c55e;font-weight:700">➜ ${NEXT[catOf(c)][0]}</a>` : ''}
           ${c.pdf_devis_id ? '' : `<a href="#" data-daf="${c.id}" style="${c.devis_a_faire ? 'color:#ff6b6b;font-weight:700' : ''}">${c.devis_a_faire ? '☑' : '☐'} Devis à faire</a>`}
           ${c.pdf_offre_id ? '' : `<a href="#" data-oaf="${c.id}" style="${c.offre_a_faire ? 'color:#ff6b6b;font-weight:700' : ''}">${c.offre_a_faire ? '☑' : '☐'} Offre à faire</a>`}
           <a href="#" data-resume="${c.id}" class="main">📋 Résumé</a>
@@ -238,8 +337,8 @@
     const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['refus', '❌ Offres refusées (restent prospects)'], ['perdu', '✖ Perdus (restent prospects : nouvelles offres possibles)']];
     const shown = rows.slice(0, 300);
     let html;
-    if (vue === 'relance') html = shown.map(rowHtml).join('');
-    else html = CATS.map(([k, titre]) => {
+    if (vue === 'relance' && !enEtape) html = shown.map(rowHtml).join('');
+    else html = CATS.filter(([k]) => !enEtape || stageCats().includes(k)).map(([k, titre]) => {
       const l = shown.filter((c) => catDe(c) === k); if (!l.length) return '';
       const off = replie[k];
       const villes = k === 'daf' || k === 'oaf' ? ' : ' + [...new Set(l.map((c) => c.ville).filter(Boolean))].map(ce).join(', ') : '';
@@ -260,13 +359,17 @@
       const v = c.offre_a_faire ? 0 : 1;
       try { await api('/contacts/' + c.id, { method: 'PUT', body: { offre_a_faire: v } }); c.offre_a_faire = v; render(); } catch (e) { alert(e.message); }
     }));
+    $('crmList').querySelectorAll('[data-next]').forEach((el) => (el.onclick = async (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const c = all.find((x) => x.id === +el.dataset.next); if (c) nextStep(c);
+    }));
     $('crmList').querySelectorAll('[data-resume]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); openResume(+a.dataset.resume); }));
     $('crmList').querySelectorAll('[data-pdf]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); viewFile(a.dataset.pdf, a.dataset.nom); }));
     if (rows.length > 300) $('crmList').insertAdjacentHTML('beforeend', `<p class="vz-note">300 premiers résultats sur ${rows.length} : affine la recherche.</p>`);
   }
 
   async function load() {
-    try { all = (await api('/contacts')).contacts; render(); }
+    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); }
     catch (e) { $('crmList').innerHTML = `<p class="vz-note">Erreur : ${ce(e.message)}</p>`; }
   }
 
@@ -327,6 +430,7 @@
   const ko = (n) => (n ? (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko') : '');
 
   // Bloc « Propositions commerciales » ou « Devis » : liste, statut, PDF joints (cliquables), ajout.
+  const artOpts = (sel) => '<option value="">— spectacle (pour l\'agenda SLP) —</option>' + Object.entries(typeof ARTIST_LABELS !== 'undefined' ? ARTIST_LABELS : {}).filter(([k]) => k !== 'voice-of-freedom').map(([k, l]) => `<option value="${ce(k)}"${k === sel ? ' selected' : ''}>${ce(l)}</option>`).join('');
   function docSection(d, kind, titre, items, statuts, defSt, refPh, note) {
     const p = kind === 'offre' ? 'o' : 'v';
     const sing = kind === 'devis' ? 'le devis' : 'la proposition';
@@ -355,6 +459,8 @@
         <div class="crm-new" id="${p}NewT" data-def="＋ ${meta.nw}">＋ ${meta.nw}</div>
         <div class="row"><div><label>Réf.</label><input id="${p}Ref" placeholder="${refPh}"></div><div><label>Montant HT (€)</label><input id="${p}Mt" inputmode="decimal"></div></div>
         <div class="row"><div><label>Objet</label><input id="${p}Obj" placeholder="Soirée, mariage, fête du village…"></div><div><label>Statut</label><select id="${p}St">${opt(statuts, defSt)}</select></div></div>
+        <div class="row"><div><label>Spectacle (pour l'agenda SLP)</label><select id="${p}Art">${artOpts('')}</select></div>${kind === 'devis' ? `<div><label>Date de l'événement</label><input id="vEvD" type="date"></div>` : '<div></div>'}</div>
+        ${kind === 'devis' ? `<div class="row one"><div><label>Événement concerné</label><input id="vEvt" placeholder="ex. Foire de Sens"></div></div>` : ''}
         ${kind === 'offre' ? `<div class="row"><div><label>Événement concerné</label><input id="oEvt" list="oEvtL" placeholder="ex. Noël 2026, fête du village 2027">
           <datalist id="oEvtL">${evts.map((e) => `<option value="${ce(e)}">`).join('')}</datalist></div><div><label>Date de l'événement</label><input id="oEvD" type="date"></div></div>
           <div class="row one"><div><label>En plus du tarif / conditions</label><input id="oCpl" placeholder="ex. + VHR + SACD + technique, TVA 5,5 %"></div></div>
@@ -474,7 +580,7 @@
       // le même formulaire sert à créer et à modifier : editing[kind] = id de l'élément en cours de modification
       const resetForm = () => {
         editing[kind] = null;
-        [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl'] : []).forEach((x) => { $(x).value = ''; });
+        [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File', p + 'Art'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl'] : ['vEvt', 'vEvD']).forEach((x) => { $(x).value = ''; });
         $(p + 'St').value = kind === 'offre' ? 'envoyee' : 'envoye';
         $(p + 'NewT').textContent = $(p + 'NewT').dataset.def; $(p + 'Add').textContent = $(p + 'Add').dataset.def; $(p + 'Cancel').style.display = 'none';
       };
@@ -482,10 +588,12 @@
       $(p + 'Add').onclick = async () => {
         const btn = $(p + 'Add'); btn.disabled = true;
         try {
-          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value } : {});
-          let rid;
-          if (editing[kind]) { await api('/' + BASE[kind] + '/' + editing[kind], { method: 'PUT', body: data }); rid = editing[kind]; }
-          else { const r = await api('/contacts/' + id + '/' + BASE[kind], { method: 'POST', body: data }); rid = r.id; }
+          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
+          let rid, ag;
+          if (editing[kind]) { ag = (await api('/' + BASE[kind] + '/' + editing[kind], { method: 'PUT', body: data })).agenda; rid = editing[kind]; }
+          else { const r = await api('/contacts/' + id + '/' + BASE[kind], { method: 'POST', body: data }); rid = r.id; ag = r.agenda; }
+          if (ag && ag.ajoute) alert("✅ Ajouté à l'agenda principal de SLP le " + fmtD(ag.date) + (ag.conflit ? ' (attention : date déjà occupée pour ce spectacle)' : ''));
+          else if (ag && ag.manque) alert("Devis accepté, mais il manque le spectacle ou la date de l'événement pour l'ajouter à l'agenda SLP. Renseigne-les sur le devis.");
           const f = $(p + 'File').files[0];
           if (f) await upload(kind, rid, f);
           refresh();
@@ -501,7 +609,9 @@
       const [k, eid] = a.dataset.edit.split(':'), p = k === 'offre' ? 'o' : 'v';
       const o = ((k === 'offre' ? d.offres : d.devis) || []).find((x) => String(x.id) === eid); if (!o) return;
       $(p + 'Ref').value = o.ref || ''; $(p + 'Obj').value = o.objet || ''; $(p + 'Mt').value = o.montant_ht != null ? o.montant_ht : ''; $(p + 'St').value = o.statut;
+      $(p + 'Art').value = o.artiste || '';
       if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; }
+      else { $('vEvt').value = o.evenement || ''; $('vEvD').value = o.date_evenement || ''; }
       editing[k] = o.id;
       $(p + 'NewT').textContent = '✏️ Modification : ' + (o.ref || (k === 'offre' ? 'proposition' : 'devis')); $(p + 'Add').textContent = '💾 Enregistrer les modifications'; $(p + 'Cancel').style.display = '';
       $(p + 'NewT').scrollIntoView({ behavior: 'smooth', block: 'center' });

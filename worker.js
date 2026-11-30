@@ -739,6 +739,24 @@ function formatAddress(details) {
 // au lieu de les écraser — c'est ce qui empêche les doublons (concert+concert,
 // concert+indispo). source_actu_id (nullable) relie le blocage à l'actu qui l'a créé,
 // pour pouvoir tout supprimer d'un coup. status : 'option' | 'validee'.
+// Ajoute au planning principal de SLP un spectacle signé (depuis le CRM) : événement validé, non public, jour bloqué pour le spectacle.
+async function crmAgendaAdd(env, { artist_slug, label, date }) {
+  const type = artist_slug === "karaoke-live" ? "karaoke" : artist_slug === "animation" || artist_slug === "presta-technique" ? "animation" : "concert";
+  const next = new Date(date + "T00:00:00Z"); next.setUTCDate(next.getUTCDate() + 1);
+  const expires = next.toISOString().slice(0, 10);
+  const res = await env.DB.prepare(
+    `INSERT INTO actualites (artist_slug, guest_name, type, text, photo_url, is_public, requalified, publish_at, event_date, event_end_date, expires_at, ${ROADMAP_COLUMNS.join(", ")})
+     VALUES (?, NULL, ?, ?, NULL, 0, 0, NULL, ?, ?, ?, ${ROADMAP_COLUMNS.map(() => "?").join(", ")})`
+  ).bind(artist_slug, type, label, date, date, expires, ...roadmapValuesFromBody({})).run();
+  const id = res.meta.last_row_id;
+  const { conflicts } = await blockAgendaDates(env, artist_slug, date, date, type, label, id, "validee", null, expires);
+  return { id, conflicts };
+}
+async function crmAgendaRemove(env, id) {
+  await env.DB.prepare("DELETE FROM artist_agenda WHERE source_actu_id = ?").bind(id).run();
+  await env.DB.prepare("DELETE FROM actualites WHERE id = ?").bind(id).run();
+}
+
 async function blockAgendaDates(env, artist_slug, start_date, end_date, type, label, source_actu_id, status, publish_at, expires_at) {
   const dates = [];
   let cur = new Date(start_date + "T00:00:00Z");
@@ -1445,7 +1463,7 @@ export default {
           await sendAdminPush(env, { crm: true, msg: real || { title: "🔔 Rappels SLP activés", body: "Tu recevras ici tes relances et devis à faire. Rien à signaler aujourd'hui.", url: "/admin-contacts.html" } });
           return json({ ok: true, rappel: real }, 200, origin);
         }
-        return await handleCrm(request, env, url, origin, json, cors);
+        return await handleCrm(request, env, url, origin, json, cors, { addEvent: crmAgendaAdd, removeEvent: crmAgendaRemove });
       }
 
       // Texte de la notification en attente pour un appareil (appelé par le service worker ; contient uniquement des chiffres)

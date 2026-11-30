@@ -59,6 +59,12 @@ export async function ensureCrmSchema(env) {
   for (const col of ["evenement", "date_evenement", "complement"]) {
     try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN " + col + " TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   }
+  // spectacle (artist_slug de l'agenda SLP) sur les propositions et les devis ; date/événement et lien vers l'agenda sur les devis
+  try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN artiste TEXT").run(); } catch (e) { /* colonne déjà présente */ }
+  for (const col of ["artiste", "evenement", "date_evenement"]) {
+    try { await env.DB.prepare("ALTER TABLE crm_devis ADD COLUMN " + col + " TEXT").run(); } catch (e) { /* colonne déjà présente */ }
+  }
+  try { await env.DB.prepare("ALTER TABLE crm_devis ADD COLUMN agenda_actu_id INTEGER").run(); } catch (e) { /* colonne déjà présente */ }
   // marque : « slp » (Sound Light Prod, Book My Band…) ou « digital » (SLP Digital) ; les deux ne se mélangent pas dans l'admin
   try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN marque TEXT NOT NULL DEFAULT 'slp'").run(); } catch (e) { /* colonne déjà présente */ }
   // case « Devis à faire » : le contact remonte en tête de liste, en rouge
@@ -111,8 +117,8 @@ async function contactDetail(env, id) {
   if (!c) return null;
   const [j, d, o, f] = await Promise.all([
     env.DB.prepare("SELECT id, type, texte, cree_le, date_echange FROM crm_journal WHERE contact_id = ? ORDER BY id DESC LIMIT 200").bind(id).all(),
-    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le FROM crm_devis WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
-    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
+    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, artiste, evenement, date_evenement, agenda_actu_id FROM crm_devis WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
+    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
     env.DB.prepare("SELECT id, kind, parent_id, nom, taille, cree_le FROM crm_fichiers WHERE contact_id = ? ORDER BY id").bind(id).all(),
   ]);
   return { contact: c, journal: j.results || [], devis: d.results || [], offres: o.results || [], fichiers: f.results || [] };
@@ -203,7 +209,7 @@ export async function crmIngestChat(env, t) {
   return "ajoute";
 }
 
-export async function handleCrm(request, env, url, origin, json, cors) {
+export async function handleCrm(request, env, url, origin, json, cors, hooks) {
   await ensureCrmSchema(env);
   const path = url.pathname.replace(/^\/api\/admin\/crm/, "") || "/";
   const method = request.method;
@@ -385,12 +391,15 @@ export async function handleCrm(request, env, url, origin, json, cors) {
     const montant = b.montant_ht === "" || b.montant_ht == null ? null : Number(String(b.montant_ht).replace(",", "."));
     const r = await env.DB.prepare("INSERT INTO crm_devis (contact_id, ref, objet, montant_ht, statut, date_envoi) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(id, clean(b.ref, 60), clean(b.objet, 200), Number.isFinite(montant) ? montant : null, statut, clean(b.date_envoi, 10) || (statut === "envoye" ? new Date().toISOString().slice(0, 10) : null)).run();
+    const nid = r.meta.last_row_id;
+    await env.DB.prepare("UPDATE crm_devis SET artiste = ?, evenement = ?, date_evenement = ? WHERE id = ?").bind(cleanSlug(b.artiste), clean(b.evenement, 120), clean(b.date_evenement, 10), nid).run();
     await afterDevis(env, id, statut, clean(b.ref, 60));
-    return json({ id: r.meta.last_row_id }, 201, origin);
+    const agenda = await syncAgenda(env, hooks, nid);
+    return json({ id: nid, agenda }, 201, origin);
   }
   if ((m = path.match(/^\/devis\/(\d+)$/))) {
     const did = +m[1];
-    if (method === "DELETE") { await removeFiles(env, "kind = 'devis' AND parent_id = ?", did); await env.DB.prepare("DELETE FROM crm_devis WHERE id = ?").bind(did).run(); return json({ ok: true }, 200, origin); }
+    if (method === "DELETE") { const ag = await env.DB.prepare("SELECT agenda_actu_id FROM crm_devis WHERE id = ?").bind(did).first(); if (ag && ag.agenda_actu_id && hooks && hooks.removeEvent) await hooks.removeEvent(env, ag.agenda_actu_id); await removeFiles(env, "kind = 'devis' AND parent_id = ?", did); await env.DB.prepare("DELETE FROM crm_devis WHERE id = ?").bind(did).run(); return json({ ok: true }, 200, origin); }
     if (method === "PUT") {
       const b = await body();
       const cur = await env.DB.prepare("SELECT contact_id, ref, statut FROM crm_devis WHERE id = ?").bind(did).first();
@@ -402,20 +411,34 @@ export async function handleCrm(request, env, url, origin, json, cors) {
       for (const [k, max] of [["ref", 60], ["objet", 200]]) { // permet aussi de vider ces champs
         if (b[k] !== undefined) await env.DB.prepare("UPDATE crm_devis SET " + k + " = ? WHERE id = ?").bind(clean(b[k], max), did).run();
       }
+      if (b.artiste !== undefined) await env.DB.prepare("UPDATE crm_devis SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), did).run();
+      for (const [k, max] of [["evenement", 120], ["date_evenement", 10]]) {
+        if (b[k] !== undefined) await env.DB.prepare("UPDATE crm_devis SET " + k + " = ? WHERE id = ?").bind(clean(b[k], max), did).run();
+      }
       if (statut !== cur.statut) await afterDevis(env, cur.contact_id, statut, cur.ref);
-      return json({ ok: true }, 200, origin);
+      const agenda = await syncAgenda(env, hooks, did);
+      return json({ ok: true, agenda }, 200, origin);
     }
   }
 
   // GET /offres-liste : toutes les propositions commerciales (tous contacts) avec date d'événement, date d'envoi et PDF joint
   if (path === "/offres-liste" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement,
+      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste,
               c.id AS contact_id, c.organisation, c.prenom, c.nom, c.ville, c.code_postal, c.marque, c.statut AS contact_statut, c.date_evenement AS contact_date_evenement, c.evenement AS contact_evenement,
               (SELECT f.id FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_id,
               (SELECT f.nom FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_nom
          FROM crm_offres o JOIN crm_contacts c ON c.id = o.contact_id ORDER BY o.id DESC LIMIT 2000`).all();
     return json({ offres: results || [] }, 200, origin);
+  }
+
+  // GET /devis-liste : tous les devis (tous contacts) avec spectacle, date d'événement et lien vers l'agenda
+  if (path === "/devis-liste" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT d.id, d.ref, d.objet, d.montant_ht, d.statut, d.date_envoi, d.artiste, d.evenement, d.date_evenement, d.agenda_actu_id,
+              c.id AS contact_id, c.organisation, c.prenom, c.nom, c.ville, c.marque, c.date_evenement AS contact_date_evenement, c.evenement AS contact_evenement
+         FROM crm_devis d JOIN crm_contacts c ON c.id = d.contact_id ORDER BY d.id DESC LIMIT 2000`).all();
+    return json({ devis: results || [] }, 200, origin);
   }
 
   // Propositions commerciales (envoyées avant le devis) : POST /contacts/:id/offres, PUT|DELETE /offres/:id
@@ -426,6 +449,7 @@ export async function handleCrm(request, env, url, origin, json, cors) {
     const montant = b.montant_ht === "" || b.montant_ht == null ? null : Number(String(b.montant_ht).replace(",", "."));
     const r = await env.DB.prepare("INSERT INTO crm_offres (contact_id, ref, objet, montant_ht, statut, date_envoi, evenement, date_evenement, complement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(id, clean(b.ref, 60), clean(b.objet, 200), Number.isFinite(montant) ? montant : null, statut, clean(b.date_envoi, 10) || (statut === "envoyee" ? new Date().toISOString().slice(0, 10) : null), clean(b.evenement, 120), clean(b.date_evenement, 10), clean(b.complement, 300)).run();
+    if (cleanSlug(b.artiste)) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), r.meta.last_row_id).run();
     await afterOffre(env, id, statut, clean(b.ref, 60));
     return json({ id: r.meta.last_row_id }, 201, origin);
   }
@@ -446,6 +470,7 @@ export async function handleCrm(request, env, url, origin, json, cors) {
       for (const [k, max] of [["evenement", 120], ["date_evenement", 10], ["complement", 300]]) {
         if (b[k] !== undefined) await env.DB.prepare("UPDATE crm_offres SET " + k + " = ? WHERE id = ?").bind(clean(b[k], max), oid).run();
       }
+      if (b.artiste !== undefined) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), oid).run();
       if (statut !== cur.statut) await afterOffre(env, cur.contact_id, statut, cur.ref);
       return json({ ok: true }, 200, origin);
     }
@@ -514,6 +539,39 @@ async function afterOffre(env, contactId, statut, ref) {
 }
 
 // Un devis envoyé fait passer le prospect à l'étape « devis » ; un devis accepté le transforme en client.
+const cleanSlug = (v) => { const t = String(v == null ? "" : v).trim().toLowerCase(); return /^[a-z0-9][a-z0-9.-]{0,59}$/.test(t) ? t : null; };
+
+// Quand un devis est accepté : le spectacle est ajouté à l'agenda principal de SLP (validé). Si le devis est refait ou n'est plus accepté, la ligne est retirée.
+// Spectacle et date : ceux du devis, sinon ceux d'une proposition du même contact, sinon la date de la fiche.
+async function syncAgenda(env, hooks, devisId) {
+  if (!hooks || !hooks.addEvent) return null;
+  const d = await env.DB.prepare("SELECT d.id, d.contact_id, d.objet, d.statut, d.artiste, d.date_evenement, d.agenda_actu_id, c.organisation, c.ville, c.prenom, c.nom, c.date_evenement AS c_date FROM crm_devis d JOIN crm_contacts c ON c.id = d.contact_id WHERE d.id = ?").bind(devisId).first();
+  if (!d) return null;
+  if (d.agenda_actu_id) {
+    await hooks.removeEvent(env, d.agenda_actu_id);
+    await env.DB.prepare("UPDATE crm_devis SET agenda_actu_id = NULL WHERE id = ?").bind(devisId).run();
+  }
+  if (d.statut !== "accepte") return null;
+  let artiste = d.artiste || null, date = d.date_evenement || null;
+  if (!artiste || !date) {
+    const offs = (await env.DB.prepare("SELECT artiste, date_evenement FROM crm_offres WHERE contact_id = ? AND artiste IS NOT NULL AND artiste != '' ORDER BY (statut = 'acceptee') DESC, (statut = 'envoyee') DESC, id DESC").bind(d.contact_id).all()).results || [];
+    const o = offs.find((x) => x.date_evenement) || offs[0];
+    if (o) { artiste = artiste || o.artiste; date = date || o.date_evenement || null; }
+  }
+  date = date || d.c_date || null;
+  if (!artiste || !date) {
+    await logEvent(env, d.contact_id, "note", "Devis accepté : à ajouter à l'agenda SLP à la main (spectacle ou date de l'événement non renseignés sur le devis)");
+    return { manque: true };
+  }
+  const lieu = d.organisation || d.ville || [d.prenom, d.nom].filter(Boolean).join(" ") || "Client";
+  const label = lieu + (d.ville && d.organisation ? " (" + d.ville + ")" : "") + (d.objet ? " · " + d.objet : "");
+  const r = await hooks.addEvent(env, { artist_slug: artiste, label, date });
+  await env.DB.prepare("UPDATE crm_devis SET agenda_actu_id = ? WHERE id = ?").bind(r.id, devisId).run();
+  const conflit = (r.conflicts || []).length > 0;
+  await logEvent(env, d.contact_id, "note", conflit ? `Ajouté à l'agenda SLP le ${date}, mais la date était déjà occupée pour ce spectacle` : `Ajouté à l'agenda SLP : ${artiste} le ${date}`);
+  return { ajoute: true, date, artiste, conflit };
+}
+
 async function afterDevis(env, contactId, statut, ref) {
   const label = ref ? `Devis ${ref}` : "Devis";
   if (statut === "envoye") {
