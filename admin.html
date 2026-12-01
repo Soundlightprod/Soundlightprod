@@ -1529,7 +1529,7 @@
       await ldPost(masquer ? 'masquer' : 'retablir', l.cle);
       const from = masquer ? ldData.leads : ldData.masques, to = masquer ? ldData.masques : ldData.leads;
       const i = from.findIndex((x) => x.cle === l.cle); if (i >= 0) from.splice(i, 1);
-      to.push(l); to.sort((a, b) => b.score - a.score || String(b.derniere).localeCompare(String(a.derniere)));
+      to.push(l); to.sort((a, b) => String(b.derniere).localeCompare(String(a.derniere)) || b.score - a.score);
       ldRender();
     } catch (e){ console.error('Contacts :', e); const b = document.getElementById('ldList'); b.prepend(mtEl('p', 'empty', 'Action impossible : ' + e.message)); }
   }
