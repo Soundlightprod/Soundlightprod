@@ -117,6 +117,22 @@
     #tab-crm .crm-acts a{flex:1;text-align:center;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 4px;color:var(--paper);text-decoration:none;font-size:.85rem}
     #crmModal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
     #crmModal .crm-box{background:var(--ink-2);border:1px solid var(--line);border-radius:16px;width:100%;max-width:min(1100px,96vw);padding:16px;margin:auto;color:var(--paper)}
+    #tab-crm .crm-kpi.clk{cursor:pointer;transition:border-color .15s}
+    #tab-crm .crm-kpi.clk:hover{border-color:var(--amber)}
+    #tab-crm .crm-kpi.clk span::after{content:' ›';color:var(--amber)}
+    #crmModal .kd-t{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+    #crmModal .kd-t h3{margin:0;font-size:1.2rem;font-family:'Space Grotesk',sans-serif}
+    #crmModal .kd-s{margin:0 0 10px;color:var(--muted);font-size:.9rem}
+    #crmModal .kd-r{display:grid;grid-template-columns:1.4fr 1.5fr 105px 150px;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--c,#888);border-radius:10px;background:var(--ink);margin-bottom:6px;cursor:pointer}
+    #crmModal .kd-r:hover{background:var(--ink-3,#1c1f2a)}
+    #crmModal .kd-r b{color:var(--paper)}
+    #crmModal .kd-r small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+    #crmModal .kd-m{text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--paper)}
+    #crmModal .kd-st{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:700;color:#10131c;background:var(--c,#888)}
+    #crmModal .kd-tot{display:flex;justify-content:space-between;padding:12px;border-top:2px solid var(--amber);margin-top:8px;font-family:'Space Grotesk',sans-serif;font-size:1.15rem;font-weight:700}
+    #crmModal .kd-h{margin:14px 0 6px;color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+    #crmModal .kd-r.off{opacity:.6}
+    @media (max-width:820px){#crmModal .kd-r{grid-template-columns:1fr 1fr}#crmModal .kd-m{text-align:left}}
     #crmModal .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
     #crmModal .row.one{grid-template-columns:1fr}
     #crmModal label{font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px}
@@ -279,9 +295,10 @@
     const nLate = n((c) => c.statut !== 'perdu' && c.date_relance && c.date_relance <= today());
     const ca = pool.reduce((s, c) => s + (c.ca_accepte || 0), 0), enc = pool.reduce((s, c) => s + (c.devis_en_cours || 0), 0);
     const offEnc = pool.reduce((s, c) => s + (c.offres_en_cours || 0), 0);
-    const kpi = (v, l) => `<div class="crm-kpi"><b>${v}</b><span>${l}</span></div>`;
+    const kpi = (v, l, k) => `<div class="crm-kpi${k ? ' clk' : ''}"${k ? ` data-kpi="${k}" role="button" tabindex="0"` : ''}><b>${v}</b><span>${l}</span></div>`;
     $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects') + kpi(n((c) => c.statut === 'client'), 'clients')
-      + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente') + kpi(eur(enc) + ' <small>HT</small>', 'devis en attente') + kpi(eur(ca) + ' <small>HT</small>', 'devis acceptés');
+      + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente', 'offres') + kpi(eur(enc) + ' <small>HT</small>', 'devis en attente', 'devis') + kpi(eur(ca) + ' <small>HT</small>', 'devis acceptés', 'acceptes');
+    $('crmStats').querySelectorAll('[data-kpi]').forEach((el) => { el.onclick = () => openKpi(el.dataset.kpi); el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openKpi(el.dataset.kpi); } }; });
     const segs = [['prospect', 'Prospects'], ['client', 'Clients'], ['relance', '⏰ À relancer (' + nLate + ')'], ['perdu', 'Perdus'], ['tous', 'Tous']];
     $('crmSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${vue === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
     $('crmSeg').querySelectorAll('button').forEach((b) => (b.onclick = () => { vue = b.dataset.v; filtreEtape = ''; render(); }));
@@ -366,6 +383,57 @@
     $('crmList').querySelectorAll('[data-resume]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); openResume(+a.dataset.resume); }));
     $('crmList').querySelectorAll('[data-pdf]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); viewFile(a.dataset.pdf, a.dataset.nom); }));
     if (rows.length > 300) $('crmList').insertAdjacentHTML('beforeend', `<p class="vz-note">300 premiers résultats sur ${rows.length} : affine la recherche.</p>`);
+  }
+
+  // Détail d'un montant du tableau de bord : les propositions / devis réellement comptés dans la case
+  async function openKpi(kind) {
+    modal('<p class="vz-note">Chargement…</p>');
+    try {
+      const rowsHtml = (list, st, tone) => list.map((o) => {
+        const [lbl, col] = st[o.statut] || [o.statut, '#888'];
+        const d = o.date_evenement || o.contact_date_evenement || '';
+        const nom = o.organisation || o.ville || [o.prenom, o.nom].filter(Boolean).join(' ') || 'Sans nom';
+        const sent = o.date_envoi ? 'envoyé le ' + fmtD(o.date_envoi) : (o.statut === 'brouillon' ? 'pas encore envoyé' : '');
+        return `<div class="kd-r${tone || ''}" style="--c:${col}" data-cid="${o.contact_id}">
+          <div><b>${ce(nom)}</b>${o.ville && o.organisation ? `<small>${ce(o.ville)}</small>` : ''}</div>
+          <div>${ce(o.objet || o.artiste || o.ref || 'Sans titre')}${o.ref && (o.objet || o.artiste) ? `<small>${ce(o.ref)}</small>` : ''}<small>${d ? 'événement le ' + fmtD(d) : "date d'événement non renseignée"}</small></div>
+          <div class="kd-m">${o.montant_ht != null ? eur(o.montant_ht) + ' HT' : 'montant ?'}</div>
+          <div><span class="kd-st">${lbl}</span><small>${sent}</small></div></div>`;
+      }).join('');
+      const head = (titre, sub) => `<div class="kd-t"><h3>${titre}</h3><button type="button" class="period-btn" onclick="crmClose()">✕ Fermer</button></div><p class="kd-s">${sub}</p>`;
+      let html;
+      if (kind === 'offres') {
+        const OST = { brouillon: ['À envoyer', '#f59e0b'], envoyee: ['Envoyée', '#a855f7'] };
+        const base = (await api('/offres-liste')).offres.filter((o) => (o.marque || 'slp') === marque && (o.statut === 'brouillon' || o.statut === 'envoyee'));
+        // même règle que le montant : un seul montant par contact et par événement (le plus élevé), les autres sont des choix
+        const best = {};
+        base.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); if (!best[k] || (o.montant_ht || 0) > (best[k].montant_ht || 0) || ((o.montant_ht || 0) === (best[k].montant_ht || 0) && o.id > best[k].id)) best[k] = o; });
+        const kept = Object.values(best).sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
+        const keptIds = new Set(kept.map((o) => o.id));
+        const others = base.filter((o) => !keptIds.has(o.id));
+        const total = kept.reduce((s, o) => s + (o.montant_ht || 0), 0);
+        html = head('Propositions en attente', `${kept.length} proposition${kept.length > 1 ? 's' : ''} comptée${kept.length > 1 ? 's' : ''} (envoyées ou prêtes à envoyer). Quand plusieurs propositions concernent le même événement, seule la plus élevée est comptée.`)
+          + (rowsHtml(kept, OST) || '<p class="vz-note">Aucune proposition en attente.</p>')
+          + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`
+          + (others.length ? `<div class="kd-h">Propositions au choix, non ajoutées au total (${others.length})</div>${rowsHtml(others, OST, ' off')}` : '');
+      } else if (kind === 'devis') {
+        const DST = { brouillon: ['À envoyer', '#f59e0b'], envoye: ['Envoyé', '#2f9bff'] };
+        const list = (await api('/devis-liste')).devis.filter((o) => (o.marque || 'slp') === marque && o.statut === 'envoye').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
+        const total = list.reduce((s, o) => s + (o.montant_ht || 0), 0);
+        html = head('Devis en attente', `${list.length} devis envoyé${list.length > 1 ? 's' : ''}, en attente de réponse du client.`)
+          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun devis en attente.</p>')
+          + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
+      } else {
+        const DST = { accepte: ['Accepté', '#22c55e'] };
+        const list = (await api('/devis-liste')).devis.filter((o) => (o.marque || 'slp') === marque && o.statut === 'accepte').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
+        const total = list.reduce((s, o) => s + (o.montant_ht || 0), 0);
+        html = head('Devis acceptés', `${list.length} devis accepté${list.length > 1 ? 's' : ''}.`)
+          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun devis accepté.</p>')
+          + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
+      }
+      modal(html);
+      $('crmModal').querySelectorAll('.kd-r').forEach((r) => (r.onclick = () => { closeModal(); openDetail(+r.dataset.cid); }));
+    } catch (e) { modal(`<div class="kd-t"><h3>Détail indisponible</h3><button type="button" class="period-btn" onclick="crmClose()">✕ Fermer</button></div><p class="vz-note">Erreur : ${ce(e.message)}</p>`); }
   }
 
   async function load() {
