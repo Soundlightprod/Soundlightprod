@@ -112,6 +112,8 @@
   .dispo-item{border-radius:5px; padding:2px 6px; font-size:0.64rem; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); font-weight:700;}
   .dispo-item.fam{background:transparent !important; color:var(--fc) !important; border:1.5px dashed var(--fc); box-shadow:none !important; font-weight:600 !important;}
   .dispo-item.fam .di-txt{font-style:italic;}
+  .dispo-item.crmrel{background:transparent !important; color:#2f9bff !important; border:1.5px solid #2f9bff; box-shadow:none !important; font-weight:600 !important;}
+  .dispo-item.crmrel.late{color:#ff6b5e !important; border-color:#ff6b5e;}
   .fam-legend{border:1px dashed var(--line); border-radius:100px; padding:1px 10px 1px 8px;}
   .dispo-item.indisponible{background:repeating-linear-gradient(45deg, currentColor 0 4px, rgba(0,0,0,0.25) 4px 8px) !important; color:var(--ink) !important; opacity:0.85;}
   .conflict-msg{background:rgba(255,77,125,0.12); border:1px solid var(--pink); color:var(--pink); border-radius:10px; padding:10px 14px; font-size:0.84rem; margin-bottom:16px;}
@@ -3567,7 +3569,10 @@
   function dispoDayItems(dateStr, data){
     const dayEntries = data.filter(d => d.date === dateStr);
     const dayFam = (window.familleData || []).filter(f => f.date === dateStr);
-    return `${dayFam.map(f => { const who = f.auteur === 'Marie' ? 'Marie' : 'Nous'; return `<div class="dispo-item fam" style="--fc:${FAM_COLORS[who]};" title="PERSO-Famille — ${escapeAttr(f.titre)}${f.heure ? ' — ' + escapeAttr(f.heure) : ''}${f.pour && f.pour !== 'Tous' ? ' — pour ' + escapeAttr(f.pour) : ''} — ajouté par ${who === 'Marie' ? 'Marie' : 'Nj et Merlyn'}${f.note ? ' — ' + escapeAttr(f.note) : ''}"><span class="di-txt" onclick="event.stopPropagation(); switchTab('famille')" title="Ouvrir PERSO-Famille">🏠 ${f.heure ? escapeAttr(f.heure) + ' ' : ''}${escapeAttr(f.titre)}</span></div>`; }).join('')}
+    const todayIso = ymd(new Date());
+    const dayRel = (window.crmRelData || []).filter(r => r.date === dateStr || (dateStr === todayIso && r.date < todayIso));
+    const relHtml = dayRel.map(r => { const late = r.date < dateStr; return `<div class="dispo-item crmrel${late ? ' late' : ''}" title="${late ? 'EN RETARD (prévu le ' + escapeAttr(r.date) + ') — ' : ''}Rappel prospect — ${escapeAttr(r.nom)}${r.tel ? ' — ' + escapeAttr(r.tel) : ''}${r.action ? ' — ' + escapeAttr(r.action) : ''}${r.evt ? ' — ' + escapeAttr(r.evt) : ''}"><span class="di-txt" onclick="event.stopPropagation(); crmFiche(${r.id})" title="Ouvrir la fiche CRM">📞 ${late ? '⚠ ' : ''}${escapeAttr(r.nom)}${r.tel ? ' · ' + escapeAttr(r.tel) : ''}</span></div>`; }).join('');
+    return relHtml + `${dayFam.map(f => { const who = f.auteur === 'Marie' ? 'Marie' : 'Nous'; return `<div class="dispo-item fam" style="--fc:${FAM_COLORS[who]};" title="PERSO-Famille — ${escapeAttr(f.titre)}${f.heure ? ' — ' + escapeAttr(f.heure) : ''}${f.pour && f.pour !== 'Tous' ? ' — pour ' + escapeAttr(f.pour) : ''} — ajouté par ${who === 'Marie' ? 'Marie' : 'Nj et Merlyn'}${f.note ? ' — ' + escapeAttr(f.note) : ''}"><span class="di-txt" onclick="event.stopPropagation(); switchTab('famille')" title="Ouvrir PERSO-Famille">🏠 ${f.heure ? escapeAttr(f.heure) + ' ' : ''}${escapeAttr(f.titre)}</span></div>`; }).join('')}
         ${dayEntries.map(d => `<div class="dispo-item${d.type === 'indisponible' ? ' indisponible' : ''}" style="background:${ARTIST_COLORS[d.artist_slug] || '#999'};" title="${escapeAttr(d.guest_name || ARTIST_LABELS[d.artist_slug] || d.artist_slug)} — ${escapeAttr(DISPO_TYPE_LABELS[d.type] || d.type)}${d.label ? ' — ' + escapeAttr(d.label) : ''}${entryVenue(d) ? ' — ' + escapeAttr(entryVenue(d)) : ''}"><span class="di-txt" onclick="event.stopPropagation(); editDispo(${d.id})" title="Modifier">${d.status === 'option' ? '<b class="di-opt">OPTION</b> ' : ''}${TYPE_ICONS[d.type] || ''} ${escapeAttr(d.guest_name || ARTIST_LABELS[d.artist_slug] || d.artist_slug)}${typeTag(d)}${d.venue_city ? ' — ' + escapeAttr(d.venue_city) : ''}</span>${d.status === 'option' ? `<button class="di-ok" title="Valider l'option" onclick="event.stopPropagation(); quickValidate(${d.id})">✓</button>` : ''}<button class="di-del" title="Supprimer" onclick="event.stopPropagation(); quickDeleteDispo(${d.id})">✕</button></div>`).join('')}`;
   }
 
@@ -3715,6 +3720,10 @@
 
   // PERSO-Famille : affichée dans le planning général, mais gardée à part (jamais mélangée aux données SLP)
   const FAM_COLORS = { Marie:'#3ecf6e', Nous:'#f1ece2' }; // vert = ajouté par Marie ; ivoire = ajouté par Nj & Merlyn (teinte absente du planning SLP)
+  async function loadCrmRelances(){
+    try { window.crmRelData = window.crmRelances ? await crmRelances() : []; } catch(e){ window.crmRelData = []; }
+    renderDispoCalendar();
+  }
   async function loadFamilleCal(){
     try {
       const res = await fetch('/api/famille/events', { headers:{ Authorization:`Bearer ${token}` } });
@@ -3726,6 +3735,7 @@
 
   async function loadDispos(){
     loadFamilleCal();
+    loadCrmRelances();
     try {
       const res = await fetch(`${EVENTS_BASE}/api/admin/agenda`, { headers:{ Authorization:`Bearer ${token}` } });
       const data = await res.json();
@@ -4508,7 +4518,7 @@
     navigator.serviceWorker.register('admin-sw.js').catch(() => {});
   }
 </script>
-<script src="admin-crm.js?v=29"></script>
+<script src="admin-crm.js?v=30"></script>
 
 </body>
 </html>
