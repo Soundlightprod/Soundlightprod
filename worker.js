@@ -1223,7 +1223,7 @@ async function leadsData(env) {
     all.push({ type: "demande", cle: "demande:" + d.id, score: 30, heat: "chaud", nom: d.nom, email: d.email, telephone: d.telephone, sujet: d.sujet, date_event: d.date_event,
       lieu: d.lieu, message: d.message, artiste_nom: d.artiste_nom || null, derniere: d.cree_le, premiere: d.cree_le });
   });
-  all.sort((a, b) => b.score - a.score || String(b.derniere).localeCompare(String(a.derniere)));
+  all.sort((a, b) => String(b.derniere).localeCompare(String(a.derniere)) || b.score - a.score); // du plus récent au plus ancien
   const chauds = all.filter((l) => l.heat === "chaud"); // on ne garde que les contacts chauds
   return { leads: chauds.filter((l) => !hide.has(l.cle)).slice(0, 80), masques: chauds.filter((l) => hide.has(l.cle)).slice(0, 80) };
 }
