@@ -878,6 +878,14 @@
     return propLoad();
   };
 
+  // Planning général : rappels / rendez-vous téléphoniques des prospects et clients (date de relance de la fiche)
+  window.crmRelances = async function () {
+    const j = await api('/contacts');
+    return (j.contacts || []).filter((c) => (c.marque || 'slp') === 'slp' && c.statut !== 'perdu' && c.date_relance && /^\d{4}-\d{2}-\d{2}/.test(c.date_relance))
+      .map((c) => ({ id: c.id, date: c.date_relance.slice(0, 10), nom: nomAff(c), tel: c.telephone || '', action: c.prochaine_action || '', evt: c.evenement || '' }));
+  };
+  window.crmFiche = async function (id) { if (!ready) { build(); ready = true; await load(); } await openDetail(id); };
+
   window.crmNew = function () { if (!ready) { build(); ready = true; } load(); openForm(null); };
   window.crmOpen = function () { if (!ready) { build(); ready = true; } return load(); };
   window.crmView = function (v) { vue = v; filtreEtape = ''; if (ready) render(); };
