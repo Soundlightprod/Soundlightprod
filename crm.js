@@ -3,7 +3,7 @@
 
 const COLS = ["statut", "etape", "organisation", "categorie", "prenom", "nom", "fonction", "email", "telephone", "ville", "code_postal",
   "departement", "source", "evenement", "date_evenement", "budget", "priorite", "notes", "prochaine_action", "date_relance",
-  "no_mailing", "perdu_raison", "devis_a_faire", "offre_a_faire"];
+  "no_mailing", "perdu_raison", "devis_a_faire", "offre_a_faire", "offre_envoyee_le"];
 const STATUTS = ["prospect", "client", "perdu"];
 const ETAPES = ["nouveau", "contacte", "echange", "proposition", "devis", "negociation"];
 const OFFRE_STATUTS = ["brouillon", "envoyee", "acceptee", "refusee"];
@@ -53,6 +53,8 @@ export async function ensureCrmSchema(env) {
     )`),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS crm_fichiers_contact ON crm_fichiers(contact_id)"),
   ]);
+  // date d'envoi de l'offre commerciale (point de départ du suivi des relances)
+  try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN offre_envoyee_le TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   // date et heure réelles de l'échange (heure de Paris), distinctes de la date de saisie (cree_le, en UTC)
   try { await env.DB.prepare("ALTER TABLE crm_journal ADD COLUMN date_echange TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   // propositions : événement concerné (un client peut en avoir plusieurs), date de l'événement, frais en plus du tarif
@@ -103,6 +105,7 @@ function sanitize(b, partial) {
   put("departement", clean(b.departement, 5) || (clean(b.code_postal, 10) ? clean(b.code_postal, 10).slice(0, clean(b.code_postal, 10).startsWith("97") ? 3 : 2) : null));
   put("date_evenement", clean(b.date_evenement, 10));
   put("date_relance", clean(b.date_relance, 10));
+  put("offre_envoyee_le", clean(b.offre_envoyee_le, 10));
   put("priorite", b.priorite ? 1 : 0);
   put("no_mailing", b.no_mailing ? 1 : 0);
   put("devis_a_faire", b.devis_a_faire ? 1 : 0);
@@ -220,7 +223,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
   if (path === "/contacts" && method === "GET") {
     const { results } = await env.DB.prepare(
       `SELECT c.id, c.statut, c.etape, c.organisation, c.categorie, c.prenom, c.nom, c.fonction, c.email, c.telephone, c.ville, c.code_postal,
-              c.departement, c.source, c.evenement, c.date_evenement, c.priorite, c.prochaine_action, c.date_relance, c.no_mailing, c.devis_a_faire, c.offre_a_faire, c.brevo_le,
+              c.departement, c.source, c.evenement, c.date_evenement, c.priorite, c.prochaine_action, c.date_relance, c.offre_envoyee_le, c.no_mailing, c.devis_a_faire, c.offre_a_faire, c.brevo_le,
               c.client_depuis, c.maj_le, c.cree_le, c.marque,
               (SELECT COALESCE(SUM(montant_ht),0) FROM crm_devis d WHERE d.contact_id = c.id AND d.statut = 'accepte') AS ca_accepte,
               (SELECT COALESCE(SUM(montant_ht),0) FROM crm_devis d WHERE d.contact_id = c.id AND d.statut = 'envoye') AS devis_en_cours,
@@ -529,6 +532,7 @@ async function afterOffre(env, contactId, statut, ref) {
   const label = ref ? `Proposition ${ref}` : "Proposition commerciale";
   if (statut === "envoyee") {
     await env.DB.prepare("UPDATE crm_contacts SET etape = CASE WHEN statut = 'prospect' AND etape IN ('nouveau','contacte','echange') THEN 'proposition' ELSE etape END, maj_le = datetime('now') WHERE id = ?").bind(contactId).run();
+    await env.DB.prepare("UPDATE crm_contacts SET offre_envoyee_le = date('now') WHERE id = ?").bind(contactId).run();
     await logEvent(env, contactId, "mail", `${label} envoyée`);
     await relanceParDefaut(env, contactId);
   } else if (statut === "acceptee") {
