@@ -437,7 +437,7 @@
   }
 
   async function load() {
-    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); }
+    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); if (window.loadCrmRelances) window.loadCrmRelances(); }
     catch (e) { $('crmList').innerHTML = `<p class="vz-note">Erreur : ${ce(e.message)}</p>`; }
   }
 

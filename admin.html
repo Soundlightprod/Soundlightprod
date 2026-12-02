@@ -2195,7 +2195,7 @@
     if (name === 'supernova') { snEmbed(); snLoad(); }
     if (name === 'bambino') bbEmbed();
     if (name === 'famille') famLoad();
-    if (name === 'planning' && window.loadFamilleCal) loadFamilleCal();
+    if (name === 'planning' && window.loadFamilleCal) { loadFamilleCal(); if (window.loadCrmRelances) window.loadCrmRelances(); }
     if (name === 'chat') { chatLoadSettings(); chatStartPolling(); try { history.replaceState(null,'','#chat'); } catch(e){} }
     if (name === 'visits'){ refreshStats(); try { const v = localStorage.getItem('slp_vpane'); if (v) switchVisitsPane(v); } catch(e){} }
     if (name === 'access'){
@@ -3720,6 +3720,7 @@
 
   // PERSO-Famille : affichée dans le planning général, mais gardée à part (jamais mélangée aux données SLP)
   const FAM_COLORS = { Marie:'#3ecf6e', Nous:'#f1ece2' }; // vert = ajouté par Marie ; ivoire = ajouté par Nj & Merlyn (teinte absente du planning SLP)
+  window.loadCrmRelances = loadCrmRelances;
   async function loadCrmRelances(){
     try { window.crmRelData = window.crmRelances ? await crmRelances() : []; } catch(e){ window.crmRelData = []; }
     renderDispoCalendar();
@@ -4518,7 +4519,7 @@
     navigator.serviceWorker.register('admin-sw.js').catch(() => {});
   }
 </script>
-<script src="admin-crm.js?v=31"></script>
+<script src="admin-crm.js?v=32"></script>
 
 </body>
 </html>
