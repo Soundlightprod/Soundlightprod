@@ -466,6 +466,14 @@ body.pm-home nav a:hover,body.pm-home nav a.current{color:#fff}
 .pm-fig{padding:30px 0 0}
 .pm-fig b{display:block;font:900 clamp(2.6rem,6vw,4.8rem)/1 'League Spartan',sans-serif;color:var(--pm-gold)}
 .pm-fig span{color:var(--muted);font-size:.95rem}
+.pm-film{padding:clamp(56px,7vw,100px) 0 0}
+.fl-box{position:relative;margin-top:clamp(24px,3vw,40px);border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;box-shadow:0 40px 70px -40px rgba(0,0,0,.95)}
+.fl-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.fl-play{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:2px solid var(--gold-soft);background:rgba(12,10,20,.72);backdrop-filter:blur(6px);cursor:pointer;display:none;place-items:center;transition:transform .25s,background .25s}
+.fl-play svg{width:28px;height:28px;fill:var(--paper);margin-left:4px}
+.fl-box.paused .fl-play{display:grid}.fl-play:hover{transform:scale(1.08);background:linear-gradient(135deg,#fc8024,#ff0953);border-color:transparent}
+.fl-sound{position:absolute;right:14px;bottom:14px;z-index:3;border:0;border-radius:100px;padding:8px 16px;font:700 .85rem/1 'Manrope','Instrument Sans',sans-serif;cursor:pointer;background:rgba(12,10,20,.78);color:var(--paper);backdrop-filter:blur(6px);transition:transform .15s}
+.fl-sound:hover{transform:scale(1.05)}
 .pm-vid{margin-top:clamp(48px,7vw,96px);display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(28px,5vw,80px);align-items:center}
 .pm-vid .about-photo{margin:0 18px 18px 0}
 /* galerie */
@@ -564,6 +572,20 @@ body.pm-home nav a:hover,body.pm-home nav a.current{color:#fff}
 <div class="pm-cta"><a class="pm-btn pm-btn-p" href="#spectacles">Discover our shows <span class="pm-ar" aria-hidden="true">→</span></a><a class="pm-btn pm-btn-g" href="#contact">Let’s talk about your project</a></div>
 </div><div class="pm-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></section>
 <div class="pm-rule" aria-hidden="true"></div>
+<section class="pm-sec pm-film" id="film" aria-label="SLP on video"><div class="pm-wrap"><div class="pm-rv"><span class="pm-label">SLP on video</span><h2 class="pm-h2" style="margin-top:18px;font-size:clamp(1.8rem,3.4vw,2.8rem)">Our artists and shows <em>in one minute.</em></h2></div>
+<div class="fl-box paused"><video id="slpfilm" playsinline muted loop preload="none" poster="/images/slp-clip-poster.jpg" aria-label="SLP Sound Light Prod — presentation video"><source src="/videos/slp-clip.mp4" type="video/mp4"></video><button class="fl-play" type="button" aria-label="Play the SLP presentation video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button><button type="button" class="fl-sound" aria-pressed="false" data-on="🔊 Mute" data-off="🔇 Turn sound on">🔇 Turn sound on</button></div></div>
+<script>
+(function(){var v=document.getElementById('slpfilm');if(!v)return;var box=v.parentNode,btn=box.querySelector('.fl-play'),snd=box.querySelector('.fl-sound');
+var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+function play(){v.preload='auto';var p=v.play();if(p&&p.catch)p.catch(function(){box.classList.add('paused');});}
+v.addEventListener('playing',function(){box.classList.remove('paused');});
+v.addEventListener('pause',function(){box.classList.add('paused');});
+btn.addEventListener('click',play);
+v.addEventListener('click',function(){if(v.paused)play();else v.pause();});
+snd.addEventListener('click',function(){v.muted=!v.muted;snd.textContent=v.muted?snd.getAttribute('data-off'):snd.getAttribute('data-on');snd.setAttribute('aria-pressed',v.muted?'false':'true');if(v.paused)play();});
+if(!rm&&'IntersectionObserver' in window){new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting)play();else v.pause();});},{threshold:.35}).observe(box);}
+})();
+</script></section>
 <section class="pm-sec" id="univers"><div class="pm-wrap">
 <div class="pm-head pm-rv"><span class="pm-label">Our worlds</span><h2 class="pm-h2">The stage has <em>no limits.</em></h2></div><div class="pm-ugrid">
 <a class="pm-tile pm-t1 pm-rv" href="tributes"><img src="/images/celine-new-C-1200.webp" srcset="/images/celine-new-C-480.webp 480w, /images/celine-new-C-800.webp 800w, /images/celine-new-C-1200.webp 1200w" sizes="(max-width:720px) 80vw, 60vw" width="1200" height="720" alt="Tribute Céline Dion on stage" loading="lazy" decoding="async" style="object-position:center 22%"><div class="pm-cap"><h3>Tributes</h3><span class="pm-go" aria-hidden="true">→</span></div></a>
@@ -610,7 +632,6 @@ body.pm-home nav a:hover,body.pm-home nav a.current{color:#fff}
 <article class="pm-exp pm-rv"><img src="/images/abba-photo-2-1200.webp" srcset="/images/abba-photo-2-480.webp 480w, /images/abba-photo-2-800.webp 800w, /images/abba-photo-2-1200.webp 1200w" sizes="(max-width:1100px) 100vw, 33vw" width="1200" height="800" alt="Tribute ABBA – show photo" loading="lazy" decoding="async"><div class="pm-tx"><span class="pm-n">03</span><h3>Stage sound and lighting</h3><p>Optionally, a complete technical production sized for your venue.</p></div></article>
 </div>
 <div class="pm-figs pm-rv"><div class="pm-fig"><b>20 years</b><span>of experience in entertainment, sound and lighting</span></div><div class="pm-fig"><b>10 years</b><span>in distributing and producing shows</span></div><div class="pm-fig"><b>24 h</b><span>to receive your quote</span></div></div>
-<div class="pm-vid"><div class="pm-rv"><span class="pm-label">Introduction</span><h2 class="pm-h2" style="margin-top:18px;font-size:clamp(1.8rem,3.4vw,2.8rem)">SLP in <em>a few seconds.</em></h2></div><div class="pm-rv"><figure class="about-photo"><div class="ap-clip is-video" data-yt="CSD4xiWCw0I" data-title="SLP Sound Light Prod — presentation video"><img src="https://i.ytimg.com/vi/CSD4xiWCw0I/hqdefault.jpg" width="480" height="360" alt="On stage, in front of the audience. – show photo" loading="lazy" decoding="async"><button class="ap-play" type="button" aria-label="Play the SLP presentation video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button><button type="button" class="ap-sound" aria-pressed="false">🔇 Turn sound on</button></div></figure></div></div>
 </div></section>
 <section class="pm-sec" id="realisations"><div class="pm-wrap">
 <div class="pm-head pm-rv"><span class="pm-label">In pictures</span><h2 class="pm-h2">On stage, <em>in front of the audience.</em></h2></div><div class="pm-gal pm-rv">
@@ -742,25 +763,6 @@ requestAnimationFrame(step);})();</script>
 })();
 </script>
 
-<script>
-(function(){
-  var c=document.querySelector('.ap-clip.is-video');if(!c)return;
-  var id=c.getAttribute('data-yt'),title=c.getAttribute('data-title'),btn=c.querySelector('.ap-play'),snd=c.querySelector('.ap-sound');
-  var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches,f=null,on=false;
-  function build(auto){
-    if(f)return;f=document.createElement('iframe');
-    f.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute='+(auto?1:0)+'&loop=1&playlist='+id+'&controls=0&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1';
-    f.title=title;f.allow='autoplay; encrypted-media; picture-in-picture';f.setAttribute('loading','lazy');
-    f.addEventListener('load',function(){c.classList.add('live');});
-    c.appendChild(f);
-  }
-  if(rm){c.classList.add('manual');btn.addEventListener('click',function(){build(false);c.classList.add('live');btn.style.display='none';});return;}
-  if('IntersectionObserver' in window){var io=new IntersectionObserver(function(e){if(e[0].isIntersecting){build(true);io.disconnect();}},{rootMargin:'200px'});io.observe(c);}else{build(true);}
-  function cmd(fn,args){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:args||[]}),'*');}catch(e){}}
-  snd.addEventListener('click',function(){on=!on;if(on){cmd('unMute');cmd('setVolume',[100]);cmd('playVideo');}else{cmd('mute');}
-    snd.textContent=on?'🔊 Turn sound off':'🔇 Turn sound on';snd.setAttribute('aria-pressed',on?'true':'false');});
-})();
-</script>
 <script>
 (function(){
   var d=document,h=d.documentElement;h.classList.add('pm-js');
