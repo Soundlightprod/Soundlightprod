@@ -832,17 +832,23 @@
     enAtt.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); seen[k] = Math.max(seen[k] || 0, o.montant_ht || 0); });
     Object.values(seen).forEach((v) => { total += v; });
     const aRelancer = base.filter((o) => o.statut === 'envoyee' && joursDepuis(o.date_envoi) >= 7).length;
-    const kpi = (v, l) => `<div class="crm-kpi"><b>${v}</b><span>${l}</span></div>`;
-    $('crmPropStats').innerHTML = kpi(base.filter((o) => o.statut === 'envoyee').length, 'envoyées, en attente de réponse') + kpi(base.filter((o) => o.statut === 'brouillon').length, 'prêtes / à envoyer')
-      + kpi(eur(total) + ' <small>HT</small>', 'montant en attente') + kpi(aRelancer, 'sans réponse depuis 7 jours et +') + kpi(base.filter((o) => o.statut === 'acceptee').length, 'acceptées');
+    const kpi = (v, l, k) => `<div class="crm-kpi" data-k="${k}" style="cursor:pointer${pSeg === k ? ';outline:2px solid var(--accent,#2563eb)' : ''}" title="Cliquer pour voir le détail"><b>${v}</b><span>${l}</span></div>`;
+    $('crmPropStats').innerHTML = kpi(base.filter((o) => o.statut === 'envoyee').length, 'envoyées, en attente de réponse', 'envoyee') + kpi(base.filter((o) => o.statut === 'brouillon').length, 'prêtes / à envoyer', 'brouillon')
+      + kpi(eur(total) + ' <small>HT</small>', 'montant en attente', 'montant') + kpi(aRelancer, 'sans réponse depuis 7 jours et +', 'relancer') + kpi(base.filter((o) => o.statut === 'acceptee').length, 'acceptées', 'acceptee');
+    $('crmPropStats').querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { pSeg = pSeg === b.dataset.k ? 'suivre' : b.dataset.k; propRender(); }));
     const segs = [['suivre', 'En cours (' + enAtt.length + ')'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['toutes', 'Toutes (' + base.length + ')']];
     $('crmPropSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${pSeg === k ? ' on' : ''}" data-s="${k}">${l}</button>`).join('');
     $('crmPropSeg').querySelectorAll('button').forEach((b) => (b.onclick = () => { pSeg = b.dataset.s; propRender(); }));
-    const rows = base.filter((o) => (pSeg === 'toutes' ? true : pSeg === 'suivre' ? (o.statut === 'brouillon' || o.statut === 'envoyee') : o.statut === pSeg)
+    const rows = base.filter((o) => (pSeg === 'toutes' ? true : (pSeg === 'suivre' || pSeg === 'montant') ? (o.statut === 'brouillon' || o.statut === 'envoyee') : pSeg === 'relancer' ? (o.statut === 'envoyee' && joursDepuis(o.date_envoi) >= 7) : o.statut === pSeg)
       && (!pQ || [lieu(o), o.ville, o.objet, o.evenement, o.contact_evenement, o.ref].join(' ').toLowerCase().includes(pQ)))
       .sort((a, b) => (dEvt(a) || '9999').localeCompare(dEvt(b) || '9999') || (a.date_envoi || '').localeCompare(b.date_envoi || '') || a.id - b.id);
     if (!rows.length) { t.innerHTML = '<p class="vz-note">Aucune proposition dans cette vue.</p>'; return; }
     let html = '', mois = null;
+    if (pSeg === 'montant') { // détail du montant en attente : un montant compté par événement (le plus élevé si propositions au choix)
+      const best = {}; rows.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); if (!best[k] || (o.montant_ht || 0) > (best[k].montant_ht || 0)) best[k] = o; });
+      const lst = Object.values(best).sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
+      html += `<div class="vz-card" style="margin:8px 0"><b>Détail du montant en attente : ${eur(lst.reduce((x, o) => x + (o.montant_ht || 0), 0))} HT</b>` + lst.map((o) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)"><span>${ce(lieu(o))}${o.evenement || o.contact_evenement ? ' · ' + ce(o.evenement || o.contact_evenement) : ''}</span><b>${o.montant_ht != null ? eur(o.montant_ht) + ' HT' : 'montant ?'}</b></div>`).join('') + '</div>';
+    }
     rows.forEach((o) => {
       const d = dEvt(o), m = d ? MOIS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : "Date d'événement non renseignée";
       if (m !== mois) { mois = m; html += `<h3 class="pm-h">${ce(m)}</h3>`; }
