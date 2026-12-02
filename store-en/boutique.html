@@ -343,6 +343,13 @@
   .grid-sm .card .price{color:var(--navy);}
 
   /* Accueil Premium Performance : hero, réassurance, expertise */
+.px-film{margin:0 0 30px}.px-film h2{font-family:'League Spartan',sans-serif;font-weight:800;color:#0c0a14;font-size:clamp(1.4rem,3vw,2rem);margin:0 0 14px;letter-spacing:-.02em}
+.fl-box{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:16/9;background:#0c0a14;box-shadow:0 24px 50px -30px rgba(12,10,20,.6)}
+.fl-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.fl-play{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:2px solid #fbc608;background:rgba(12,10,20,.72);cursor:pointer;display:none;place-items:center}
+.fl-play svg{width:28px;height:28px;fill:#fff;margin-left:4px}
+.fl-box.paused .fl-play{display:grid}
+.fl-sound{position:absolute;right:14px;bottom:14px;z-index:3;border:0;border-radius:100px;padding:8px 16px;font:700 .85rem/1 'Instrument Sans',sans-serif;cursor:pointer;background:rgba(12,10,20,.78);color:#fff}
   .px-hero{position:relative; border-radius:18px; overflow:hidden; background:#0c0a14; color:#fff; margin-bottom:18px; min-height:420px; display:flex; align-items:center;}
   .px-hero img{position:absolute; right:0; top:0; width:62%; height:100%; object-fit:cover; opacity:.92;}
   .px-hero::before{content:''; position:absolute; inset:0; z-index:1; background:linear-gradient(90deg,#0c0a14 36%,rgba(12,10,20,.6) 62%,rgba(12,10,20,0) 100%);}
@@ -453,6 +460,17 @@
         <div><b>14-day returns</b>For consumers, under the <a href="/cgv-boutique" style="color:#3259be">terms of sale (in French)</a>.</div>
         <div><b>Advice on +33 6 31 94 96 53</b>By phone, WhatsApp or email.</div>
       </div>
+      <section class="px-film" id="film" aria-label="SLP Store video"><h2>SLP Store in 1 minute</h2><div class="fl-box paused"><video id="slpfilm" playsinline muted loop preload="none" poster="/images/store-clip-poster.jpg" aria-label="SLP Store video"><source src="/videos/store-clip.mp4" type="video/mp4"></video><button class="fl-play" type="button" aria-label="Play the video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button><button type="button" class="fl-sound" aria-pressed="false" data-on="🔊 Mute" data-off="🔇 Turn sound on">🔇 Turn sound on</button></div><script>(function(){var v=document.getElementById('slpfilm');if(!v)return;var box=v.parentNode,btn=box.querySelector('.fl-play'),snd=box.querySelector('.fl-sound');
+var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+function play(){v.preload='auto';var p=v.play();if(p&&p.catch)p.catch(function(){box.classList.add('paused');});}
+v.addEventListener('playing',function(){box.classList.remove('paused');});
+v.addEventListener('pause',function(){box.classList.add('paused');});
+btn.addEventListener('click',play);
+v.addEventListener('click',function(){if(v.paused)play();else v.pause();});
+snd.addEventListener('click',function(){v.muted=!v.muted;snd.textContent=v.muted?snd.getAttribute('data-off'):snd.getAttribute('data-on');snd.setAttribute('aria-pressed',v.muted?'false':'true');if(v.paused)play();});
+if(!rm&&'IntersectionObserver' in window){new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting)play();else v.pause();});},{threshold:.35}).observe(box);}
+})();</script></section>
+
       <div class="bf-car" id="bfCar" role="region" aria-roledescription="carrousel" aria-label="Black Friday offers" hidden>
         <a class="hero-ban hero-bf" id="bfHero" href="/en/produits/barre-led-sunstrip-10x50w" hidden>
           <div class="tx"><span class="tag" id="bfTag"></span><span class="big" id="bfBig"></span><h2 id="bfH"></h2><p id="bfP"></p><span class="pill">Get the offer</span></div>
