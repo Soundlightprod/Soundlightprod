@@ -337,7 +337,7 @@
       return `<div class="crm-row${clsEtat(c)}" data-id="${c.id}">
         <div class="c-nom"><h4>${c.priorite ? '⭐ ' : ''}${ce(nomAff(c))}</h4><div class="crm-sub">${sub}</div>${c.prochaine_action ? `<div class="crm-sub">→ ${ce(c.prochaine_action)}</div>` : ''}</div>
         <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut === 'client' ? '<span class="crm-badge signe">✅ Devis signé</span>' : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
-          ${late ? `<span class="crm-badge late">⏰ relance ${fmtD(c.date_relance)}</span>` : c.date_relance ? `<span class="crm-sub">relance ${fmtD(c.date_relance)}</span>` : ''}</div>
+          ${c.offre_envoyee_le ? `<span class="crm-sub">📨 offre envoyée le ${fmtD(c.offre_envoyee_le)}</span>` : ''}${late ? `<span class="crm-badge late">⏰ relance ${fmtD(c.date_relance)}</span>` : c.date_relance ? `<span class="crm-sub">relance ${fmtD(c.date_relance)}</span>` : ''}</div>
         <div class="c-last"><span class="crm-sub">📅 Premier contact : <b>${fmtD(origine(c).slice(0, 10))}</b></span>${d ? `<b>Dernier contact : ${fmtDT(q)}</b><span class="crm-sub">${ce(TL(d.t))}${ex ? ' · ' + ce(ex) : ''}</span>` : '<span class="crm-sub">Aucun échange noté</span>'}</div>
         <div class="c-money">${offLines(c)}${c.devis_en_cours ? `<span class="crm-badge prio money">Devis ${eur(c.devis_en_cours)} HT</span>` : ''}${c.devis_prets ? `<span class="crm-badge prio money">Devis ${c.devis_prets_ht ? eur(c.devis_prets_ht) + ' HT' : 'montant ?'} · prêt à envoyer</span>` : ''}</div>
         <div class="c-acts" onclick="event.stopPropagation()">
@@ -464,7 +464,7 @@
       <div class="row">${fld('prenom', 'Prénom', c.prenom)}${fld('nom', 'Nom', c.nom)}</div>
       <div class="row">${fld('telephone', 'Téléphone', c.telephone, 'tel')}${fld('email', 'Email', c.email, 'email')}</div>
       <div class="row one">${fld('evenement', 'Événement / besoin', c.evenement)}</div>
-      <div class="row">${fld('date_relance', 'Date de relance', c.id ? c.date_relance : (c.date_relance || plus7()), 'date')}<div></div></div>
+      <div class="row">${fld('offre_envoyee_le', 'Offre commerciale envoyée le', c.offre_envoyee_le, 'date')}${fld('date_relance', 'Date de relance', c.id ? c.date_relance : (c.date_relance || plus7()), 'date')}</div>
       <label style="display:block;margin:6px 0;color:#ff6b6b;font-weight:700"><input type="checkbox" id="cf_devis_a_faire" style="width:auto"${c.devis_a_faire ? ' checked' : ''}> 🔴 Devis à faire</label>
       <label style="display:block;margin:6px 0;color:#ff6b6b;font-weight:700"><input type="checkbox" id="cf_offre_a_faire" style="width:auto"${c.offre_a_faire ? ' checked' : ''}> 🔴 Offre commerciale à faire</label>
       <div class="row one"><div><label>Notes</label><textarea id="cf_notes" rows="5">${ce(c.notes)}</textarea></div></div>
@@ -474,7 +474,7 @@
   function readForm() {
     const g = (id) => { const el = $('cf_' + id); return el ? el.value : undefined; };
     const o = {};
-    ['organisation', 'categorie', 'prenom', 'nom', 'fonction', 'telephone', 'email', 'ville', 'code_postal', 'evenement', 'date_evenement', 'budget', 'source', 'prochaine_action', 'date_relance', 'notes', 'etape', 'marque'].forEach((k) => { const v = g(k); if (v !== undefined) o[k] = v; });
+    ['organisation', 'categorie', 'prenom', 'nom', 'fonction', 'telephone', 'email', 'ville', 'code_postal', 'evenement', 'date_evenement', 'budget', 'source', 'prochaine_action', 'offre_envoyee_le', 'date_relance', 'notes', 'etape', 'marque'].forEach((k) => { const v = g(k); if (v !== undefined) o[k] = v; });
     if (!o.marque) o.marque = marque;
     o.devis_a_faire = $('cf_devis_a_faire').checked ? 1 : 0;
     o.offre_a_faire = $('cf_offre_a_faire').checked ? 1 : 0;
@@ -570,6 +570,7 @@
     const docs = [].concat((d.offres || []).map((o) => ['Proposition', o]), (d.devis || []).map((o) => ['Devis', o]));
     const head = [nomAff(c) + (c.ville ? ' (' + c.ville + ')' : ''), c.evenement ? 'Besoin : ' + c.evenement : '',
       'Statut : ' + (c.statut === 'client' ? 'client' : c.statut === 'perdu' ? 'perdu' : (ETAPE_LBL[c.etape] || c.etape)),
+      c.offre_envoyee_le ? 'Offre commerciale envoyée le ' + fmtD(c.offre_envoyee_le) : '',
       c.date_relance ? 'Prochaine relance : ' + fmtD(c.date_relance) : ''].filter(Boolean);
     const docLines = docs.map(([k, o]) => k + (o.ref ? ' ' + o.ref : '') + (o.evenement ? ' [' + o.evenement + (o.date_evenement ? ', ' + fmtD(o.date_evenement) : '') + ']' : '') + (o.montant_ht != null ? ' : ' + eur(o.montant_ht) + ' HT' : '') + (o.complement ? ' ' + plus(o.complement) : '') + ' (' + String(o.statut).toLowerCase() + ')');
     const lines = echanges.map((j) => fmtDT(quand(j)) + ' · ' + TL(j.type) + (j.texte ? ' : ' + j.texte : ''));
