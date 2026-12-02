@@ -842,6 +842,11 @@ const BOT_UA_RE = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookex
 // Robot repéré dans les statistiques (nov. 2026) : passages répétés depuis Taiyuan sur China Unicom, une « nouvelle session »
 // à chaque page, sur ordinateur et sans provenance. Rien n'est bloqué : ces visites sont seulement classées robot.
 function estRobotRepere(cf, vp) { return cf.city === "Taiyuan" && /china united network|china unicom/i.test(vp.network || "") && vp.device === "Ordinateur" && !vp.referrer; }
+// Robots « visiteurs étrangers » (déc. 2026) : première page d'une session sur ordinateur, sans provenance, depuis un pays hors de la zone
+// visée par SLP (francophonie, Europe proche, Canada, outre-mer). Classées is_bot = 3 ; si la même session ouvre ensuite une 2e page
+// (navigation réelle), elle est reclassée visiteur. Les visites sur mobile ne sont jamais touchées.
+const PAYS_CIBLES = ["FR", "BE", "CH", "LU", "MC", "CA", "RE", "GP", "MQ", "GF", "YT", "NC", "PF", "DE", "ES", "IT", "GB", "NL", "PT", "IE", "AT"];
+function estRobotEtranger(cf, vp) { return vp.device === "Ordinateur" && !vp.referrer && !!cf.country && !PAYS_CIBLES.includes(cf.country); }
 function visitProfile(request, body, cf) {
   const ua = request.headers.get("User-Agent") || "";
   const network = cf.asOrganization || null;
@@ -2388,10 +2393,18 @@ export default {
         // visitor_id : identifiant aléatoire envoyé par /consent.js uniquement si le visiteur a accepté (colonne page_visits.visitor_id).
         const visitorId = typeof body.visitor_id === "string" && /^[A-Za-z0-9-]{16,64}$/.test(body.visitor_id) ? body.visitor_id : null;
         const cf = request.cf || {};
-        const robotRepere = estRobotRepere(cf, vp); // enregistré mais classé robot (is_bot = 2), sans alerte
+        let robotRepere = estRobotRepere(cf, vp); // enregistré mais classé robot (is_bot = 2), sans alerte
+        let robotEtranger = false;
+        if (!robotRepere && session_id) {
+          try {
+            const deja = await env.DB.prepare("SELECT COUNT(*) AS n FROM page_visits WHERE session_id = ?").bind(session_id).first();
+            if (deja && deja.n === 0) robotEtranger = estRobotEtranger(cf, vp);
+            else if (deja && deja.n > 0) await env.DB.prepare("UPDATE page_visits SET is_bot = 0 WHERE session_id = ? AND is_bot = 3").bind(session_id).run(); // 2e page : visiteur réel
+          } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
+        }
         await env.DB.prepare(
           "INSERT INTO page_visits (artist_slug, city, region, country, latitude, longitude, session_id, site, is_bot, network, device, referrer, postal_code, lang, domaine, visitor_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        ).bind(artist_slug, cf.city || null, cf.region || null, cf.country || null, cf.latitude ? Number(cf.latitude) : null, cf.longitude ? Number(cf.longitude) : null, session_id || null, site, robotRepere ? 2 : vp.isBot, vp.network, vp.device, vp.referrer, cf.postalCode || null, (["fr", "en", "es", "it"].includes(body.lang) ? body.lang : langFromReferer(request)), domainFromRequest(request), visitorId).run();
+        ).bind(artist_slug, cf.city || null, cf.region || null, cf.country || null, cf.latitude ? Number(cf.latitude) : null, cf.longitude ? Number(cf.longitude) : null, session_id || null, site, robotRepere ? 2 : robotEtranger ? 3 : vp.isBot, vp.network, vp.device, vp.referrer, cf.postalCode || null, (["fr", "en", "es", "it"].includes(body.lang) ? body.lang : langFromReferer(request)), domainFromRequest(request), visitorId).run();
         // Rafales de robots : 6 sessions différentes ou plus en 2 secondes (scanners répartis sur des dizaines de réseaux) = robots.
         // Marquées is_bot = 2 (comptées comme robots partout, car les stats filtrent is_bot = 0) ; les visites de la rafale déjà
         // enregistrées sont reclassées aussi. Un vrai visiteur ne produit jamais ça (0 cas en un mois de données).
