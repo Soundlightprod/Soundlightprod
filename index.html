@@ -541,20 +541,24 @@ body.pm-home nav a:hover,body.pm-home nav a.current{color:#fff}
   .pm-head{gap:14px;margin-bottom:30px}
   .pm-lead{font-size:1.02rem;line-height:1.6}
   .pm-btn{min-height:54px;padding:0 22px;font-size:.82rem;letter-spacing:.07em;line-height:1.25;text-align:center;justify-content:center;white-space:normal}
-  /* Carrousels : fondu sur le bord droit (la carte suivante se devine) au lieu d'un titre coupé net */
-  .pm-ugrid,.pm-cards{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 72px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 72px),transparent)}
-  .pm-ugrid{gap:16px}
-  .pm-tile{flex-basis:84%;min-height:460px}
+  /* Carrousels : carte centrée, on devine seulement le bord des voisines (sans texte coupé) */
+  .pm-ugrid,.pm-cards{padding-left:6vw;padding-right:6vw;gap:10px;scroll-snap-type:x mandatory}
+  .pm-tile{flex:0 0 88vw;scroll-snap-align:center;scroll-snap-stop:always;min-height:470px}
   .pm-tile:has(.pm-meta){min-height:500px !important}
   .pm-tile::after{background:linear-gradient(180deg,transparent 18%,rgba(12,10,20,.6) 52%,rgba(12,10,20,.94) 100%)}
+  a.pm-tile[href="tributes"] img{object-position:40% 22% !important}
+  a.pm-tile[href="cabaret"] img{object-position:50% 38% !important}
+  a.pm-tile[href="groupes-de-reprises"] img{object-position:52% 40% !important}
+  a.pm-tile[href="magie"] img{object-position:30% 30% !important}
   .pm-cap{padding:26px 22px}
   .pm-tile h3{font-size:1.9rem;line-height:1.02}
   .pm-tile .pm-meta{gap:10px}
   .pm-tile .pm-count{font-size:.74rem;letter-spacing:.16em}
   .pm-tile .pm-meta p{font-size:1rem;line-height:1.55;color:rgba(247,245,240,.94)}
   .pm-go{width:46px;height:46px}
-  .pm-cards{gap:16px}
-  .pm-card{flex-basis:80%}
+  .pm-cards{padding-left:8vw;padding-right:8vw}
+  .pm-excl{left:24px}
+  .pm-card{flex:0 0 84vw;scroll-snap-align:center;scroll-snap-stop:always}
   .pm-tx{padding:22px 20px 24px;gap:10px}
   .pm-cat{font-size:.74rem;letter-spacing:.16em}
   .pm-card h3{font-size:1.4rem}
