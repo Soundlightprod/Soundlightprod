@@ -191,6 +191,13 @@
   .klb-intro p{color:var(--muted); font-size:1.02rem; margin-bottom:16px;}
   .klb-intro img{width:100%; height:auto; display:block; border-radius:18px; box-shadow:0 20px 60px rgba(0,0,0,.45);}
   @media (max-width:800px){ .klb-intro{grid-template-columns:1fr; gap:26px;} .klb-hero{min-height:560px;} }
+
+  .sn-film{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/9;background:#000;box-shadow:0 40px 70px -40px rgba(0,0,0,.95);max-width:960px;margin:0 auto}
+  .sn-film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .sn-play{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:2px solid var(--gold);background:rgba(12,10,20,.72);backdrop-filter:blur(6px);cursor:pointer;display:none;place-items:center}
+  .sn-play svg{width:28px;height:28px;fill:#fff;margin-left:4px}
+  .sn-film.paused .sn-play{display:grid}
+  .sn-sound{position:absolute;right:14px;bottom:14px;z-index:3;border:0;border-radius:100px;padding:8px 16px;font:700 .85rem/1 inherit;font-family:inherit;cursor:pointer;background:rgba(12,10,20,.78);color:#fff;backdrop-filter:blur(6px)}
 </style>
 
 
@@ -273,6 +280,25 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     <div class="it"><span>★</span>Un solo live show</div>
   </div>
 </section>
+
+<section>
+  <div class="wrap tight">
+    <div class="section-head"><span class="label">El espectáculo en vídeo</span><h2>Supernova en unos segundos</h2></div>
+    <div class="sn-film paused"><video id="snfilm" playsinline muted loop preload="none" poster="/images/supernova-teaser-poster.webp" aria-label="Vídeo de presentación del live show Supernova"><source src="/videos/supernova-teaser.mp4" type="video/mp4"></video><button class="sn-play" type="button" aria-label="Reproducir el vídeo de Supernova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button><button type="button" class="sn-sound" aria-pressed="false" data-on="🔊 Silenciar" data-off="🔇 Activar el sonido">🔇 Activar el sonido</button></div>
+  </div>
+</section>
+<script>
+(function(){var v=document.getElementById('snfilm');if(!v)return;var box=v.parentNode,btn=box.querySelector('.sn-play'),snd=box.querySelector('.sn-sound');
+var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+function play(){v.preload='auto';var p=v.play();if(p&&p.catch)p.catch(function(){box.classList.add('paused');});}
+v.addEventListener('playing',function(){box.classList.remove('paused');});
+v.addEventListener('pause',function(){box.classList.add('paused');});
+btn.addEventListener('click',play);
+v.addEventListener('click',function(){if(v.paused)play();else v.pause();});
+snd.addEventListener('click',function(){v.muted=!v.muted;snd.textContent=v.muted?snd.getAttribute('data-off'):snd.getAttribute('data-on');snd.setAttribute('aria-pressed',v.muted?'false':'true');if(v.paused)play();});
+if(!rm&&'IntersectionObserver' in window){new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting)play();else v.pause();});},{threshold:.35}).observe(box);}
+})();
+</script>
 
 <section>
   <div class="wrap">
