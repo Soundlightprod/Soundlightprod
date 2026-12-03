@@ -218,3 +218,18 @@ body:has(.fiche-hero) .fiche-body .bio-text p{max-width:none}
   body:has(.fiche-hero) .fiche-body ~ section:not(.cta-band) .wrap{max-width:none !important}
   .wrap.narrow,.klb-intro{max-width:none !important}
 }
+
+/* Mobile (déc. 2026) : pages artistes et catégories plus aérées et plus lisibles. Ordinateur inchangé. */
+@media (max-width:720px){
+  ul.resume{grid-template-columns:1fr !important; gap:12px !important; margin-bottom:24px !important}
+  ul.resume li{flex-direction:row !important; align-items:center !important; gap:18px !important; padding:16px 18px !important}
+  ul.resume li strong{flex:0 0 92px; font-size:1.8rem !important}
+  ul.resume li span{font-size:1rem !important; line-height:1.4 !important}
+  .label,.cat-label,.breadcrumb{font-size:.78rem !important; letter-spacing:.14em !important}
+  .fiche-body p,.fiche-body li{font-size:1.04rem; line-height:1.7}
+  .show-card .meta{font-size:.92rem}
+  .footer-col a{padding-top:6px; padding-bottom:6px; font-size:1rem}
+  .footer-col h4{margin-bottom:10px}
+  .legal{font-family:'Manrope','Instrument Sans',sans-serif !important; font-size:.84rem !important; line-height:1.65 !important; letter-spacing:0 !important; text-align:left !important}
+  .social-icon{width:44px !important; height:44px !important; display:inline-flex !important; align-items:center; justify-content:center}
+}

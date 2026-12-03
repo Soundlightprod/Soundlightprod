@@ -534,6 +534,56 @@ body.pm-home nav a:hover,body.pm-home nav a.current{color:#fff}
 }
 </style>
 <style>.pm-card .pm-ph{position:relative}.pm-excl{position:absolute;top:10px;left:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:100px;background:rgba(12,10,20,.78);border:1px solid var(--gold);color:var(--gold);font:700 .68rem/1.4 "DM Mono",monospace;letter-spacing:.06em;text-transform:uppercase;backdrop-filter:blur(4px)}.pm-excl::before{content:"★";font-size:.7rem}@media(max-width:720px){a.pm-tile[href="karaoke-live"] img{object-fit:cover!important}}</style>
+<style id="mobile-aere">
+/* Mobile (déc. 2026) : plus d'air, textes plus lisibles, carrousels sans coupure nette. Ordinateur inchangé. */
+@media (max-width:720px){
+  .pm-sec{padding:60px 0}
+  .pm-head{gap:14px;margin-bottom:30px}
+  .pm-lead{font-size:1.02rem;line-height:1.6}
+  .pm-btn{min-height:54px;padding:0 22px;font-size:.82rem;letter-spacing:.07em;line-height:1.25;text-align:center;justify-content:center;white-space:normal}
+  /* Carrousels : fondu sur le bord droit (la carte suivante se devine) au lieu d'un titre coupé net */
+  .pm-ugrid,.pm-cards{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 72px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 72px),transparent)}
+  .pm-ugrid{gap:16px}
+  .pm-tile{flex-basis:84%;min-height:460px}
+  .pm-tile:has(.pm-meta){min-height:500px !important}
+  .pm-tile::after{background:linear-gradient(180deg,transparent 18%,rgba(12,10,20,.6) 52%,rgba(12,10,20,.94) 100%)}
+  .pm-cap{padding:26px 22px}
+  .pm-tile h3{font-size:1.9rem;line-height:1.02}
+  .pm-tile .pm-meta{gap:10px}
+  .pm-tile .pm-count{font-size:.74rem;letter-spacing:.16em}
+  .pm-tile .pm-meta p{font-size:1rem;line-height:1.55;color:rgba(247,245,240,.94)}
+  .pm-go{width:46px;height:46px}
+  .pm-cards{gap:16px}
+  .pm-card{flex-basis:80%}
+  .pm-tx{padding:22px 20px 24px;gap:10px}
+  .pm-cat{font-size:.74rem;letter-spacing:.16em}
+  .pm-card h3{font-size:1.4rem}
+  .pm-card p{font-size:1rem;line-height:1.55}
+  .pm-more{font-size:.82rem}
+  .pm-avail{font-size:.76rem;padding:14px 12px}
+  .pm-exp{min-height:470px}
+  .pm-exp .pm-tx{padding:28px 22px}
+  .pm-exp h3{font-size:1.55rem}
+  .pm-exp p{font-size:1rem;line-height:1.6}
+  .pm-fig{padding:26px 0}
+  .pm-fig span{font-size:1rem}
+  .pm-gal{grid-auto-rows:150px;gap:12px}
+  .pm-g figcaption{padding:36px 12px 12px;font-size:.76rem;letter-spacing:.08em;line-height:1.35;color:var(--paper);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .pm-prog ul{margin:24px 0 30px}
+  .pm-prog li{padding:18px 0;font-size:1.02rem;line-height:1.5}
+  .pm-prog .pm-btn{width:100%}
+  .pm-faq-list{gap:14px}
+  .pm-faq-list details{padding:0 18px}
+  .pm-faq-list summary{padding:18px 0;font-size:1.02rem;line-height:1.4}
+  .pm-faq-list details p{font-size:1rem}
+  .pm-parc{padding:24px 22px}
+  .pm-parc p{font-size:1rem;line-height:1.55}
+  .pm-direct{gap:12px}
+  .pm-direct a{flex:1 1 calc(50% - 6px);justify-content:center;min-height:54px;padding:0 16px}
+  .pm-direct a:last-child{flex-basis:100%}
+  .pm-note{font-size:.86rem}
+}
+</style>
 </head>
 <body class="pm-home">
 
