@@ -558,6 +558,10 @@ body.pm-home nav a:hover,body.pm-home nav a.current{color:#fff}
   .pm-go{width:46px;height:46px}
   .pm-cards{padding-left:8vw;padding-right:8vw}
   .pm-excl{left:24px}
+  /* Affiche « Saturday Night Fever » : montrée en entier (texte non coupé), le texte de la carte passe dessous */
+  a.pm-tile[href="show-disco"]{min-height:470px !important}
+  a.pm-tile[href="show-disco"] img{height:auto !important; bottom:auto !important; aspect-ratio:1200/799; object-fit:contain !important}
+  a.pm-tile[href="show-disco"]::after{background:linear-gradient(180deg,transparent 42%,rgba(12,10,20,.94) 72%)}
   .pm-card{flex:0 0 84vw;scroll-snap-align:center;scroll-snap-stop:always}
   .pm-tx{padding:22px 20px 24px;gap:10px}
   .pm-cat{font-size:.74rem;letter-spacing:.16em}
