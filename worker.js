@@ -491,6 +491,8 @@ async function ensureChatTables(env) {
   try { await env.DB.prepare("ALTER TABLE push_subs ADD COLUMN visites_sites TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   // Disponibilité réelle de l'admin : bouton « Je suis dispo », coupé automatiquement à l'heure choisie.
   try { await env.DB.prepare("ALTER TABLE chat_settings ADD COLUMN dispo_until TEXT").run(); } catch (e) { /* colonne déjà présente */ }
+  // « Pas dispo » appuyé en journée : coupe le chat automatique (10 h – 20 h) jusqu'à cette heure.
+  try { await env.DB.prepare("ALTER TABLE chat_settings ADD COLUMN dispo_off_until TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   // Traduction du chat : visiteur → français (pour l'admin), réponses en français → langue du visiteur.
   try { await env.DB.prepare("ALTER TABLE chat_messages ADD COLUMN tr TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   chatTablesReady = true;
@@ -564,13 +566,21 @@ async function translateChat(env, text, from, to) {
 }
 
 async function chatSettings(env) {
-  const r = await env.DB.prepare("SELECT enabled, days, start_h, end_h, dispo_until FROM chat_settings WHERE id = 1").first();
+  const r = await env.DB.prepare("SELECT enabled, days, start_h, end_h, dispo_until, dispo_off_until FROM chat_settings WHERE id = 1").first();
   return r || { enabled: 1, days: "1,2,3,4,5", start_h: 9, end_h: 20 };
 }
-// En ligne = l'admin a appuyé sur « Je suis dispo » et l'heure de coupure n'est pas passée.
+// En ligne = automatiquement chaque jour de 10 h à 20 h (heure de Paris), sauf si « Pas dispo » a été appuyé ;
+// ou hors de ces heures si l'admin a appuyé sur « Je suis dispo » et que l'heure de coupure n'est pas passée.
+const CHAT_AUTO_DEBUT_H = 10, CHAT_AUTO_FIN_H = 20;
+function chatDansPlageAuto() {
+  const h = parseInt(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date()), 10);
+  return h >= CHAT_AUTO_DEBUT_H && h < CHAT_AUTO_FIN_H;
+}
 async function chatIsOnline(env) {
   const c = await chatSettings(env);
-  return !!c.dispo_until && Date.parse(c.dispo_until) > Date.now();
+  if (c.dispo_until && Date.parse(c.dispo_until) > Date.now()) return true;
+  const coupe = c.dispo_off_until && Date.parse(c.dispo_off_until) > Date.now();
+  return chatDansPlageAuto() && !coupe;
 }
 // Coupure : à end_h (heure de Paris) ; si cette heure est déjà passée, à minuit.
 function chatDispoUntil(endH) {
@@ -2143,8 +2153,9 @@ export default {
           if (url.pathname === "/api/admin/chat/dispo" && request.method === "POST") {
             const b = await request.json().catch(() => ({}));
             const c = await chatSettings(env);
-            await env.DB.prepare("INSERT INTO chat_settings (id, dispo_until) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET dispo_until = excluded.dispo_until")
-              .bind(b.on ? chatDispoUntil(c.end_h) : null).run();
+            // « Je suis dispo » : en ligne jusqu'à la coupure, et lève une coupure manuelle ; « Pas dispo » : hors ligne jusqu'à 20 h (le chat auto reprend le lendemain à 10 h).
+            await env.DB.prepare("INSERT INTO chat_settings (id, dispo_until, dispo_off_until) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET dispo_until = excluded.dispo_until, dispo_off_until = excluded.dispo_off_until")
+              .bind(b.on ? chatDispoUntil(c.end_h) : null, b.on ? null : chatDispoUntil(CHAT_AUTO_FIN_H)).run();
             return json({ ok: true, settings: await chatSettings(env), online: await chatIsOnline(env) }, 200, origin);
           }
           if (url.pathname === "/api/admin/chat/settings") {
