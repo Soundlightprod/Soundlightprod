@@ -385,6 +385,12 @@
     if (rows.length > 300) $('crmList').insertAdjacentHTML('beforeend', `<p class="vz-note">300 premiers résultats sur ${rows.length} : affine la recherche.</p>`);
   }
 
+  // Propositions au choix : plusieurs propositions pour un même événement (même contact) comptent pour leur MOYENNE (un seul montant par événement)
+  function moyParEvt(list) {
+    const g = {};
+    list.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); (g[k] = g[k] || { items: [] }).items.push(o); });
+    return Object.values(g).map((x) => { const v = x.items.map((o) => o.montant_ht).filter((m) => m != null); x.avg = v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : 0; return x; }).sort((a, b) => b.avg - a.avg);
+  }
   // Détail d'un montant du tableau de bord : les propositions / devis réellement comptés dans la case
   async function openKpi(kind) {
     modal('<p class="vz-note">Chargement…</p>');
@@ -405,17 +411,12 @@
       if (kind === 'offres') {
         const OST = { brouillon: ['À envoyer', '#f59e0b'], envoyee: ['Envoyée', '#a855f7'] };
         const base = (await api('/offres-liste')).offres.filter((o) => (o.marque || 'slp') === marque && (o.statut === 'brouillon' || o.statut === 'envoyee'));
-        // même règle que le montant : un seul montant par contact et par événement (le plus élevé), les autres sont des choix
-        const best = {};
-        base.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); if (!best[k] || (o.montant_ht || 0) > (best[k].montant_ht || 0) || ((o.montant_ht || 0) === (best[k].montant_ht || 0) && o.id > best[k].id)) best[k] = o; });
-        const kept = Object.values(best).sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
-        const keptIds = new Set(kept.map((o) => o.id));
-        const others = base.filter((o) => !keptIds.has(o.id));
-        const total = kept.reduce((s, o) => s + (o.montant_ht || 0), 0);
-        html = head('Propositions en attente', `${kept.length} proposition${kept.length > 1 ? 's' : ''} comptée${kept.length > 1 ? 's' : ''} (envoyées ou prêtes à envoyer). Quand plusieurs propositions concernent le même événement, seule la plus élevée est comptée.`)
-          + (rowsHtml(kept, OST) || '<p class="vz-note">Aucune proposition en attente.</p>')
-          + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`
-          + (others.length ? `<div class="kd-h">Propositions au choix, non ajoutées au total (${others.length})</div>${rowsHtml(others, OST, ' off')}` : '');
+        // même règle que le montant : un seul montant par contact et par événement = la moyenne des propositions au choix
+        const groups = moyParEvt(base);
+        const total = groups.reduce((s, g) => s + g.avg, 0);
+        html = head('Propositions en attente', `${groups.length} événement${groups.length > 1 ? 's' : ''} compté${groups.length > 1 ? 's' : ''} (propositions envoyées ou prêtes à envoyer). Quand plusieurs propositions concernent le même événement (propositions au choix), c'est leur moyenne qui est comptée.`)
+          + (groups.map((g) => g.items.length === 1 ? rowsHtml(g.items, OST) : `<div class="kd-h" style="color:var(--amber)">${ce(lieu(g.items[0]))} · ${ce(g.items[0].evenement || '')} : moyenne de ${g.items.length} propositions = ${eur(g.avg)} HT</div>${rowsHtml(g.items, OST, ' off')}`).join('') || '<p class="vz-note">Aucune proposition en attente.</p>')
+          + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
       } else if (kind === 'devis') {
         const DST = { brouillon: ['À envoyer', '#f59e0b'], envoye: ['Envoyé', '#2f9bff'] };
         const list = (await api('/devis-liste')).devis.filter((o) => (o.marque || 'slp') === marque && o.statut === 'envoye').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
@@ -532,7 +533,7 @@
         ${kind === 'offre' ? `<div class="row"><div><label>Événement concerné</label><input id="oEvt" list="oEvtL" placeholder="ex. Noël 2026, fête du village 2027">
           <datalist id="oEvtL">${evts.map((e) => `<option value="${ce(e)}">`).join('')}</datalist></div><div><label>Date de l'événement</label><input id="oEvD" type="date"></div></div>
           <div class="row one"><div><label>En plus du tarif / conditions</label><input id="oCpl" placeholder="ex. + VHR + SACD + technique, TVA 5,5 %"></div></div>
-          <p class="vz-note">Même événement = propositions au choix (un seul total compté). Autre événement = autre ligne, même dans l'année.</p>` : ''}
+          <p class="vz-note">Même événement = propositions au choix (leur moyenne est comptée). Autre événement = autre ligne, même dans l'année.</p>` : ''}
         <div class="row one"><div><label>PDF à joindre (facultatif)</label><input id="${p}File" type="file" accept="application/pdf,.pdf"></div></div>
         <button class="period-btn" type="button" id="${p}Add" data-def="${meta.add}">${meta.add}</button> <button class="period-btn" type="button" id="${p}Cancel" style="display:none">Annuler la modification</button>
         <p class="vz-note">${note}</p></div>`;
@@ -835,9 +836,7 @@
     const t = $('crmPropList'); if (!t) return;
     const base = props.filter((o) => (o.marque || 'slp') === 'slp');
     const enAtt = base.filter((o) => o.statut === 'brouillon' || o.statut === 'envoyee');
-    const seen = {}; let total = 0; // même événement = propositions au choix : un seul montant compté (le plus élevé), comme dans la liste des contacts
-    enAtt.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); seen[k] = Math.max(seen[k] || 0, o.montant_ht || 0); });
-    Object.values(seen).forEach((v) => { total += v; });
+    const total = moyParEvt(enAtt).reduce((x, g) => x + g.avg, 0); // même événement = propositions au choix : la moyenne est comptée, comme dans la liste des contacts
     const aRelancer = base.filter((o) => o.statut === 'envoyee' && joursDepuis(o.date_envoi) >= 7).length;
     const kpi = (v, l, k) => `<div class="crm-kpi" data-k="${k}" style="cursor:pointer${pSeg === k ? ';outline:2px solid var(--accent,#2563eb)' : ''}" title="Cliquer pour voir le détail"><b>${v}</b><span>${l}</span></div>`;
     $('crmPropStats').innerHTML = kpi(base.filter((o) => o.statut === 'envoyee').length, 'envoyées, en attente de réponse', 'envoyee') + kpi(base.filter((o) => o.statut === 'brouillon').length, 'prêtes / à envoyer', 'brouillon')
@@ -851,10 +850,9 @@
       .sort((a, b) => (dEvt(a) || '9999').localeCompare(dEvt(b) || '9999') || (a.date_envoi || '').localeCompare(b.date_envoi || '') || a.id - b.id);
     if (!rows.length) { t.innerHTML = '<p class="vz-note">Aucune proposition dans cette vue.</p>'; return; }
     let html = '', mois = null;
-    if (pSeg === 'montant') { // détail du montant en attente : un montant compté par événement (le plus élevé si propositions au choix)
-      const best = {}; rows.forEach((o) => { const k = o.contact_id + '|' + (o.evenement || 'id' + o.id); if (!best[k] || (o.montant_ht || 0) > (best[k].montant_ht || 0)) best[k] = o; });
-      const lst = Object.values(best).sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
-      html += `<div class="vz-card" style="margin:8px 0"><b>Détail du montant en attente : ${eur(lst.reduce((x, o) => x + (o.montant_ht || 0), 0))} HT</b>` + lst.map((o) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)"><span>${ce(lieu(o))}${o.evenement || o.contact_evenement ? ' · ' + ce(o.evenement || o.contact_evenement) : ''}</span><b>${o.montant_ht != null ? eur(o.montant_ht) + ' HT' : 'montant ?'}</b></div>`).join('') + '</div>';
+    if (pSeg === 'montant') { // détail du montant en attente : un montant compté par événement (la moyenne si propositions au choix)
+      const lst = moyParEvt(rows);
+      html += `<div class="vz-card" style="margin:8px 0"><b>Détail du montant en attente : ${eur(lst.reduce((x, g) => x + g.avg, 0))} HT</b>` + lst.map((g) => { const o = g.items[0]; return `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)"><span>${ce(lieu(o))}${o.evenement || o.contact_evenement ? ' · ' + ce(o.evenement || o.contact_evenement) : ''}${g.items.length > 1 ? ` <small>(moyenne de ${g.items.length} propositions)</small>` : ''}</span><b>${g.items.some((x) => x.montant_ht != null) ? eur(g.avg) + ' HT' : 'montant ?'}</b></div>`; }).join('') + '</div>';
     }
     rows.forEach((o) => {
       const d = dEvt(o), m = d ? MOIS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : "Date d'événement non renseignée";
