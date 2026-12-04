@@ -88,6 +88,16 @@ async function relanceParDefaut(env, id) {
   await env.DB.prepare("UPDATE crm_contacts SET date_relance = ? WHERE id = ? AND statut = 'prospect' AND (date_relance IS NULL OR date_relance = '' OR date_relance < ?)").bind(datePlus(RELANCE_JOURS), id, datePlus(0)).run();
 }
 
+const parseMontant = (v) => { // « 6550 », « 6 550 », « 6 550 € HT », « 6.550 », « 6550,50 » → nombre ; NaN si illisible ; null si vide
+  if (v == null) return null;
+  let t = String(v).replace(/[\s\u00a0\u202f€]|HT|TTC/gi, "");
+  if (t === "") return null;
+  if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  else if (/^\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, "");
+  else t = t.replace(",", ".");
+  const n = Number(t);
+  return Number.isFinite(n) ? n : NaN;
+};
 const clean = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);
 const normEmail = (v) => { const e = clean(v, 200); return e ? e.toLowerCase() : null; };
 const normTel = (v) => { const t = clean(v, 40); return t ? t.replace(/[^\d+]/g, "") || null : null; };
@@ -395,7 +405,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const id = +m[1];
     const b = await body();
     const statut = DEVIS_STATUTS.includes(b.statut) ? b.statut : "brouillon";
-    const montant = b.montant_ht === "" || b.montant_ht == null ? null : Number(String(b.montant_ht).replace(",", "."));
+    const montant = parseMontant(b.montant_ht);
+    if (Number.isNaN(montant)) return json({ error: "Montant illisible : écris par exemple 6550 ou 6 550,50" }, 400, origin);
     const r = await env.DB.prepare("INSERT INTO crm_devis (contact_id, ref, objet, montant_ht, statut, date_envoi) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(id, clean(b.ref, 60), clean(b.objet, 200), Number.isFinite(montant) ? montant : null, statut, clean(b.date_envoi, 10) || (statut === "envoye" ? new Date().toISOString().slice(0, 10) : null)).run();
     const nid = r.meta.last_row_id;
@@ -412,7 +423,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       const cur = await env.DB.prepare("SELECT contact_id, ref, statut FROM crm_devis WHERE id = ?").bind(did).first();
       if (!cur) return json({ error: "Introuvable" }, 404, origin);
       const statut = DEVIS_STATUTS.includes(b.statut) ? b.statut : cur.statut;
-      const montant = b.montant_ht === undefined ? undefined : (b.montant_ht === "" || b.montant_ht == null ? null : Number(String(b.montant_ht).replace(",", ".")));
+      const montant = b.montant_ht === undefined ? undefined : parseMontant(b.montant_ht);
+      if (Number.isNaN(montant)) return json({ error: "Montant illisible : écris par exemple 6550 ou 6 550,50" }, 400, origin);
       await env.DB.prepare("UPDATE crm_devis SET ref = COALESCE(?, ref), objet = COALESCE(?, objet), statut = ?, montant_ht = CASE WHEN ? = 1 THEN ? ELSE montant_ht END, date_envoi = CASE WHEN ? = 'envoye' AND date_envoi IS NULL THEN date('now') ELSE date_envoi END WHERE id = ?")
         .bind(clean(b.ref, 60), clean(b.objet, 200), statut, montant === undefined ? 0 : 1, Number.isFinite(montant) ? montant : null, statut, did).run();
       for (const [k, max] of [["ref", 60], ["objet", 200]]) { // permet aussi de vider ces champs
@@ -453,7 +465,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const id = +m[1];
     const b = await body();
     const statut = OFFRE_STATUTS.includes(b.statut) ? b.statut : "brouillon";
-    const montant = b.montant_ht === "" || b.montant_ht == null ? null : Number(String(b.montant_ht).replace(",", "."));
+    const montant = parseMontant(b.montant_ht);
+    if (Number.isNaN(montant)) return json({ error: "Montant illisible : écris par exemple 6550 ou 6 550,50" }, 400, origin);
     const r = await env.DB.prepare("INSERT INTO crm_offres (contact_id, ref, objet, montant_ht, statut, date_envoi, evenement, date_evenement, complement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(id, clean(b.ref, 60), clean(b.objet, 200), Number.isFinite(montant) ? montant : null, statut, clean(b.date_envoi, 10) || (statut === "envoyee" ? new Date().toISOString().slice(0, 10) : null), clean(b.evenement, 120), clean(b.date_evenement, 10), clean(b.complement, 300)).run();
     if (cleanSlug(b.artiste)) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), r.meta.last_row_id).run();
@@ -468,7 +481,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       const cur = await env.DB.prepare("SELECT contact_id, ref, statut FROM crm_offres WHERE id = ?").bind(oid).first();
       if (!cur) return json({ error: "Introuvable" }, 404, origin);
       const statut = OFFRE_STATUTS.includes(b.statut) ? b.statut : cur.statut;
-      const montant = b.montant_ht === undefined ? undefined : (b.montant_ht === "" || b.montant_ht == null ? null : Number(String(b.montant_ht).replace(",", ".")));
+      const montant = b.montant_ht === undefined ? undefined : parseMontant(b.montant_ht);
+      if (Number.isNaN(montant)) return json({ error: "Montant illisible : écris par exemple 6550 ou 6 550,50" }, 400, origin);
       await env.DB.prepare("UPDATE crm_offres SET ref = COALESCE(?, ref), objet = COALESCE(?, objet), statut = ?, montant_ht = CASE WHEN ? = 1 THEN ? ELSE montant_ht END, date_envoi = CASE WHEN ? = 'envoyee' AND date_envoi IS NULL THEN date('now') ELSE date_envoi END WHERE id = ?")
         .bind(clean(b.ref, 60), clean(b.objet, 200), statut, montant === undefined ? 0 : 1, Number.isFinite(montant) ? montant : null, statut, oid).run();
       for (const [k, max] of [["ref", 60], ["objet", 200]]) { // permet aussi de vider ces champs
