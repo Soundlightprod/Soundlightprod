@@ -47,6 +47,11 @@ EXTRA_IMAGES = {
     'machine-etincelles-800w-x2': ['/machine-etincelles-800w-hauteurs.png'],
     'machine-etincelles-800w-x4': ['/machine-etincelles-800w-hauteurs.png'],
 }
+# Photo principale forcée (slug -> fichier du site), quand celle de la base est mauvaise
+IMAGE_OVERRIDES = {
+    'jet-de-scene-2m-30s-or': '/jet-de-scene-or.png',
+    'jet-de-scene-3m-30s-or': '/jet-de-scene-or.png',
+}
 # Photos du fournisseur téléchargées par _boutique/fetch_images.py (workflow « Photos produits »)
 _gal = ROOT / 'galerie-produits' / 'index.json'
 if _gal.exists():
@@ -62,7 +67,11 @@ def load(src):
         data = json.loads(pathlib.Path(src).read_text(encoding='utf-8'))
     if isinstance(data, dict):
         data = data.get('products') or data.get('results') or []
-    return [p for p in data if p.get('slug') and p.get('active', 1)]
+    prods = [p for p in data if p.get('slug') and p.get('active', 1)]
+    for p in prods:  # la base a la photo argent pour les jets or : on force la bonne photo
+        if p['slug'] in IMAGE_OVERRIDES:
+            p['image'] = IMAGE_OVERRIDES[p['slug']]
+    return prods
 
 
 def esc(s):
