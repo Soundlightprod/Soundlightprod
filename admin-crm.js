@@ -617,17 +617,21 @@
       <div class="crm-sec"><button class="period-btn" type="button" id="dDel" style="color:var(--pink)">🗑 Supprimer ce contact</button></div>
       <div class="crm-sticky"><button class="period-btn" style="background:var(--amber);color:#1b1300;font-weight:700;flex:1" id="dSave2" type="button">💾 Enregistrer les infos de la fiche</button><span id="dMsg2" class="vz-note"></span></div>`);
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
+    const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
       const set = (t) => { $('dMsg').textContent = t; $('dMsg2').textContent = t; };
       try {
+        // Une proposition ou un devis en cours de modification (ou saisi) mais pas encore « enregistré » est enregistré en même temps (sinon l'ancien montant restait compté).
+        let docSaved = 0;
+        for (const k of ['offre', 'devis']) if (docSubmit[k] && docSubmit[k].pending()) { await docSubmit[k].run(); docSaved++; }
         // Un échange tapé mais pas encore « ajouté au suivi » est ajouté en même temps (sinon il était perdu à l'enregistrement de la fiche).
         const txt = $('jTxt') ? $('jTxt').value.trim() : '';
         if (txt) {
           const b = { type: $('jType').value, texte: txt }; if ($('jRel').value) b.date_relance = $('jRel').value; if ($('jWhen').value) b.date_echange = $('jWhen').value;
           await api('/contacts/' + id + '/journal', { method: 'POST', body: b });
         }
-        await api('/contacts/' + id, { method: 'PUT', body: readForm() }); set(txt ? 'Enregistré ✓ (échange ajouté au suivi)' : 'Enregistré ✓');
-        if (txt) refresh(); else load();
+        await api('/contacts/' + id, { method: 'PUT', body: readForm() }); set(txt || docSaved ? 'Enregistré ✓' + (docSaved ? ' (proposition / devis enregistré)' : '') + (txt ? ' (échange ajouté au suivi)' : '') : 'Enregistré ✓');
+        if (txt || docSaved) refresh(); else load();
       }
       catch (e) { set(e.message); }
     };
@@ -654,9 +658,9 @@
         $(p + 'NewT').textContent = $(p + 'NewT').dataset.def; $(p + 'Add').textContent = $(p + 'Add').dataset.def; $(p + 'Cancel').style.display = 'none';
       };
       $(p + 'Cancel').onclick = resetForm;
-      $(p + 'Add').onclick = async () => {
-        const btn = $(p + 'Add'); btn.disabled = true;
-        try {
+      docSubmit[kind] = {
+        pending: () => !!editing[kind] || !!($(p + 'Mt').value.trim() || $(p + 'Ref').value.trim() || $(p + 'Obj').value.trim()),
+        run: async () => {
           const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
           let rid, ag;
           if (editing[kind]) { ag = (await api('/' + BASE[kind] + '/' + editing[kind], { method: 'PUT', body: data })).agenda; rid = editing[kind]; }
@@ -665,8 +669,11 @@
           else if (ag && ag.manque) alert("Devis accepté, mais il manque le spectacle ou la date de l'événement pour l'ajouter à l'agenda SLP. Renseigne-les sur le devis.");
           const f = $(p + 'File').files[0];
           if (f) await upload(kind, rid, f);
-          refresh();
-        } catch (e) { alert(e.message); btn.disabled = false; }
+        },
+      };
+      $(p + 'Add').onclick = async () => {
+        const btn = $(p + 'Add'); btn.disabled = true;
+        try { await docSubmit[kind].run(); refresh(); } catch (e) { alert(e.message); btn.disabled = false; }
       };
     });
     const root = $('crmModal');
