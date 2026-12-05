@@ -344,6 +344,7 @@
           ${NEXT[catOf(c)] ? `<a href="#" data-next="${c.id}" style="background:#22c55e;color:#06210f;border-color:#22c55e;font-weight:700">➜ ${NEXT[catOf(c)][0]}</a>` : ''}
           ${c.pdf_devis_id ? '' : `<a href="#" data-daf="${c.id}" style="${c.devis_a_faire ? 'color:#ff6b6b;font-weight:700' : ''}">${c.devis_a_faire ? '☑' : '☐'} Devis à faire</a>`}
           ${c.pdf_offre_id ? '' : `<a href="#" data-oaf="${c.id}" style="${c.offre_a_faire ? 'color:#ff6b6b;font-weight:700' : ''}">${c.offre_a_faire ? '☑' : '☐'} Offre à faire</a>`}
+          ${['oaf', 'opret', 'prop', 'nego'].includes(catOf(c)) ? `<a href="#" data-orefus="${c.id}">✖ Offre refusée</a>` : ''}
           <a href="#" data-resume="${c.id}" class="main">📋 Résumé</a>
           ${c.pdf_offre_id ? `<a href="#" data-pdf="${c.pdf_offre_id}" data-nom="${ce(c.pdf_offre_nom)}">👁 Proposition</a>` : ''}${c.pdf_devis_id ? `<a href="#" data-pdf="${c.pdf_devis_id}" data-nom="${ce(c.pdf_devis_nom)}">👁 Devis</a>` : ''}
           ${c.telephone ? `<a href="tel:${ce(c.telephone)}">📞</a>` : ''}${wa ? `<a href="${ce(wa)}" target="_blank" rel="noopener">💬</a>` : ''}${c.email ? `<a href="mailto:${ce(c.email)}">✉️</a>` : ''}
@@ -364,6 +365,20 @@
     $('crmList').innerHTML = (html ? head : '') + html || '<p class="vz-note">Aucun contact ici. Utilise « ＋ Nouveau » ou « ⬆ Importer ».</p>';
     $('crmList').querySelectorAll('.crm-cat').forEach((el) => (el.onclick = () => { replie[el.dataset.cat] = !replie[el.dataset.cat]; render(); }));
     $('crmList').querySelectorAll('.crm-row[data-id]').forEach((el) => (el.onclick = () => openDetail(+el.dataset.id)));
+    // « Offre refusée » : la proposition est classée refusée, le contact reste un prospect (jamais « perdu ») et pourra recevoir une nouvelle offre.
+    $('crmList').querySelectorAll('[data-orefus]').forEach((el) => (el.onclick = async (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const c = all.find((x) => x.id === +el.dataset.orefus); if (!c) return;
+      if (!confirm("Classer l'offre comme refusée ? Le contact reste un prospect (pas « perdu ») et pourra recevoir de nouvelles offres.")) return;
+      try {
+        const d = await api('/contacts/' + c.id);
+        const ouvertes = (d.offres || []).filter((x) => x.statut === 'brouillon' || x.statut === 'envoyee');
+        for (const o of ouvertes) await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'refusee' } });
+        if (!ouvertes.length) await api('/contacts/' + c.id + '/offres', { method: 'POST', body: { statut: 'refusee', objet: 'Proposition commerciale' } });
+        await api('/contacts/' + c.id, { method: 'PUT', body: { offre_a_faire: 0, date_relance: null } });
+        await load();
+      } catch (e) { alert(e.message); }
+    }));
     $('crmList').querySelectorAll('[data-daf]').forEach((el) => (el.onclick = async (ev) => {
       ev.preventDefault(); ev.stopPropagation();
       const c = all.find((x) => x.id === +el.dataset.daf); if (!c) return;
