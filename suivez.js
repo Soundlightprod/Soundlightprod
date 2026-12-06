@@ -7,10 +7,10 @@
   var path = location.pathname;
   var L = (path.match(/^\/(en|es|it)(\/|$)/) || [])[1] || 'fr';
   var T = {
-    fr: { k: 'Suivez SLP', t: 'Les dates près de chez vous, les coulisses et les nouveaux artistes', s: 'Extraits live, montages son et lumière, dates à réserver : on poste trois fois par semaine.' },
-    en: { k: 'Follow SLP', t: 'Upcoming shows, behind the scenes and new artists', s: 'Live clips, sound and light setups, dates to book: three posts a week.' },
-    es: { k: 'Sigue a SLP', t: 'Fechas, entre bastidores y nuevos artistas', s: 'Fragmentos en directo, montajes de sonido y luz, fechas para reservar: tres publicaciones por semana.' },
-    it: { k: 'Segui SLP', t: 'Date, dietro le quinte e nuovi artisti', s: 'Estratti dal vivo, montaggi luci e audio, date da prenotare: tre post a settimana.' }
+    fr: { k: 'Suivez SLP', t: 'Les dates près de chez vous, les coulisses et les nouveaux artistes', s: 'Extraits live, dates à réserver : on poste trois fois par semaine.' },
+    en: { k: 'Follow SLP', t: 'Upcoming shows, behind the scenes and new artists', s: 'Live clips, dates to book: three posts a week.' },
+    es: { k: 'Sigue a SLP', t: 'Fechas, entre bastidores y nuevos artistas', s: 'Fragmentos en directo, fechas para reservar: tres publicaciones por semana.' },
+    it: { k: 'Segui SLP', t: 'Date, dietro le quinte e nuovi artisti', s: 'Estratti dal vivo, date da prenotare: tre post a settimana.' }
   }[L];
   var NETS = [
     { id: 'facebook', name: 'Facebook', url: 'https://www.facebook.com/SoundlightP',

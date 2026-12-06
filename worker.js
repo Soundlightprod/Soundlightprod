@@ -1000,6 +1000,10 @@ function routeDomain(request, url) {
   const removedMatch = path.match(/^(\/(?:en|es|it))?\/voice-of-freedom(\.html)?$/);
   if (removedMatch) return redirect(`${url.origin}${removedMatch[1] || ""}/artistes`);
 
+  // Page supprimée (son et lumière) → accueil de la langue (301).
+  const slMatch = path.match(/^(\/(?:en|es|it))?\/son-lumiere(\.html)?$/);
+  if (slMatch) return redirect(`${url.origin}${slMatch[1] || ""}/`);
+
   // .fr : anciennes adresses en .html → adresse propre (301), pour ne garder qu'une URL par page dans Google.
   // Exclus : admin, agenda de groupe, vérification Google, pages boutique (gérées plus haut / sur le .store).
   if (
