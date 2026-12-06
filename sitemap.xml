@@ -10,6 +10,12 @@
   <url><loc>https://soundlightprod.fr/groupes-de-reprises</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://soundlightprod.fr/tributes</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://soundlightprod.fr/spectacles-mairies-comites-des-fetes</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://soundlightprod.fr/diffusion-artistique</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://soundlightprod.fr/booking-artistes</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://soundlightprod.fr/exclusivites</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://soundlightprod.fr/spectacles-festivals</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://soundlightprod.fr/spectacles-entreprises</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://soundlightprod.fr/diffusion-internationale</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://soundlightprod.fr/alchimie</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <url><loc>https://soundlightprod.fr/tekila-the-band</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <url><loc>https://soundlightprod.fr/switch</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
