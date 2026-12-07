@@ -2113,6 +2113,18 @@ export default {
           await env.DB.prepare("UPDATE chat_threads SET last_visitor_at = ?, unread_admin = unread_admin + 1 WHERE id = ?").bind(now(), th.id).run();
           // Le visiteur vient de laisser ses coordonnées : il devient un prospect dans le CRM
           if (ct && !contactAvant) { try { await crmIngestChat(env, { id: th.id, name: nm || th.name, contact: ct, page: th.page, city: th.city, text: texteAdmin }); } catch (e) { console.error("crm: chat", e && e.message); } }
+          // Coordonnées données au fil de la conversation (email ou téléphone dans un message) : la fiche prospect se crée
+          if (!ct && !contactAvant) {
+            try {
+              const mm = text.match(/[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}/);
+              const tt = text.replace(mm ? mm[0] : "", " ").match(/(?:\+\d{2}[ .]?|00\d{2}[ .]?|0)[1-9](?:[ .\-]?\d{2}){4}/);
+              const trouve = [mm && mm[0], tt && tt[0].trim()].filter(Boolean).join(" · ");
+              if (trouve) {
+                await env.DB.prepare("UPDATE chat_threads SET contact = ? WHERE id = ?").bind(trouve.slice(0, 120), th.id).run();
+                await crmIngestChat(env, { id: th.id, name: nm || th.name, contact: trouve, page: th.page, city: th.city, text: texteAdmin });
+              }
+            } catch (e) { console.error("crm: chat (coordonnées dans la conversation)", e && e.message); }
+          }
           try { await sendAdminPush(env); } catch (e) {}
           // Mail de notification : au plus un toutes les 10 min par conversation (ou tout de suite si le visiteur laisse ses coordonnées)
           const fresh = await env.DB.prepare("SELECT * FROM chat_threads WHERE id = ?").bind(th.id).first();
