@@ -1,4 +1,4 @@
-import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
+import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -30,7 +30,7 @@ const TRACKED_SITES = ["slp", "bmb", "csa", "store", "digital", "jolibois", "noo
 const SIBLING_ORIGINS = ["https://csanimations.fr", "https://www.csanimations.fr", "https://bookmyband.fr", "https://www.bookmyband.fr", "https://soundlightprod.fr", "https://www.soundlightprod.fr", "https://soundlightprod.com", "https://www.soundlightprod.com", "https://soundlightprod.store", "https://slpstore.fr", "https://www.slpstore.fr", "https://slpdigital.fr", "https://www.slpdigital.fr", "https://aubergejolibois.fr", "https://www.aubergejolibois.fr", "https://nooncoverband.com", "https://www.nooncoverband.com"];
 function resolveOrigin(request, env) {
   const requestOrigin = request.headers.get("Origin") || "";
-  try { if (SIBLING_ORIGINS.includes(requestOrigin) && ["/api/track-visit", "/api/contact", "/api/captcha", "/api/contact-event"].includes(new URL(request.url).pathname)) return requestOrigin; } catch (e) {}
+  try { if (SIBLING_ORIGINS.includes(requestOrigin) && ["/api/track-visit", "/api/contact", "/api/captcha", "/api/contact-event", "/api/chat/send", "/api/chat/poll", "/api/chat/status"].includes(new URL(request.url).pathname)) return requestOrigin; } catch (e) {}
   const allowed = (env.ALLOWED_ORIGINS || env.SITE_ORIGIN || "").split(",").map((s) => s.trim());
   return allowed.includes(requestOrigin) ? requestOrigin : (env.SITE_ORIGIN || allowed[0] || "*");
 }
@@ -697,6 +697,21 @@ async function stripeRequest(env, path, params) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error?.message || "Erreur Stripe");
   return data;
+}
+
+// Paiement d'un abonnement SLP Digital (Payment Link Stripe) -> fiche client dans le CRM, marque « digital »
+async function digitalPaymentToCrm(env, session) {
+  const link = await stripeGet(env, `payment_links/${session.payment_link}`);
+  const meta = (link && link.metadata) || {};
+  if (meta.marque !== "SLP Digital") return; // autre Payment Link : on n'y touche pas
+  const cd = session.customer_details || {};
+  const OFFRES = { essentiel: "Essentiel", vitrine: "Vitrine", agenda: "Agenda et réservations", boutique: "Boutique en ligne", crm: "Création de CRM" };
+  const MODES = { "24": "mensualités, engagement 24 mois", "12": "mensualités, engagement 12 mois", cash: "comptant 24 mois" };
+  const offre = OFFRES[meta.offre] || meta.offre || "offre SLP Digital";
+  const mode = MODES[meta.mode] || meta.mode || "";
+  const montant = typeof session.amount_total === "number" ? (session.amount_total / 100).toFixed(2).replace(".", ",") + " €" : "";
+  await crmIngestDigitalPayment(env, { nom: cd.name, email: cd.email, telephone: cd.phone, organisation: cd.business_name || "", offre, mode, montant, session: session.id });
+  try { await sendAdminPush(env, { msg: { title: "💳 Nouvel abonnement SLP Digital", body: `${cd.name || cd.email || "Un client"} a réglé : ${offre}${mode ? " (" + mode + ")" : ""}.`, url: "/admin-contacts.html" } }); } catch (e) {}
 }
 
 // Récupère une session Stripe Checkout (GET) pour lire l'adresse de livraison au moment du webhook
@@ -1621,6 +1636,11 @@ export default {
         if (!valid) return json({ error: "Signature invalide" }, 400, origin);
 
         const event = JSON.parse(payload);
+        if (event.type === "checkout.session.completed" && event.data.object.payment_link) {
+          // Payment Link SLP Digital (abonnement) : le client est versé au CRM (marque digital)
+          try { await digitalPaymentToCrm(env, event.data.object); } catch (e) { console.error("stripe: SLP Digital -> CRM", e && e.message); }
+          return json({ received: true }, 200, origin);
+        }
         if (event.type === "checkout.session.completed") {
           const session = event.data.object;
           const order = await env.DB.prepare("SELECT * FROM orders WHERE stripe_session_id = ?")
@@ -2112,7 +2132,7 @@ export default {
           const ins = await env.DB.prepare("INSERT INTO chat_messages (thread_id, sender, body, tr, created_at) VALUES (?, 'visitor', ?, ?, ?)").bind(th.id, text, enFrancais || null, now()).run();
           await env.DB.prepare("UPDATE chat_threads SET last_visitor_at = ?, unread_admin = unread_admin + 1 WHERE id = ?").bind(now(), th.id).run();
           // Le visiteur vient de laisser ses coordonnées : il devient un prospect dans le CRM
-          if (ct && !contactAvant) { try { await crmIngestChat(env, { id: th.id, name: nm || th.name, contact: ct, page: th.page, city: th.city, text: texteAdmin }); } catch (e) { console.error("crm: chat", e && e.message); } }
+          if (ct && !contactAvant) { try { await crmIngestChat(env, { site: th.site, id: th.id, name: nm || th.name, contact: ct, page: th.page, city: th.city, text: texteAdmin }); } catch (e) { console.error("crm: chat", e && e.message); } }
           // Coordonnées données au fil de la conversation (email ou téléphone dans un message) : la fiche prospect se crée
           if (!ct && !contactAvant) {
             try {
@@ -2121,7 +2141,7 @@ export default {
               const trouve = [mm && mm[0], tt && tt[0].trim()].filter(Boolean).join(" · ");
               if (trouve) {
                 await env.DB.prepare("UPDATE chat_threads SET contact = ? WHERE id = ?").bind(trouve.slice(0, 120), th.id).run();
-                await crmIngestChat(env, { id: th.id, name: nm || th.name, contact: trouve, page: th.page, city: th.city, text: texteAdmin });
+                await crmIngestChat(env, { site: th.site, id: th.id, name: nm || th.name, contact: trouve, page: th.page, city: th.city, text: texteAdmin });
               }
             } catch (e) { console.error("crm: chat (coordonnées dans la conversation)", e && e.message); }
           }
@@ -2139,7 +2159,7 @@ export default {
                   method: "POST", headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
                   body: JSON.stringify({
                     from: "Chat SLP <contact@soundlightprod.fr>", to: ["contact@soundlightprod.fr"],
-                    subject: `💬 Chat SLP : ${who} — ${(enFrancais || text).slice(0, 60)}`,
+                    subject: `💬 Chat ${fresh.site === "digital" ? "SLP Digital" : "SLP"} : ${who} — ${(enFrancais || text).slice(0, 60)}`,
                     html: `<p><b>${esc(who)}</b> vous écrit sur le site${fresh.city ? ` (${esc(fresh.city)})` : ""}${fresh.page ? `, page « ${esc(fresh.page)} »` : ""}.</p><p style="white-space:pre-wrap;border-left:3px solid #ffb238;padding-left:10px">${esc(texteAdmin)}</p>${fresh.contact ? `<p>Coordonnées laissées : <b>${esc(fresh.contact)}</b></p>` : ""}<p><a href="https://soundlightprod.fr/admin.html#chat">Répondre dans l'admin → onglet Chat</a></p>`,
                   }),
                 });
