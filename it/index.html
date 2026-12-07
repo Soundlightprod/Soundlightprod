@@ -539,6 +539,7 @@ a.pm-tile[href="show-disco"]::after,a.pm-tile[href="supernova"]::after{display:n
 a.pm-tile[href="show-disco"] .pm-cap,a.pm-tile[href="supernova"] .pm-cap{padding-top:22px}
 </style>
 <style>.pm-card .pm-ph{position:relative}.pm-excl{position:absolute;top:10px;left:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:100px;background:rgba(12,10,20,.78);border:1px solid var(--gold);color:var(--gold);font:700 .68rem/1.4 "DM Mono",monospace;letter-spacing:.06em;text-transform:uppercase;backdrop-filter:blur(4px)}.pm-excl::before{content:"★";font-size:.7rem}@media(max-width:720px){a.pm-tile[href="karaoke-live"] img{object-fit:cover!important}}</style>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-home">
 
@@ -549,13 +550,11 @@ a.pm-tile[href="show-disco"] .pm-cap,a.pm-tile[href="supernova"] .pm-cap{padding
     </a>
     <nav>
       <ul>
-        <li><a href="./" class="current">Home</a></li>
-        <li><a href="artistes">Artisti e spettacoli</a></li>
-        <li><a href="animation-repas-des-anciens">Pranzi per anziani</a></li>
-        <li><a href="spectacles-noel">Natale</a></li>
-        <li><a href="concepts">I nostri concept</a></li>
+        <li class="has-sub"><a href="artistes">Spettacoli</a><ul class="sub"><li><a class="sa" href="tributes">Tributi</a></li><li><a class="sa" href="groupes-de-reprises">Cover band</a></li><li><a class="sa" href="cabaret">Spettacoli di cabaret</a></li><li><a class="sa" href="magie">Magia</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Tutti gli artisti</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">I nostri concept</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoke live</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Tutti i concept</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Per chi?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Comuni e comitati feste</a></li><li><a class="sa" href="spectacles-entreprises">Aziende</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Comitati aziendali</a></li><li><a class="sa" href="spectacles-festivals">Festival</a></li><li><a class="sa" href="spectacles-campings">Campeggi</a></li><li><a class="sa" href="spectacles-casinos">Casinò</a></li><li><span class="sub-h">Momenti chiave</span></li><li><a class="sa" href="animation-repas-des-anciens">Pranzi per anziani</a></li><li><a class="sa" href="spectacles-noel">Natale</a></li><li><a class="sa" href="spectacle-14-juillet">14 luglio</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Festa della musica</a></li></ul></li>
         <li><a href="galerie">Galleria</a></li>
-                <li><a href="contact" class="nav-cta">Contatti</a></li>
+        <li><a href="contact" class="nav-cta">Contatti</a></li>
       </ul>
     </nav>
     <div class="lang-switch" aria-label="Language"><a href="https://soundlightprod.fr/" hreflang="fr" lang="fr">FR</a><a href="https://soundlightprod.com/en/" hreflang="en" lang="en">EN</a><a href="https://soundlightprod.com/es/" hreflang="es" lang="es">ES</a><a href="https://soundlightprod.com/it/" hreflang="it" lang="it" class="on" aria-current="true">IT</a></div>
@@ -784,6 +783,7 @@ requestAnimationFrame(step);})();</script>
   $$('.pm-chip').forEach(function(c){c.addEventListener('click',function(){$$('.pm-chip').forEach(function(x){x.setAttribute('aria-pressed','false')});c.setAttribute('aria-pressed','true');var k=c.getAttribute('data-f');$$('.pm-card').forEach(function(card){card.hidden=!(k==='all'||card.getAttribute('data-c')===k);card.classList.add('pm-in')});var ar=d.getElementById('pm-all-tributes');if(ar)ar.hidden=k!=='tribute'})});
 })();
 </script>
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

@@ -236,6 +236,7 @@
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "CollectionPage", "@id": "https://soundlightprod.fr/pop-francaise#webpage", "url": "https://soundlightprod.fr/pop-francaise", "name": "Artistes pop française à réserver | Sound Light Prod", "description": "Pop Française diffusée par SLP : Cache Candy, duo pop-rock électro, entre ballades nostalgiques et titres énergiques.", "inLanguage": "fr-FR", "isPartOf": {"@type": "WebSite", "name": "Sound Light Prod", "url": "https://soundlightprod.fr/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://soundlightprod.fr/"}, {"@type": "ListItem", "position": 2, "name": "Pop Française", "item": "https://soundlightprod.fr/pop-francaise"}]}]}</script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -246,11 +247,9 @@
     </a>
     <nav>
       <ul>
-        <li><a href="./">Accueil</a></li>
-        <li><a href="artistes" class="current">Nos artistes et spectacles</a></li>
-        <li><a href="animation-repas-des-anciens">Repas des anciens</a></li>
-        <li><a href="spectacles-noel">Noël</a></li>
-        <li><a href="concepts">Nos concepts</a></li>
+        <li class="has-sub current"><a href="artistes">Spectacles</a><ul class="sub"><li><a class="sa" href="tributes">Tributes</a></li><li><a class="sa" href="groupes-de-reprises">Groupes de reprises</a></li><li><a class="sa" href="cabaret">Spectacles cabaret</a></li><li><a class="sa" href="magie">Magie</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Tous les artistes</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">Nos concepts</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoké live</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Tous les concepts</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Pour qui ?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Mairies et comités des fêtes</a></li><li><a class="sa" href="spectacles-entreprises">Entreprises</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">CSE et CCAS</a></li><li><a class="sa" href="spectacles-festivals">Festivals</a></li><li><a class="sa" href="spectacles-campings">Campings</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Moments clés</span></li><li><a class="sa" href="animation-repas-des-anciens">Repas des anciens</a></li><li><a class="sa" href="spectacles-noel">Noël</a></li><li><a class="sa" href="spectacle-14-juillet">14 juillet</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fête de la musique</a></li></ul></li>
         <li><a href="galerie">Galerie</a></li>
         <li><a href="contact" class="nav-cta">Contact</a></li>
       </ul>
@@ -361,6 +360,7 @@
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

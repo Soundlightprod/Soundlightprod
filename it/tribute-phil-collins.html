@@ -254,6 +254,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
 <style id="fiche-faq">.trib-seo p{color:rgba(247,245,240,.82);line-height:1.7;margin:0 0 22px}.trib-seo a{color:var(--paper);border-bottom:1px solid rgba(251,198,8,.5);text-decoration:none}.faq{display:flex;flex-direction:column;gap:10px}.faq-it{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:4px 18px}.faq-it summary{cursor:pointer;list-style:none;padding:14px 0;font-weight:700;display:flex;justify-content:space-between;gap:12px}.faq-it summary::after{content:'+';color:var(--gold);font-size:1.3rem;line-height:1}.faq-it[open] summary::after{content:'–'}.faq-it p{color:var(--muted);margin:0 0 16px;line-height:1.6}</style><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Come si ingaggia Tribute Phil Collins?", "acceptedAnswer": {"@type": "Answer", "text": "Indicateci data, luogo e tipo di evento tramite il modulo di contatto, per telefono o su WhatsApp. Rispondiamo entro 24 ore; il preventivo dettagliato segue dopo la verifica della data."}}, {"@type": "Question", "name": "Per quali eventi è adatto Tribute Phil Collins?", "acceptedAnswer": {"@type": "Answer", "text": "Feste comunali, festival, serate aziendali e gala, stagioni culturali e feste private. Raccontateci il progetto e vi confermeremo se lo spettacolo è adatto."}}, {"@type": "Question", "name": "Dove può esibirsi Tribute Phil Collins?", "acceptedAnswer": {"@type": "Answer", "text": "SLP diffonde in Francia, in Europa e in Canada. La disponibilità viene verificata in base a data e luogo dell'evento."}}, {"@type": "Question", "name": "Chi gestisce la prenotazione?", "acceptedAnswer": {"@type": "Answer", "text": "SLP: un unico referente, dalla proposta al coordinamento del giorno dell'evento."}}]}</script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -264,13 +265,11 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     </a>
     <nav>
       <ul>
-        <li><a href="./">Home</a></li>
-        <li><a href="artistes" class="current">Artisti e spettacoli</a></li>
-        <li><a href="animation-repas-des-anciens">Pranzi per anziani</a></li>
-        <li><a href="spectacles-noel">Natale</a></li>
-        <li><a href="concepts">I nostri concept</a></li>
+        <li class="has-sub current"><a href="artistes">Spettacoli</a><ul class="sub"><li><a class="sa" href="tributes">Tributi</a></li><li><a class="sa" href="groupes-de-reprises">Cover band</a></li><li><a class="sa" href="cabaret">Spettacoli di cabaret</a></li><li><a class="sa" href="magie">Magia</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Tutti gli artisti</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">I nostri concept</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoke live</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Tutti i concept</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Per chi?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Comuni e comitati feste</a></li><li><a class="sa" href="spectacles-entreprises">Aziende</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Comitati aziendali</a></li><li><a class="sa" href="spectacles-festivals">Festival</a></li><li><a class="sa" href="spectacles-campings">Campeggi</a></li><li><a class="sa" href="spectacles-casinos">Casinò</a></li><li><span class="sub-h">Momenti chiave</span></li><li><a class="sa" href="animation-repas-des-anciens">Pranzi per anziani</a></li><li><a class="sa" href="spectacles-noel">Natale</a></li><li><a class="sa" href="spectacle-14-juillet">14 luglio</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Festa della musica</a></li></ul></li>
         <li><a href="galerie">Galleria</a></li>
-                <li><a href="contact" class="nav-cta">Contatti</a></li>
+        <li><a href="contact" class="nav-cta">Contatti</a></li>
       </ul>
     </nav>
     <div class="lang-switch" aria-label="Language"><a href="https://soundlightprod.fr/tribute-phil-collins" hreflang="fr" lang="fr">FR</a><a href="https://soundlightprod.com/en/tribute-phil-collins" hreflang="en" lang="en">EN</a><a href="https://soundlightprod.com/es/tribute-phil-collins" hreflang="es" lang="es">ES</a><a href="https://soundlightprod.com/it/tribute-phil-collins" hreflang="it" lang="it" class="on" aria-current="true">IT</a></div>
@@ -448,6 +447,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

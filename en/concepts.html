@@ -229,6 +229,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://soundlightprod.com/en/concepts#webpage", "url": "https://soundlightprod.com/en/concepts", "name": "Our event and show concepts | Sound Light Prod", "description": "Live karaoke, 100% disco show: turnkey show concepts selected and coordinated by SLP for towns, festivals, companies and associations. Free quote.", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Sound Light Prod", "url": "https://soundlightprod.fr/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://soundlightprod.com/en/"}, {"@type": "ListItem", "position": 2, "name": "Evenings signed SLP.", "item": "https://soundlightprod.com/en/concepts"}]}]}</script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -239,12 +240,9 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     </a>
     <nav>
       <ul>
-        <li><a href="./">Home</a></li>
-        <li><a href="artistes">Artists &amp; Shows</a></li>
-        <li><a href="animation-repas-des-anciens">Senior lunches</a></li>
-        <li><a href="spectacles-noel">Christmas</a></li>
-        <li><a href="karaoke-live">Live karaoke</a></li>
-        <li><a href="concepts" class="current">Disco show</a></li>
+        <li class="has-sub"><a href="artistes">Shows</a><ul class="sub"><li><a class="sa" href="tributes">Tributes</a></li><li><a class="sa" href="groupes-de-reprises">Cover bands</a></li><li><a class="sa" href="cabaret">Cabaret shows</a></li><li><a class="sa" href="magie">Magic</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">All artists</a></li></ul></li>
+        <li class="has-sub current"><a href="concepts">Our concepts</a><ul class="sub"><li><a class="sa" href="karaoke-live">Live karaoke</a></li><li><a class="sa" href="show-disco">100 % disco show</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">All concepts</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Who for?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Town halls & festival committees</a></li><li><a class="sa" href="spectacles-entreprises">Companies</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Works councils</a></li><li><a class="sa" href="spectacles-festivals">Festivals</a></li><li><a class="sa" href="spectacles-campings">Campsites</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Key moments</span></li><li><a class="sa" href="animation-repas-des-anciens">Senior lunches</a></li><li><a class="sa" href="spectacles-noel">Christmas</a></li><li><a class="sa" href="spectacle-14-juillet">14 July</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fête de la musique</a></li></ul></li>
         <li><a href="galerie">Gallery</a></li>
         <li><a href="contact" class="nav-cta">Contact</a></li>
       </ul>
@@ -359,6 +357,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <style>
 /* artist-compact:start */

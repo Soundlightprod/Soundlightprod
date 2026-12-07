@@ -264,6 +264,7 @@
 <script src="/pm-pages.js?v=3" defer></script>
 <style>@media (min-width:1000px){.pm-ugrid .pm-tile{grid-column:span 6 !important;min-height:340px}}</style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "CollectionPage", "@id": "https://soundlightprod.com/es/artistes#webpage", "url": "https://soundlightprod.com/es/artistes", "name": "Nuestros artistas y grupos en directo — Alchimie, Cache Candy, The Fine Allies... | SLP", "description": "Descubra nuestros grupos de concierto disponibles en toda Francia y Europa: tributo a ABBA, a Calogero, a los Bee Gees, a Phil Collins, a Céline Dion, a Matmatah y a Kool & the Gang, las revistas Panache y Bim Bam Boom, Cache Candy, Alchimie, NooN Coverband, The Fine Allies y animación con DJ.", "inLanguage": "es", "isPartOf": {"@type": "WebSite", "name": "Sound Light Prod", "url": "https://soundlightprod.fr/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://soundlightprod.com/es/"}, {"@type": "ListItem", "position": 2, "name": "Nuestros artistasy espectáculos", "item": "https://soundlightprod.com/es/artistes"}]}]}</script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -274,13 +275,11 @@
     </a>
     <nav>
       <ul>
-        <li><a href="./">Inicio</a></li>
-        <li><a href="artistes" class="current">Artistas y espectáculos</a></li>
-        <li><a href="animation-repas-des-anciens">Comidas de mayores</a></li>
-        <li><a href="spectacles-noel">Navidad</a></li>
-        <li><a href="concepts">Nuestros conceptos</a></li>
+        <li class="has-sub current"><a href="artistes">Espectáculos</a><ul class="sub"><li><a class="sa" href="tributes">Tributos</a></li><li><a class="sa" href="groupes-de-reprises">Grupos de versiones</a></li><li><a class="sa" href="cabaret">Espectáculos de cabaret</a></li><li><a class="sa" href="magie">Magia</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Todos los artistas</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">Nuestros conceptos</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoke en vivo</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Todos los conceptos</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">¿Para quién?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Ayuntamientos y comités de fiestas</a></li><li><a class="sa" href="spectacles-entreprises">Empresas</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Comités de empresa</a></li><li><a class="sa" href="spectacles-festivals">Festivales</a></li><li><a class="sa" href="spectacles-campings">Campings</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Momentos clave</span></li><li><a class="sa" href="animation-repas-des-anciens">Comidas de mayores</a></li><li><a class="sa" href="spectacles-noel">Navidad</a></li><li><a class="sa" href="spectacle-14-juillet">14 de julio</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fiesta de la música</a></li></ul></li>
         <li><a href="galerie">Galería</a></li>
-                <li><a href="contact" class="nav-cta">Contacto</a></li>
+        <li><a href="contact" class="nav-cta">Contacto</a></li>
       </ul>
     </nav>
     <div class="lang-switch" aria-label="Language"><a href="https://soundlightprod.fr/artistes" hreflang="fr" lang="fr">FR</a><a href="https://soundlightprod.com/en/artistes" hreflang="en" lang="en">EN</a><a href="https://soundlightprod.com/es/artistes" hreflang="es" lang="es" class="on" aria-current="true">ES</a><a href="https://soundlightprod.com/it/artistes" hreflang="it" lang="it">IT</a></div>
@@ -412,6 +411,7 @@
 <script id="annuaire-js">(function(){var r=document.getElementById('annuaire');if(!r)return;var b=r.querySelectorAll('.chip'),l=r.querySelectorAll('.names-list li');
 b.forEach(function(x){x.addEventListener('click',function(){b.forEach(function(y){y.setAttribute('aria-pressed',y===x?'true':'false')});var g=x.getAttribute('data-g');
 l.forEach(function(li){li.hidden=!(g==='all'||li.getAttribute('data-g')===g)});});});})();</script>
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

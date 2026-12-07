@@ -258,6 +258,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
 <style id="fiche-faq">.trib-seo p{color:rgba(247,245,240,.82);line-height:1.7;margin:0 0 22px}.trib-seo a{color:var(--paper);border-bottom:1px solid rgba(251,198,8,.5);text-decoration:none}.faq{display:flex;flex-direction:column;gap:10px}.faq-it{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:4px 18px}.faq-it summary{cursor:pointer;list-style:none;padding:14px 0;font-weight:700;display:flex;justify-content:space-between;gap:12px}.faq-it summary::after{content:'+';color:var(--gold);font-size:1.3rem;line-height:1}.faq-it[open] summary::after{content:'–'}.faq-it p{color:var(--muted);margin:0 0 16px;line-height:1.6}</style><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Cómo contratar Bim Bam Boom?", "acceptedAnswer": {"@type": "Answer", "text": "Indíquenos la fecha, el lugar y el tipo de evento por el formulario de contacto, por teléfono o por WhatsApp. Le respondemos en 24 h; el presupuesto detallado llega tras comprobar la fecha."}}, {"@type": "Question", "name": "¿Para qué eventos es adecuado Bim Bam Boom?", "acceptedAnswer": {"@type": "Answer", "text": "Fiestas municipales, festivales, veladas de empresa y galas, temporadas culturales y fiestas privadas. Cuéntenos su proyecto y le confirmaremos si el espectáculo encaja."}}, {"@type": "Question", "name": "¿Dónde puede actuar Bim Bam Boom?", "acceptedAnswer": {"@type": "Answer", "text": "SLP distribuye en Francia, Europa y Canadá. La disponibilidad se comprueba según la fecha y el lugar de su evento."}}, {"@type": "Question", "name": "¿Quién gestiona la contratación?", "acceptedAnswer": {"@type": "Answer", "text": "SLP: un único interlocutor, desde la propuesta hasta la coordinación del gran día."}}]}</script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -268,13 +269,11 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     </a>
     <nav>
       <ul>
-        <li><a href="./">Inicio</a></li>
-        <li><a href="artistes" class="current">Artistas y espectáculos</a></li>
-        <li><a href="animation-repas-des-anciens">Comidas de mayores</a></li>
-        <li><a href="spectacles-noel">Navidad</a></li>
-        <li><a href="concepts">Nuestros conceptos</a></li>
+        <li class="has-sub current"><a href="artistes">Espectáculos</a><ul class="sub"><li><a class="sa" href="tributes">Tributos</a></li><li><a class="sa" href="groupes-de-reprises">Grupos de versiones</a></li><li><a class="sa" href="cabaret">Espectáculos de cabaret</a></li><li><a class="sa" href="magie">Magia</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Todos los artistas</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">Nuestros conceptos</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoke en vivo</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Todos los conceptos</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">¿Para quién?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Ayuntamientos y comités de fiestas</a></li><li><a class="sa" href="spectacles-entreprises">Empresas</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Comités de empresa</a></li><li><a class="sa" href="spectacles-festivals">Festivales</a></li><li><a class="sa" href="spectacles-campings">Campings</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Momentos clave</span></li><li><a class="sa" href="animation-repas-des-anciens">Comidas de mayores</a></li><li><a class="sa" href="spectacles-noel">Navidad</a></li><li><a class="sa" href="spectacle-14-juillet">14 de julio</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fiesta de la música</a></li></ul></li>
         <li><a href="galerie">Galería</a></li>
-                <li><a href="contact" class="nav-cta">Contacto</a></li>
+        <li><a href="contact" class="nav-cta">Contacto</a></li>
       </ul>
     </nav>
     <div class="lang-switch" aria-label="Language"><a href="https://soundlightprod.fr/bim-bam-boom" hreflang="fr" lang="fr">FR</a><a href="https://soundlightprod.com/en/bim-bam-boom" hreflang="en" lang="en">EN</a><a href="https://soundlightprod.com/es/bim-bam-boom" hreflang="es" lang="es" class="on" aria-current="true">ES</a><a href="https://soundlightprod.com/it/bim-bam-boom" hreflang="it" lang="it">IT</a></div>
@@ -486,6 +485,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

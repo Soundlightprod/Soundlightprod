@@ -277,6 +277,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 <style id="kl-fiche">.info-item p strong{color:var(--gold)}body:has(.fiche-hero) .fiche-body .gal{grid-template-columns:repeat(2,1fr)}@media(min-width:760px){body:has(.fiche-hero) .fiche-body .gal{grid-template-columns:repeat(4,1fr)}}@media(min-width:1000px){body:has(.fiche-hero) .fiche-body>section.s7{grid-column:span 7 !important}body:has(.fiche-hero) .fiche-body>section.s5{grid-column:span 5 !important}body:has(.fiche-hero) .fiche-body>section.half{grid-column:span 6 !important}body:has(.fiche-hero) .fiche-body>section.full{grid-column:span 12 !important}.fiche-body section.full .info-grid{grid-template-columns:repeat(2,1fr) !important;gap:10px 44px}}.fiche-body .faq{margin-top:4px}.fiche-body .gal-ref{margin-top:14px}.klb-ball{display:none}</style>
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -287,11 +288,9 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     </a>
     <nav>
       <ul>
-        <li><a href="./">Home</a></li>
-        <li><a href="artistes">Artisti e spettacoli</a></li>
-        <li><a href="animation-repas-des-anciens">Pranzi per anziani</a></li>
-        <li><a href="spectacles-noel">Natale</a></li>
-        <li><a href="concepts" class="current">I nostri concept</a></li>
+        <li class="has-sub"><a href="artistes">Spettacoli</a><ul class="sub"><li><a class="sa" href="tributes">Tributi</a></li><li><a class="sa" href="groupes-de-reprises">Cover band</a></li><li><a class="sa" href="cabaret">Spettacoli di cabaret</a></li><li><a class="sa" href="magie">Magia</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Tutti gli artisti</a></li></ul></li>
+        <li class="has-sub current"><a href="concepts">I nostri concept</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoke live</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Tutti i concept</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Per chi?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Comuni e comitati feste</a></li><li><a class="sa" href="spectacles-entreprises">Aziende</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Comitati aziendali</a></li><li><a class="sa" href="spectacles-festivals">Festival</a></li><li><a class="sa" href="spectacles-campings">Campeggi</a></li><li><a class="sa" href="spectacles-casinos">Casinò</a></li><li><span class="sub-h">Momenti chiave</span></li><li><a class="sa" href="animation-repas-des-anciens">Pranzi per anziani</a></li><li><a class="sa" href="spectacles-noel">Natale</a></li><li><a class="sa" href="spectacle-14-juillet">14 luglio</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Festa della musica</a></li></ul></li>
         <li><a href="galerie">Galleria</a></li>
         <li><a href="contact" class="nav-cta">Contatti</a></li>
       </ul>
@@ -414,6 +413,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <style>
 /* artist-compact:start */
