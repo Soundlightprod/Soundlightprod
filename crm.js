@@ -203,6 +203,7 @@ export async function crmIngestChat(env, t) {
   const telBrut = brut.replace(mail || "", " ").match(/\+?\d[\d .\-()]{5,}\d/);
   const email = normEmail(mail), tel = normTel(telBrut && telBrut[0]);
   if (!email && !(tel && tel.replace(/\D/g, "").length >= 6)) return "ignore";
+  const dig = t.site === "digital";
   const marque = `Chat du site n°${t.id}`;
   const note = [t.page && `Page : ${t.page}`, t.text && `Message : ${t.text}`].filter(Boolean).join("\n");
   let ex = null;
@@ -215,13 +216,38 @@ export async function crmIngestChat(env, t) {
     return "existant";
   }
   const id = await insertContact(env, {
-    statut: "prospect", etape: "nouveau", nom: clean(t.name, 200), email, telephone: tel, ville: clean(t.city, 200), source: "Chat du site",
+    statut: "prospect", etape: "nouveau", nom: clean(t.name, 200), email, telephone: tel, ville: clean(t.city, 200), source: dig ? "Chat SLP Digital" : "Chat du site", marque: dig ? "digital" : "slp",
     notes: note.slice(0, 5000) || null, priorite: 1, date_relance: new Date().toISOString().slice(0, 10), prochaine_action: "Répondre au visiteur du chat",
   });
   await logEvent(env, id, "note", `${marque} : le visiteur a laissé ses coordonnées`);
   return "ajoute";
 }
 
+
+// Abonnement SLP Digital réglé sur Stripe : prospect existant (même email / tél.) passé « client », sinon nouvelle fiche client. Idempotent par session Stripe.
+export async function crmIngestDigitalPayment(env, p) {
+  await ensureCrmSchema(env);
+  const email = normEmail(p.email), tel = normTel(p.telephone);
+  const marque = `Paiement Stripe ${p.session}`;
+  const note = `Abonnement SLP Digital réglé : ${p.offre}${p.mode ? " (" + p.mode + ")" : ""}${p.montant ? " — " + p.montant : ""}`;
+  let ex = null;
+  if (email) ex = await env.DB.prepare("SELECT id FROM crm_contacts WHERE email = ?").bind(email).first();
+  if (!ex && tel) ex = await env.DB.prepare("SELECT id FROM crm_contacts WHERE telephone = ?").bind(tel).first();
+  if (ex) {
+    const deja = await env.DB.prepare("SELECT id FROM crm_journal WHERE contact_id = ? AND texte LIKE ?").bind(ex.id, marque + "%").first();
+    if (deja) return "deja";
+    await env.DB.prepare("UPDATE crm_contacts SET statut = 'client', etape = 'nouveau', marque = 'digital', client_depuis = COALESCE(client_depuis, date('now')), date_relance = date('now'), prochaine_action = 'Contacter le client : lancer le projet (maquette sous 7 jours ouvrés)', perdu_raison = NULL, maj_le = datetime('now') WHERE id = ?").bind(ex.id).run();
+    await logEvent(env, ex.id, "note", `${marque} :\n${note}`.slice(0, 2000));
+    return "existant";
+  }
+  const id = await insertContact(env, {
+    statut: "client", etape: "nouveau", nom: clean(p.nom, 200), organisation: clean(p.organisation, 200), email, telephone: tel, source: "Paiement Stripe SLP Digital", marque: "digital",
+    evenement: clean(p.offre, 200), notes: note, client_depuis: new Date().toISOString().slice(0, 10), priorite: 1, date_relance: new Date().toISOString().slice(0, 10),
+    prochaine_action: "Contacter le client : lancer le projet (maquette sous 7 jours ouvrés)",
+  });
+  await logEvent(env, id, "note", `${marque} :\n${note}`.slice(0, 2000));
+  return "ajoute";
+}
 
 // ---- Analyse automatique d'une conversation du chat : l'IA lit l'échange et crée / complète la fiche prospect ----
 const CATS_CHAT = ["Mairie", "Comité des fêtes", "Association", "Centre culturel", "Entreprise", "Particulier", "Camping / hôtel", "Artiste / groupe", "Autre"];
