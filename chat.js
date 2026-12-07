@@ -18,6 +18,7 @@
     fr: {
       invite: 'Un membre de l’équipe SLP est en ligne : un vrai humain, ni robot ni IA 😉', inviteGo: 'Discuter maintenant',
       open: 'Ouvrir le chat', close: 'Fermer', title: 'SLP', sub: 'Réponse sous 24 h', teaser: 'Une question ? Nous sommes à votre écoute.', call: 'Appeler', wa: 'WhatsApp', sending: 'Envoi en cours…', fail: 'Votre demande n’a pas pu être envoyée. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.', badTel: 'Merci de vérifier votre numéro de téléphone, qui semble incomplet.', badMail: 'Merci de vérifier votre adresse email, qui semble incomplète.',
+      direct: 'Bonjour et bienvenue chez Sound Light Prod 👋 Écrivez-nous votre message, un membre de l’équipe vous répond ici même. Pensez à nous laisser votre prénom et un numéro ou un email pour que nous puissions vous rappeler.',
       hello: 'Bonjour et bienvenue chez Sound Light Prod. Afin de vous répondre au mieux, merci de nous indiquer vos coordonnées et votre demande.',
       f: ['Votre nom (et organisation)', 'Votre numéro de téléphone', 'Votre adresse email', 'Votre demande (date, commune, spectacle…)'],
       submit: 'Envoyer ma demande',
@@ -33,6 +34,7 @@
     en: {
       invite: 'A member of the SLP team is online: a real human, no robot or AI 😉', inviteGo: 'Chat now',
       open: 'Open chat', close: 'Close', title: 'SLP', sub: 'Reply within 24 h', teaser: 'Any question? We are happy to help.', call: 'Call', wa: 'WhatsApp', sending: 'Sending…', fail: 'Your request could not be sent. Please try again, or call us on +33 6 31 94 96 53.', badTel: 'Please check your phone number, which appears to be incomplete.', badMail: 'Please check your email address, which appears to be incomplete.',
+      direct: 'Hello and welcome to Sound Light Prod 👋 Write us your message, a member of the team will answer you right here. Please leave your first name and a phone number or email so that we can get back to you.',
       hello: 'Hello and welcome to Sound Light Prod. So that we can best assist you, please share your contact details and your request.',
       f: ['Your name (and organisation)', 'Your phone number', 'Your email address', 'Your request (date, town, show…)'],
       submit: 'Send my request',
@@ -48,6 +50,7 @@
     es: {
       invite: 'Un miembro del equipo de SLP está en línea: una persona de verdad, ni robot ni IA 😉', inviteGo: 'Chatear ahora',
       open: 'Abrir el chat', close: 'Cerrar', title: 'SLP', sub: 'Respuesta en 24 h', teaser: '¿Alguna pregunta? Estamos a su disposición.', call: 'Llamar', wa: 'WhatsApp', sending: 'Enviando…', fail: 'No se ha podido enviar su solicitud. Inténtelo de nuevo o llámenos al +33 6 31 94 96 53.', badTel: 'Le rogamos que revise su número de teléfono, que parece incompleto.', badMail: 'Le rogamos que revise su correo electrónico, que parece incompleto.',
+      direct: 'Hola y bienvenido a Sound Light Prod 👋 Escríbanos su mensaje, un miembro del equipo le responde aquí mismo. Deje su nombre y un teléfono o correo para que podamos contactarle.',
       hello: 'Hola y bienvenido a Sound Light Prod. Para atenderle mejor, le rogamos que nos indique sus datos de contacto y su solicitud.',
       f: ['Su nombre (y organización)', 'Su número de teléfono', 'Su correo electrónico', 'Su solicitud (fecha, localidad, espectáculo…)'],
       submit: 'Enviar mi solicitud',
@@ -63,6 +66,7 @@
     it: {
       invite: 'Un membro del team SLP è online: una persona vera, né robot né IA 😉', inviteGo: 'Chatta ora',
       open: 'Apri la chat', close: 'Chiudi', title: 'SLP', sub: 'Risposta entro 24 h', teaser: 'Ha una domanda? Siamo a sua disposizione.', call: 'Chiama', wa: 'WhatsApp', sending: 'Invio in corso…', fail: 'Non è stato possibile inviare la richiesta. Riprovi o ci chiami al +33 6 31 94 96 53.', badTel: 'La preghiamo di controllare il numero di telefono, che sembra incompleto.', badMail: 'La preghiamo di controllare l’indirizzo email, che sembra incompleto.',
+      direct: 'Buongiorno e benvenuto in Sound Light Prod 👋 Ci scriva il suo messaggio, un membro del team le risponde qui. Lasci il suo nome e un telefono o un\'email per poterla ricontattare.',
       hello: 'Buongiorno e benvenuto in Sound Light Prod. Per risponderle al meglio, la preghiamo di indicarci i suoi recapiti e la sua richiesta.',
       f: ['Il suo nome (e organizzazione)', 'Il suo numero di telefono', 'Il suo indirizzo email', 'La sua richiesta (data, località, spettacolo…)'],
       submit: 'Invia la richiesta',
@@ -157,6 +161,27 @@
     msgs.appendChild(w); scroll();
   }
 
+  // Équipe en ligne : conversation directe (message libre), les coordonnées sont demandées dans l'échange
+  function showDirect() {
+    form.classList.add('on'); say(t.direct); inp.value = ''; inp.placeholder = t.live.ph; inp.type = 'text'; try { inp.focus(); } catch (e) {} scroll();
+    form.onsubmit = function (e) {
+      e.preventDefault(); var v = inp.value.trim(); if (!v) return;
+      if (!counted.debut) { counted.debut = 1; track('formulaire'); step('direct-commence'); }
+      say(v, 1); inp.value = ''; form.classList.remove('on');
+      api('/api/chat/send', { token: '', body: v, page: 'chat:' + from, lang: L, site_web: hp.value, dt: asDt(), cf_token: asTok() }).then(function (j) {
+        if (!j.ok) { say(j.error || t.live.err); resetToken(); form.classList.add('on'); return; }
+        tok = j.token; lastId = 0; answered = false; try { localStorage.setItem('slpc_tok', tok); localStorage.setItem('slpc_last', '0'); } catch (x) {}
+        step('direct-envoye'); say(t.live.online); live(); resetToken();
+        clearTimeout(waitT); waitT = setTimeout(function () { if (!answered) say(t.later); }, WAIT_MS);
+      }).catch(function () { say(t.live.err); form.classList.add('on'); });
+    };
+  }
+  function showStart() {
+    api('/api/chat/status').then(function (j) { return !!(j && j.ok && j.online); }, function () { return false; }).then(function (on) {
+      if (msgs.children.length) return; // déjà affiché
+      on ? showDirect() : showForm();
+    });
+  }
   // Conversation guidée : une question à la fois (boutons pour le type d'événement), puis envoi comme avant
   var G = {
     fr: { q: ['Bonjour et bienvenue chez Sound Light Prod 👋 Comment pouvons-nous vous aider ?', 'Parfait. Pour quelle date et dans quelle commune ?', 'Merci. Quel est votre nom (et votre organisation) ?', 'Quel numéro de téléphone pouvons-nous utiliser pour vous rappeler ?', 'Et votre adresse email ?'],
@@ -235,7 +260,7 @@
   function poll() {
     if (!tok) return;
     api('/api/chat/poll?token=' + encodeURIComponent(tok) + '&after=' + lastId).then(function (j) {
-      if (!j || !j.ok) { if (j && j.gone) { tok = ''; lastId = 0; try { localStorage.removeItem('slpc_tok'); localStorage.removeItem('slpc_last'); } catch (e) {} if (opened) { form.classList.remove('on'); msgs.textContent = ''; showForm(); } } return; }
+      if (!j || !j.ok) { if (j && j.gone) { tok = ''; lastId = 0; try { localStorage.removeItem('slpc_tok'); localStorage.removeItem('slpc_last'); } catch (e) {} if (opened) { form.classList.remove('on'); msgs.textContent = ''; showStart(); } } return; }
       (j.messages || []).forEach(function (m) {
         answered = true; clearTimeout(waitT); lastId = Math.max(lastId, m.id); say(m.body);
         if (!box.classList.contains('on')) { tip.textContent = m.body.slice(0, 80); tip.style.display = 'block'; }
@@ -271,7 +296,7 @@
     if (on) { markInvited(); hideInvite(); }
     if (on) refreshStatus();
     if (on && window.slpAS && window.slpAS.need) window.slpAS.need();
-    if (on && !opened) { opened = true; track('chat'); if (tok) { say(t.back); live(); } else showForm(); }
+    if (on && !opened) { opened = true; track('chat'); if (tok) { say(t.back); live(); } else showStart(); }
     if (on && tok) { tip.textContent = t.teaser; poll(); }
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
   }
