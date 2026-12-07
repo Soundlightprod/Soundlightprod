@@ -157,36 +157,50 @@
     msgs.appendChild(w); scroll();
   }
 
-  // Écran unique : nom, téléphone, email et besoin, tous obligatoires
+  // Conversation guidée : une question à la fois (boutons pour le type d'événement), puis envoi comme avant
+  var G = {
+    fr: { q: ['Bonjour et bienvenue chez Sound Light Prod 👋 Quel type d’événement préparez-vous ?', 'Parfait. Pour quelle date et dans quelle commune ?', 'Merci. Quel est votre nom (et votre organisation) ?', 'Quel numéro de téléphone pouvons-nous utiliser pour vous rappeler ?', 'Et votre adresse email ?'],
+      types: ['Mairie / comité des fêtes', 'Entreprise / CSE', 'Mariage / événement privé', 'Autre'], ph: ['', 'Ex. 12 juillet 2027, Bergerac', 'Votre nom et organisation', 'Votre numéro de téléphone', 'Votre adresse email'], lbl: ['Événement', 'Date et lieu'] },
+    en: { q: ['Hello and welcome to Sound Light Prod 👋 What kind of event are you planning?', 'Great. For which date and in which town?', 'Thank you. What is your name (and organisation)?', 'Which phone number can we use to call you back?', 'And your email address?'],
+      types: ['Town hall / festival committee', 'Company / works council', 'Wedding / private event', 'Other'], ph: ['', 'E.g. 12 July 2027, Bergerac', 'Your name and organisation', 'Your phone number', 'Your email address'], lbl: ['Event', 'Date and place'] },
+    es: { q: ['Hola y bienvenido a Sound Light Prod 👋 ¿Qué tipo de evento está preparando?', 'Perfecto. ¿Para qué fecha y en qué localidad?', 'Gracias. ¿Cuál es su nombre (y organización)?', '¿Qué número de teléfono podemos usar para llamarle?', 'Y su correo electrónico, por favor.'],
+      types: ['Ayuntamiento / comité de fiestas', 'Empresa / comité de empresa', 'Boda / evento privado', 'Otro'], ph: ['', 'Ej. 12 de julio de 2027, Bergerac', 'Su nombre y organización', 'Su número de teléfono', 'Su correo electrónico'], lbl: ['Evento', 'Fecha y lugar'] },
+    it: { q: ['Buongiorno e benvenuto in Sound Light Prod 👋 Che tipo di evento sta organizzando?', 'Perfetto. Per quale data e in quale località?', 'Grazie. Qual è il suo nome (e organizzazione)?', 'Quale numero di telefono possiamo usare per richiamarla?', 'E il suo indirizzo email?'],
+      types: ['Comune / comitato feste', 'Azienda / comitato aziendale', 'Matrimonio / evento privato', 'Altro'], ph: ['', 'Es. 12 luglio 2027, Bergerac', 'Il suo nome e organizzazione', 'Il suo numero di telefono', 'Il suo indirizzo email'], lbl: ['Evento', 'Data e luogo'] }
+  }[L];
   function showForm() {
-    form.classList.remove('on'); say(t.hello);
-    var fo = document.createElement('form'); fo.className = 'slpc-fo'; fo.noValidate = true;
-    var defs = [['nom', 'input', 'text', 'name', 120], ['tel', 'input', 'tel', 'tel', 40], ['email', 'input', 'email', 'email', 160], ['besoin', 'textarea', '', 'off', 600]];
-    var el = {};
-    defs.forEach(function (d, i) {
-      var x = document.createElement(d[1]); if (d[2]) x.type = d[2]; else x.rows = 3;
-      x.name = d[0]; x.autocomplete = d[3]; x.maxLength = d[4]; x.placeholder = t.f[i] + ' *'; x.setAttribute('aria-label', t.f[i]); x.required = true;
-      x.addEventListener('input', function () { if (!counted.debut) { counted.debut = 1; track('formulaire'); step('form-commence'); } x.classList.remove('ko'); });
-      x.addEventListener('change', function () { if (x.value.trim()) step('form-' + d[0]); });
-      el[d[0]] = x; fo.appendChild(x);
+    form.classList.remove('on'); clearChoices();
+    var v = {}, names = ['type', 'date', 'nom', 'tel', 'email'];
+    say(G.q[0]);
+    var w = document.createElement('div'); w.className = 'slpc-ch';
+    G.types.forEach(function (ty) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = ty;
+      b.addEventListener('click', function () { if (!counted.debut) { counted.debut = 1; track('formulaire'); step('form-commence'); } w.remove(); say(ty, 1); v.type = ty; step('form-type'); ask(1); });
+      w.appendChild(b);
     });
-    var err = document.createElement('p'); err.className = 'slpc-err'; err.setAttribute('role', 'alert'); fo.appendChild(err);
-    var ok = document.createElement('button'); ok.type = 'submit'; ok.textContent = t.submit; fo.appendChild(ok);
-    fo.addEventListener('submit', function (e) {
-      e.preventDefault(); err.textContent = '';
-      var v = {}, bad = [];
-      defs.forEach(function (d) { v[d[0]] = el[d[0]].value.trim(); if (!v[d[0]]) bad.push([d[0], t.required]); });
-      if (v.tel && !/^\+?\d{8,15}$/.test(v.tel.replace(/[\s.\-()\/]/g, ''))) bad.push(['tel', t.badTel]);
-      if (v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v.email)) bad.push(['email', t.badMail]);
-      if (bad.length) { bad.forEach(function (x) { el[x[0]].classList.add('ko'); }); err.textContent = bad[0][1]; el[bad[0][0]].focus(); return; }
-      ok.disabled = true; ok.textContent = t.sending;
-      function failed(msg) { ok.disabled = false; ok.textContent = t.submit; err.textContent = msg || t.fail; resetToken(); scroll(); }
+    msgs.appendChild(w); directLinks(); scroll();
+    function ask(i) {
+      if (i > 0) say(G.q[i]);
+      form.classList.add('on'); inp.value = ''; inp.placeholder = G.ph[i]; inp.type = i === 3 ? 'tel' : i === 4 ? 'email' : 'text'; inp.autocomplete = i === 2 ? 'name' : i === 3 ? 'tel' : i === 4 ? 'email' : 'off';
+      try { inp.focus(); } catch (e) {} scroll();
+      form.onsubmit = function (e) {
+        e.preventDefault(); var val = inp.value.trim(); if (!val) return;
+        if (i === 3 && !/^\+?\d{8,15}$/.test(val.replace(/[\s.\-()\/]/g, ''))) { say(t.badTel); return; }
+        if (i === 4 && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(val)) { say(t.badMail); return; }
+        say(val, 1); inp.value = ''; v[names[i]] = val; step('form-' + names[i]);
+        if (i < 4) return ask(i + 1);
+        send();
+      };
+    }
+    function send() {
+      form.classList.remove('on'); say(t.sending);
+      var out = { nom: v.nom, tel: v.tel, email: v.email, besoin: G.lbl[0] + ' : ' + v.type + '\n' + G.lbl[1] + ' : ' + v.date };
+      var dummy = document.createElement('div');
+      function failed(msg) { say(msg || t.fail); resetToken(); directLinks(); ask(4); }
       api('/api/chat/status').then(function (j) { return !!(j && j.ok && j.online); }, function () { return false; }).then(function (online) {
-        return online ? startLive(v, fo, failed) : leaveRequest(v, fo, failed);
+        return online ? startLive(out, dummy, failed) : leaveRequest(out, dummy, failed);
       }).catch(function () { failed(); });
-    });
-    msgs.appendChild(fo);
-    directLinks(); msgs.scrollTop = 0;
+    }
   }
   function closeForm(fo) { fo.remove(); clearChoices(); msgs.textContent = ''; }
 
