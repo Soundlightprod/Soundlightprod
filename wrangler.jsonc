@@ -13,7 +13,7 @@
   "r2_buckets": [
     { "binding": "CRM_FILES", "bucket_name": "slp-crm-fichiers" }
   ],
-  "triggers": { "crons": ["30 5 * * *", "0 7,8 * * *"] },
+  "triggers": { "crons": ["30 5 * * *", "0 7,8 * * *", "*/10 5-21 * * *"] },
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
