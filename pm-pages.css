@@ -233,3 +233,8 @@ body:has(.fiche-hero) .fiche-body .bio-text p{max-width:none}
   .legal{font-family:'Manrope','Instrument Sans',sans-serif !important; font-size:.84rem !important; line-height:1.65 !important; letter-spacing:0 !important; text-align:left !important}
   .social-icon{width:44px !important; height:44px !important; display:inline-flex !important; align-items:center; justify-content:center}
 }
+/* Affiches « Show 100 % disco » et « Supernova » montrées en entier (texte non coupé) : image au-dessus, légende dessous */
+a.pm-tile[href="show-disco"],a.pm-tile[href="supernova"]{flex-direction:column;align-items:stretch;justify-content:flex-start;background:#0c0a14;min-height:0 !important}
+a.pm-tile[href="show-disco"] img,a.pm-tile[href="supernova"] img{position:static !important;inset:auto !important;width:100% !important;height:auto !important;object-fit:contain !important;object-position:50% 50% !important;z-index:auto !important;display:block;flex:none}
+a.pm-tile[href="show-disco"]::after,a.pm-tile[href="supernova"]::after{display:none !important}
+a.pm-tile[href="show-disco"] .pm-cap,a.pm-tile[href="supernova"] .pm-cap{padding-top:22px}
