@@ -254,6 +254,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
 <style id="fiche-faq">.trib-seo p{color:rgba(247,245,240,.82);line-height:1.7;margin:0 0 22px}.trib-seo a{color:var(--paper);border-bottom:1px solid rgba(251,198,8,.5);text-decoration:none}.faq{display:flex;flex-direction:column;gap:10px}.faq-it{background:var(--ink-2);border:1px solid var(--line);border-radius:14px;padding:4px 18px}.faq-it summary{cursor:pointer;list-style:none;padding:14px 0;font-weight:700;display:flex;justify-content:space-between;gap:12px}.faq-it summary::after{content:'+';color:var(--gold);font-size:1.3rem;line-height:1}.faq-it[open] summary::after{content:'–'}.faq-it p{color:var(--muted);margin:0 0 16px;line-height:1.6}</style><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I book Cache Candy?", "acceptedAnswer": {"@type": "Answer", "text": "Tell us the date, place and type of event through the contact form, by phone or on WhatsApp. We reply within 24 hours; the detailed quote follows once the date is checked."}}, {"@type": "Question", "name": "Which events is Cache Candy suited to?", "acceptedAnswer": {"@type": "Answer", "text": "Town festivals, festivals, corporate evenings and galas, cultural seasons and private parties. Tell us about your project and we will confirm whether the show fits."}}, {"@type": "Question", "name": "Where can Cache Candy perform?", "acceptedAnswer": {"@type": "Answer", "text": "SLP distributes in France, Europe and Canada. Availability is checked against the date and place of your event."}}, {"@type": "Question", "name": "Who handles the booking?", "acceptedAnswer": {"@type": "Answer", "text": "SLP: you deal with a single contact, from the proposal to the coordination on show day."}}]}</script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -264,13 +265,11 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     </a>
     <nav>
       <ul>
-        <li><a href="./">Home</a></li>
-        <li><a href="artistes" class="current">Artists &amp; Shows</a></li>
-        <li><a href="animation-repas-des-anciens">Senior lunches</a></li>
-        <li><a href="spectacles-noel">Christmas</a></li>
-        <li><a href="concepts">Our concepts</a></li>
+        <li class="has-sub current"><a href="artistes">Shows</a><ul class="sub"><li><a class="sa" href="tributes">Tributes</a></li><li><a class="sa" href="groupes-de-reprises">Cover bands</a></li><li><a class="sa" href="cabaret">Cabaret shows</a></li><li><a class="sa" href="magie">Magic</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">All artists</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">Our concepts</a><ul class="sub"><li><a class="sa" href="karaoke-live">Live karaoke</a></li><li><a class="sa" href="show-disco">100 % disco show</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">All concepts</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Who for?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Town halls & festival committees</a></li><li><a class="sa" href="spectacles-entreprises">Companies</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Works councils</a></li><li><a class="sa" href="spectacles-festivals">Festivals</a></li><li><a class="sa" href="spectacles-campings">Campsites</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Key moments</span></li><li><a class="sa" href="animation-repas-des-anciens">Senior lunches</a></li><li><a class="sa" href="spectacles-noel">Christmas</a></li><li><a class="sa" href="spectacle-14-juillet">14 July</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fête de la musique</a></li></ul></li>
         <li><a href="galerie">Gallery</a></li>
-                <li><a href="contact" class="nav-cta">Contact</a></li>
+        <li><a href="contact" class="nav-cta">Contact</a></li>
       </ul>
     </nav>
     <div class="lang-switch" aria-label="Language"><a href="https://soundlightprod.fr/cache-candy" hreflang="fr" lang="fr">FR</a><a href="https://soundlightprod.com/en/cache-candy" hreflang="en" lang="en" class="on" aria-current="true">EN</a><a href="https://soundlightprod.com/es/cache-candy" hreflang="es" lang="es">ES</a><a href="https://soundlightprod.com/it/cache-candy" hreflang="it" lang="it">IT</a></div>
@@ -480,6 +479,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

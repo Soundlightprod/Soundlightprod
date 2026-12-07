@@ -593,6 +593,7 @@ a.pm-tile[href="show-disco"] .pm-cap,a.pm-tile[href="supernova"] .pm-cap{padding
   .pm-note{font-size:.86rem}
 }
 </style>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-home">
 
@@ -603,11 +604,9 @@ a.pm-tile[href="show-disco"] .pm-cap,a.pm-tile[href="supernova"] .pm-cap{padding
     </a>
     <nav>
       <ul>
-        <li><a href="./" class="current">Accueil</a></li>
-        <li><a href="artistes">Nos artistes et spectacles</a></li>
-        <li><a href="animation-repas-des-anciens">Repas des anciens</a></li>
-        <li><a href="spectacles-noel">Noël</a></li>
-        <li><a href="concepts">Nos concepts</a></li>
+        <li class="has-sub"><a href="artistes">Spectacles</a><ul class="sub"><li><a class="sa" href="tributes">Tributes</a></li><li><a class="sa" href="groupes-de-reprises">Groupes de reprises</a></li><li><a class="sa" href="cabaret">Spectacles cabaret</a></li><li><a class="sa" href="magie">Magie</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Tous les artistes</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">Nos concepts</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoké live</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Tous les concepts</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">Pour qui ?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Mairies et comités des fêtes</a></li><li><a class="sa" href="spectacles-entreprises">Entreprises</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">CSE et CCAS</a></li><li><a class="sa" href="spectacles-festivals">Festivals</a></li><li><a class="sa" href="spectacles-campings">Campings</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Moments clés</span></li><li><a class="sa" href="animation-repas-des-anciens">Repas des anciens</a></li><li><a class="sa" href="spectacles-noel">Noël</a></li><li><a class="sa" href="spectacle-14-juillet">14 juillet</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fête de la musique</a></li></ul></li>
         <li><a href="galerie">Galerie</a></li>
         <li><a href="contact" class="nav-cta">Contact</a></li>
       </ul>
@@ -838,6 +837,7 @@ requestAnimationFrame(step);})();</script>
   $$('.pm-chip').forEach(function(c){c.addEventListener('click',function(){$$('.pm-chip').forEach(function(x){x.setAttribute('aria-pressed','false')});c.setAttribute('aria-pressed','true');var k=c.getAttribute('data-f');$$('.pm-card').forEach(function(card){card.hidden=!(k==='all'||card.getAttribute('data-c')===k);card.classList.add('pm-in')});var ar=d.getElementById('pm-all-tributes');if(ar)ar.hidden=k!=='tribute'})});
 })();
 </script>
+<script src="/menu.js?v=1" defer></script>
 </body>
 <script>
 (function(){

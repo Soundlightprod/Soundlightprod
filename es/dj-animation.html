@@ -245,6 +245,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 <style id="dj-fiche">body:has(.fiche-hero) .fiche-body .gal{grid-template-columns:repeat(2,1fr)}@media(min-width:1000px){body:has(.fiche-hero) .fiche-body>section.s7{grid-column:span 7 !important}body:has(.fiche-hero) .fiche-body>section.s5{grid-column:span 5 !important}body:has(.fiche-hero) .fiche-body>section.full{grid-column:span 12 !important}}.fiche-body .faq{margin-top:22px}.fiche-body .seo-txt p{color:var(--paper);line-height:1.6;margin-bottom:12px}.fiche-body .seo-txt a{color:var(--amber)}</style>
 <link rel="stylesheet" href="/pm-pages.css?v=9">
 <script src="/pm-pages.js?v=3" defer></script>
+<link rel="stylesheet" href="/menu.css?v=1">
 </head>
 <body class="pm-inner">
 
@@ -255,13 +256,11 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
     </a>
     <nav>
       <ul>
-        <li><a href="./">Inicio</a></li>
-        <li><a href="artistes" class="current">Artistas y espectáculos</a></li>
-        <li><a href="animation-repas-des-anciens">Comidas de mayores</a></li>
-        <li><a href="spectacles-noel">Navidad</a></li>
-        <li><a href="concepts">Nuestros conceptos</a></li>
+        <li class="has-sub"><a href="artistes">Espectáculos</a><ul class="sub"><li><a class="sa" href="tributes">Tributos</a></li><li><a class="sa" href="groupes-de-reprises">Grupos de versiones</a></li><li><a class="sa" href="cabaret">Espectáculos de cabaret</a></li><li><a class="sa" href="magie">Magia</a></li><li><a class="sa" href="dj">DJ</a></li><li><a class="sa all" href="artistes">Todos los artistas</a></li></ul></li>
+        <li class="has-sub"><a href="concepts">Nuestros conceptos</a><ul class="sub"><li><a class="sa" href="karaoke-live">Karaoke en vivo</a></li><li><a class="sa" href="show-disco">Show 100 % disco</a></li><li><a class="sa" href="supernova">Supernova</a></li><li><a class="sa all" href="concepts">Todos los conceptos</a></li></ul></li>
+        <li class="has-sub"><button type="button" class="sub-toggle">¿Para quién?</button><ul class="sub"><li><a class="sa" href="spectacles-mairies-comites-des-fetes">Ayuntamientos y comités de fiestas</a></li><li><a class="sa" href="spectacles-entreprises">Empresas</a></li><li><a class="sa" href="spectacles-ccas-comites-entreprise">Comités de empresa</a></li><li><a class="sa" href="spectacles-festivals">Festivales</a></li><li><a class="sa" href="spectacles-campings">Campings</a></li><li><a class="sa" href="spectacles-casinos">Casinos</a></li><li><span class="sub-h">Momentos clave</span></li><li><a class="sa" href="animation-repas-des-anciens">Comidas de mayores</a></li><li><a class="sa" href="spectacles-noel">Navidad</a></li><li><a class="sa" href="spectacle-14-juillet">14 de julio</a></li><li><a class="sa" href="spectacle-fete-de-la-musique">Fiesta de la música</a></li></ul></li>
         <li><a href="galerie">Galería</a></li>
-                <li><a href="contact" class="nav-cta">Contacto</a></li>
+        <li><a href="contact" class="nav-cta">Contacto</a></li>
       </ul>
     </nav>
     <div class="lang-switch" aria-label="Language"><a href="https://soundlightprod.fr/dj-animation" hreflang="fr" lang="fr">FR</a><a href="https://soundlightprod.com/en/dj-animation" hreflang="en" lang="en">EN</a><a href="https://soundlightprod.com/es/dj-animation" hreflang="es" lang="es" class="on" aria-current="true">ES</a><a href="https://soundlightprod.com/it/dj-animation" hreflang="it" lang="it">IT</a></div>
@@ -373,6 +372,7 @@ body:has(.ctabar) .cta-band p{margin-bottom:0 !important}
 })();
 </script>
 <!-- cta-contact:end -->
+<script src="/menu.js?v=1" defer></script>
 </body>
 <style>
 /* artist-compact:start */
