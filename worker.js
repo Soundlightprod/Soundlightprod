@@ -1,4 +1,4 @@
-import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat } from "./crm.js";
+import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -2234,6 +2234,14 @@ export default {
             await env.DB.prepare("INSERT INTO chat_presence (id, last_seen) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET last_seen = excluded.last_seen").bind(now()).run();
             return json({ ok: true }, 200, origin);
           }
+          // POST /api/admin/chat/analyse — { id } : relit la conversation et crée / complète la fiche prospect
+          if (url.pathname === "/api/admin/chat/analyse" && request.method === "POST") {
+            const body = await request.json().catch(() => ({}));
+            const id = parseInt(body.id || 0, 10);
+            if (!id) return json({ error: "id manquant" }, 400, origin);
+            const r = await crmAnalyseChat(env, id, { force: true });
+            return json({ ok: true, ...r }, 200, origin);
+          }
           // POST /api/admin/chat/close — { id } ; DELETE via { id, delete: true }
           if (url.pathname === "/api/admin/chat/close" && request.method === "POST") {
             const body = await request.json().catch(() => ({}));
@@ -2923,6 +2931,8 @@ export default {
       if (heure === 9) ctx.waitUntil((async () => { const msg = await crmReminderMessage(env, parisToday()); if (msg) await sendAdminPush(env, { crm: true, msg }); })().catch((e) => console.error("crm: rappels", e && e.message)));
       return;
     }
+    // Toutes les 10 minutes en journée : l'IA lit les conversations du chat et alimente les fiches prospects
+    if (event.cron === "*/10 5-21 * * *") { ctx.waitUntil(crmAnalyseChatsRecents(env).catch((e) => console.error("crm: analyse chats", e && e.message))); return; }
     ctx.waitUntil(collectMetaStats(env));
     ctx.waitUntil(retryFailedContactMails(env, { minAgeMin: 5, limit: 50 }).catch((e) => console.error("contact: reprise cron", e && e.message)));
   },

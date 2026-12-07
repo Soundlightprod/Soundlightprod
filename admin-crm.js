@@ -3,7 +3,7 @@
 (function () {
   const ETAPES = [['nouveau', 'Nouveau'], ['contacte', 'Contacté'], ['echange', 'Échange en cours'], ['proposition', 'Proposition envoyée'], ['devis', 'Devis envoyé'], ['negociation', 'Négociation']];
   const ETAPE_LBL = Object.fromEntries(ETAPES);
-  const CATEGORIES = ['Mairie', 'Comité des fêtes', 'Association', 'Centre culturel', 'Entreprise', 'Particulier', 'Camping / hôtel', 'Autre'];
+  const CATEGORIES = ['Mairie', 'Comité des fêtes', 'Association', 'Centre culturel', 'Entreprise', 'Particulier', 'Camping / hôtel', 'Artiste / groupe', 'Autre'];
   const TYPES_J = [['appel', '📞 Appel'], ['mail', '✉️ Mail'], ['whatsapp', '💬 WhatsApp'], ['rdv', '🤝 RDV'], ['note', '📝 Note']];
   const OFFRE_ST = [['brouillon', 'Prête à envoyer (pas encore envoyée)'], ['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée']];
   const DEVIS_ST = [['brouillon', 'Prêt à envoyer (pas encore envoyé)'], ['envoye', 'Envoyé'], ['accepte', 'Accepté'], ['refuse', 'Refusé']];

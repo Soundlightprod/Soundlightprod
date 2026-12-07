@@ -1369,6 +1369,7 @@
         <form id="chatForm" onsubmit="chatReply(event)" style="display:none;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <input id="chatInput" type="text" maxlength="2000" placeholder="Ta réponse en français…" style="flex:1 1 100%;min-width:0;padding:10px;border-radius:8px;border:1px solid #666;background:transparent;color:inherit;font-size:16px;">
           <button class="period-btn" type="submit">Envoyer</button>
+          <button class="period-btn" type="button" onclick="chatAnalyse()" title="Relit la conversation et crée ou complète la fiche prospect">Fiche CRM</button>
           <button class="period-btn" type="button" onclick="chatClose(false)">Clore</button>
           <button class="period-btn" type="button" onclick="chatClose(true)">Suppr.</button>
         </form>
@@ -2432,6 +2433,12 @@
     i.value = '';
     await chatApi('/api/admin/chat/reply', { id: chatCur, body: v });
     chatOpen(chatCur);
+  }
+  async function chatAnalyse(){
+    if (!chatCur) return;
+    const j = await chatApi('/api/admin/chat/analyse', { id: chatCur });
+    const M = { cree: 'Fiche prospect créée dans le CRM.', complete: 'Fiche prospect complétée.', ignore: 'Rien à ajouter au CRM (conversation sans demande exploitable).', a_jour: 'Déjà à jour.', analyse_echouee: 'Analyse impossible pour le moment, réessaie.', ia_indisponible: 'IA indisponible.' };
+    alert((M[j.statut] || 'Terminé.') + (j.resume ? '\n\n' + j.resume : ''));
   }
   async function chatClose(del){
     if (!chatCur || (del && !confirm('Supprimer cette conversation ?'))) return;
