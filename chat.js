@@ -159,14 +159,14 @@
 
   // Conversation guidée : une question à la fois (boutons pour le type d'événement), puis envoi comme avant
   var G = {
-    fr: { q: ['Bonjour et bienvenue chez Sound Light Prod 👋 Quel type d’événement préparez-vous ?', 'Parfait. Pour quelle date et dans quelle commune ?', 'Merci. Quel est votre nom (et votre organisation) ?', 'Quel numéro de téléphone pouvons-nous utiliser pour vous rappeler ?', 'Et votre adresse email ?'],
-      types: ['Mairie / comité des fêtes', 'Entreprise / CSE', 'Mariage / événement privé', 'Autre'], ph: ['', 'Ex. 12 juillet 2027, Bergerac', 'Votre nom et organisation', 'Votre numéro de téléphone', 'Votre adresse email'], lbl: ['Événement', 'Date et lieu'] },
-    en: { q: ['Hello and welcome to Sound Light Prod 👋 What kind of event are you planning?', 'Great. For which date and in which town?', 'Thank you. What is your name (and organisation)?', 'Which phone number can we use to call you back?', 'And your email address?'],
-      types: ['Town hall / festival committee', 'Company / works council', 'Wedding / private event', 'Other'], ph: ['', 'E.g. 12 July 2027, Bergerac', 'Your name and organisation', 'Your phone number', 'Your email address'], lbl: ['Event', 'Date and place'] },
-    es: { q: ['Hola y bienvenido a Sound Light Prod 👋 ¿Qué tipo de evento está preparando?', 'Perfecto. ¿Para qué fecha y en qué localidad?', 'Gracias. ¿Cuál es su nombre (y organización)?', '¿Qué número de teléfono podemos usar para llamarle?', 'Y su correo electrónico, por favor.'],
-      types: ['Ayuntamiento / comité de fiestas', 'Empresa / comité de empresa', 'Boda / evento privado', 'Otro'], ph: ['', 'Ej. 12 de julio de 2027, Bergerac', 'Su nombre y organización', 'Su número de teléfono', 'Su correo electrónico'], lbl: ['Evento', 'Fecha y lugar'] },
-    it: { q: ['Buongiorno e benvenuto in Sound Light Prod 👋 Che tipo di evento sta organizzando?', 'Perfetto. Per quale data e in quale località?', 'Grazie. Qual è il suo nome (e organizzazione)?', 'Quale numero di telefono possiamo usare per richiamarla?', 'E il suo indirizzo email?'],
-      types: ['Comune / comitato feste', 'Azienda / comitato aziendale', 'Matrimonio / evento privato', 'Altro'], ph: ['', 'Es. 12 luglio 2027, Bergerac', 'Il suo nome e organizzazione', 'Il suo numero di telefono', 'Il suo indirizzo email'], lbl: ['Evento', 'Data e luogo'] }
+    fr: { q: ['Bonjour et bienvenue chez Sound Light Prod 👋 Comment pouvons-nous vous aider ?', 'Parfait. Pour quelle date et dans quelle commune ?', 'Merci. Quel est votre nom (et votre organisation) ?', 'Quel numéro de téléphone pouvons-nous utiliser pour vous rappeler ?', 'Et votre adresse email ?'],
+      types: ['Organiser un événement', 'Je suis un artiste ou un groupe', 'Places pour un spectacle', 'Autre question'], ph: ['', 'Ex. 12 juillet 2027, Bergerac', 'Votre nom et organisation', 'Votre numéro de téléphone', 'Votre adresse email'], lbl: ['Sujet', 'Date et lieu'], alt: 'Dites-nous en quelques mots votre demande.', altPh: 'Votre message', altLbl: 'Message' },
+    en: { q: ['Hello and welcome to Sound Light Prod 👋 How can we help you?', 'Great. For which date and in which town?', 'Thank you. What is your name (and organisation)?', 'Which phone number can we use to call you back?', 'And your email address?'],
+      types: ['Organise an event', 'I am an artist or a band', 'Tickets for a show', 'Other question'], ph: ['', 'E.g. 12 July 2027, Bergerac', 'Your name and organisation', 'Your phone number', 'Your email address'], lbl: ['Subject', 'Date and place'], alt: 'Tell us your request in a few words.', altPh: 'Your message', altLbl: 'Message' },
+    es: { q: ['Hola y bienvenido a Sound Light Prod 👋 ¿En qué podemos ayudarle?', 'Perfecto. ¿Para qué fecha y en qué localidad?', 'Gracias. ¿Cuál es su nombre (y organización)?', '¿Qué número de teléfono podemos usar para llamarle?', 'Y su correo electrónico, por favor.'],
+      types: ['Organizar un evento', 'Soy artista o grupo', 'Entradas para un espectáculo', 'Otra pregunta'], ph: ['', 'Ej. 12 de julio de 2027, Bergerac', 'Su nombre y organización', 'Su número de teléfono', 'Su correo electrónico'], lbl: ['Asunto', 'Fecha y lugar'], alt: 'Cuéntenos su solicitud en pocas palabras.', altPh: 'Su mensaje', altLbl: 'Mensaje' },
+    it: { q: ['Buongiorno e benvenuto in Sound Light Prod 👋 Come possiamo aiutarla?', 'Perfetto. Per quale data e in quale località?', 'Grazie. Qual è il suo nome (e organizzazione)?', 'Quale numero di telefono possiamo usare per richiamarla?', 'E il suo indirizzo email?'],
+      types: ['Organizzare un evento', 'Sono un artista o una band', 'Biglietti per uno spettacolo', 'Altra domanda'], ph: ['', 'Es. 12 luglio 2027, Bergerac', 'Il suo nome e organizzazione', 'Il suo numero di telefono', 'Il suo indirizzo email'], lbl: ['Argomento', 'Data e luogo'], alt: 'Ci descriva la sua richiesta in poche parole.', altPh: 'Il suo messaggio', altLbl: 'Messaggio' }
   }[L];
   function showForm() {
     form.classList.remove('on'); clearChoices();
@@ -175,13 +175,13 @@
     var w = document.createElement('div'); w.className = 'slpc-ch';
     G.types.forEach(function (ty) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = ty;
-      b.addEventListener('click', function () { if (!counted.debut) { counted.debut = 1; track('formulaire'); step('form-commence'); } w.remove(); say(ty, 1); v.type = ty; step('form-type'); ask(1); });
+      b.addEventListener('click', function () { v.ev = (G.types.indexOf(ty) === 0); if (!counted.debut) { counted.debut = 1; track('formulaire'); step('form-commence'); } w.remove(); say(ty, 1); v.type = ty; step('form-type'); ask(1); });
       w.appendChild(b);
     });
     msgs.appendChild(w); directLinks(); scroll();
     function ask(i) {
-      if (i > 0) say(G.q[i]);
-      form.classList.add('on'); inp.value = ''; inp.placeholder = G.ph[i]; inp.type = i === 3 ? 'tel' : i === 4 ? 'email' : 'text'; inp.autocomplete = i === 2 ? 'name' : i === 3 ? 'tel' : i === 4 ? 'email' : 'off';
+      if (i === 1 && !v.ev) say(G.alt); else if (i > 0) say(G.q[i]);
+      form.classList.add('on'); inp.value = ''; inp.placeholder = (i === 1 && !v.ev) ? G.altPh : G.ph[i]; inp.type = i === 3 ? 'tel' : i === 4 ? 'email' : 'text'; inp.autocomplete = i === 2 ? 'name' : i === 3 ? 'tel' : i === 4 ? 'email' : 'off';
       try { inp.focus(); } catch (e) {} scroll();
       form.onsubmit = function (e) {
         e.preventDefault(); var val = inp.value.trim(); if (!val) return;
@@ -194,7 +194,7 @@
     }
     function send() {
       form.classList.remove('on'); say(t.sending);
-      var out = { nom: v.nom, tel: v.tel, email: v.email, besoin: G.lbl[0] + ' : ' + v.type + '\n' + G.lbl[1] + ' : ' + v.date };
+      var out = { nom: v.nom, tel: v.tel, email: v.email, besoin: G.lbl[0] + ' : ' + v.type + '\n' + (v.ev ? G.lbl[1] : G.altLbl) + ' : ' + v.date };
       var dummy = document.createElement('div');
       function failed(msg) { say(msg || t.fail); resetToken(); directLinks(); ask(4); }
       api('/api/chat/status').then(function (j) { return !!(j && j.ok && j.online); }, function () { return false; }).then(function (online) {
