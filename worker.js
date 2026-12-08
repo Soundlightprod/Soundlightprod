@@ -106,6 +106,7 @@ async function ensureFamilleTables(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS famille_sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires_at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS famille_attempts (k TEXT PRIMARY KEY, n INTEGER NOT NULL, first_at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS famille_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS famille_push (endpoint TEXT PRIMARY KEY, username TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')))"),
   ]);
   familleReady = true;
 }
@@ -140,6 +141,29 @@ async function familleWidgetKey(env, regenerate) {
   await env.DB.prepare("INSERT INTO famille_settings (k, v) VALUES ('widget_key', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(key).run();
   return key;
 }
+// Partie « notifications » du service worker famille : le push est vide, le texte est lu sur /api/push/pending.
+function familleSwPush(page) {
+  return `
+self.addEventListener('push',(e)=>e.waitUntil((async()=>{
+  let m=null;
+  try{
+    const s=await self.registration.pushManager.getSubscription();
+    const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.endpoint));
+    const h=[...new Uint8Array(d)].slice(0,16).map((b)=>b.toString(16).padStart(2,'0')).join('');
+    const j=await (await fetch('/api/push/pending?h='+h,{cache:'no-store'})).json();
+    if(j&&j.title)m=j;
+  }catch(err){}
+  await self.registration.showNotification(m?m.title:'🏠 Famille',{body:m?m.body:"L'agenda a été mis à jour.",icon:'/perso-icon-192.png'});
+})()));
+self.addEventListener('notificationclick',(e)=>{
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then((l)=>{
+    const c=l.find((x)=>x.url.includes(${JSON.stringify(page)}));
+    return c?c.focus():self.clients.openWindow(${JSON.stringify(page)});
+  }));
+});`;
+}
+
 function familleWidgetScript(api, page) {
   return `// Widget « Famille » pour Scriptable (iPhone). Lecture seule : prochains événements de l'agenda famille.
 // Vert = ajouté par Marie, ivoire = ajouté par Nj et Merlyn. Toucher le widget ouvre l'agenda.
@@ -191,6 +215,41 @@ Script.complete();
 }
 
 const FAMILLE_POUR = ["Tous", "Marie", "Merlyn", "Nj"];
+
+// Notifications de l'agenda famille : abonnements à part (famille_push), jamais mêlés aux alertes de l'admin SLP.
+// username vide = appareil abonné avec la session admin ; un compte coupé ne reçoit plus rien.
+// exclude = empreinte de l'appareil qui vient de faire la modification (inutile de le prévenir).
+async function famillePush(env, msg, exclude) {
+  await ensureFamilleTables(env);
+  await ensureChatTables(env);
+  const { results } = await env.DB.prepare("SELECT p.endpoint FROM famille_push p LEFT JOIN famille_users u ON u.username = p.username WHERE p.username = '' OR u.active = 1").all();
+  const subs = [];
+  for (const s of results || []) {
+    const h = await endpointHash(s.endpoint);
+    if (h === exclude) continue;
+    await env.DB.prepare("INSERT INTO push_msgs (h, title, body, url) VALUES (?, ?, ?, ?)").bind(h, msg.title, msg.body, null).run();
+    subs.push(s);
+  }
+  if (subs.length) await pushWake(env, subs, (s) => env.DB.prepare("DELETE FROM famille_push WHERE endpoint = ?").bind(s.endpoint).run());
+}
+function familleLigne(e) {
+  const d = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(e.date + "T12:00:00Z"));
+  return `${d}${e.heure ? " à " + e.heure : ""} · ${e.titre}${e.pour && e.pour !== "Tous" ? " (pour " + e.pour + ")" : ""}`;
+}
+async function familleNotify(request, env, action, e, who) {
+  try {
+    const par = who.role === "admin" ? "" : ` par ${who.name}`;
+    await famillePush(env, { title: `🏠 ${action}${par}`, body: familleLigne(e) }, request.headers.get("X-Fam-Device") || "");
+  } catch (err) { console.error("famille: notification", err && err.message); }
+}
+// Rappel du matin : les événements du jour (envoyé à 8 h, heure de Paris).
+async function familleRappelDuJour(env) {
+  await ensureFamilleTables(env);
+  const { results } = await env.DB.prepare("SELECT heure, titre, pour FROM famille_events WHERE date = ? ORDER BY COALESCE(heure, ''), id").bind(parisToday()).all();
+  if (!results || !results.length) return;
+  const body = results.map((e) => `${e.heure ? e.heure + " " : ""}${e.titre}${e.pour && e.pour !== "Tous" ? " (" + e.pour + ")" : ""}`).join("\n");
+  await famillePush(env, { title: "📅 Aujourd'hui", body }, "");
+}
 const FAMILLE_WINDOW_MS = 15 * 60 * 1000;
 const FAMILLE_MAX_FAILS = 8;
 
@@ -247,6 +306,7 @@ async function familleHandler(request, env, url, origin) {
       const { hash, salt } = await snHashPassword(password);
       await env.DB.prepare("INSERT INTO famille_users (username, display_name, pass_hash, pass_salt, active) VALUES (?, ?, ?, ?, 1) ON CONFLICT(username) DO UPDATE SET display_name = excluded.display_name, pass_hash = excluded.pass_hash, pass_salt = excluded.pass_salt, active = 1").bind(username, display, hash, salt).run();
       await env.DB.prepare("DELETE FROM famille_sessions WHERE username = ?").bind(username).run();
+      await env.DB.prepare("DELETE FROM famille_push WHERE username = ?").bind(username).run();
       await env.DB.prepare("DELETE FROM famille_attempts WHERE k = ?").bind(`u|${username}`).run();
       return json({ ok: true, username, password }, 200, origin);
     }
@@ -263,7 +323,10 @@ async function familleHandler(request, env, url, origin) {
       return json({ script: familleWidgetScript(api, `${url.origin}/${slug}/`), text_url: api + "&format=text" }, 200, origin);
     }
     if (path === "/api/admin/famille/address" && m === "GET") return json({ path: "/" + (await familleSlug(env, false)) }, 200, origin);
-    if (path === "/api/admin/famille/address/regenerate" && m === "POST") return json({ path: "/" + (await familleSlug(env, true)) }, 200, origin);
+    if (path === "/api/admin/famille/address/regenerate" && m === "POST") {
+      await env.DB.prepare("DELETE FROM famille_push").run(); // les applis installées à l'ancienne adresse ne reçoivent plus rien
+      return json({ path: "/" + (await familleSlug(env, true)) }, 200, origin);
+    }
     // Import en masse (ex. depuis TimeTree). Ignore les doublons (même date + titre + heure) ; un événement sur plusieurs jours est étalé jour par jour.
     if (path === "/api/admin/famille/import" && m === "POST") {
       const b = await request.json().catch(() => ({}));
@@ -358,6 +421,38 @@ async function familleHandler(request, env, url, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  // --- Notifications ---
+  if (path === "/api/famille/push-key" && m === "GET") {
+    await ensureChatTables(env);
+    return json({ key: (await getVapid(env)).pub }, 200, origin);
+  }
+  if (path === "/api/famille/push-subscribe" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const endpoint = String((b.subscription && b.subscription.endpoint) || "");
+    if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) return json({ error: "Abonnement invalide" }, 400, origin);
+    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    let username = "";
+    if (who.role !== "admin") {
+      const th = snHex(await crypto.subtle.digest("SHA-256", SN_ENC.encode(token)));
+      const s = await env.DB.prepare("SELECT username FROM famille_sessions WHERE token_hash = ?").bind(th).first();
+      username = s.username;
+    }
+    await env.DB.prepare("INSERT INTO famille_push (endpoint, username) VALUES (?, ?) ON CONFLICT(endpoint) DO UPDATE SET username = excluded.username").bind(endpoint, username).run();
+    if (b.test) {
+      try {
+        await ensureChatTables(env);
+        await env.DB.prepare("INSERT INTO push_msgs (h, title, body, url) VALUES (?, ?, ?, ?)").bind(await endpointHash(endpoint), "🔔 Notifications activées", "Tu seras prévenu ici des changements de l'agenda famille.", null).run();
+        await pushWake(env, [{ endpoint }], () => null);
+      } catch (err) { console.error("famille: test notification", err && err.message); }
+    }
+    return json({ ok: true }, 200, origin);
+  }
+  if (path === "/api/famille/push-unsubscribe" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    await env.DB.prepare("DELETE FROM famille_push WHERE endpoint = ?").bind(String(b.endpoint || "")).run();
+    return json({ ok: true }, 200, origin);
+  }
+
   // --- Agenda famille ---
   if (path === "/api/famille/events" && m === "GET") {
     const { results } = await env.DB.prepare("SELECT id, date, heure, titre, note, pour, auteur FROM famille_events WHERE date >= date('now', '-92 days') ORDER BY date, COALESCE(heure, ''), id").all();
@@ -368,6 +463,7 @@ async function familleHandler(request, env, url, origin) {
     if (!f.date) return json({ error: "Date requise" }, 400, origin);
     if (!f.titre) return json({ error: "Titre requis (120 caractères max)" }, 400, origin);
     const r = await env.DB.prepare("INSERT INTO famille_events (date, heure, titre, note, pour, auteur) VALUES (?, ?, ?, ?, ?, ?)").bind(f.date, f.heure, f.titre, f.note, f.pour, who.name).run();
+    await familleNotify(request, env, "Ajouté", f, who);
     return json({ ok: true, id: r.meta && r.meta.last_row_id }, 200, origin);
   }
   if ((match = path.match(/^\/api\/famille\/events\/(\d+)$/)) && m === "PUT") {
@@ -375,10 +471,13 @@ async function familleHandler(request, env, url, origin) {
     if (!f.date) return json({ error: "Date requise" }, 400, origin);
     if (!f.titre) return json({ error: "Titre requis (120 caractères max)" }, 400, origin);
     await env.DB.prepare("UPDATE famille_events SET date = ?, heure = ?, titre = ?, note = ?, pour = ? WHERE id = ?").bind(f.date, f.heure, f.titre, f.note, f.pour, match[1]).run();
+    await familleNotify(request, env, "Modifié", f, who);
     return json({ ok: true }, 200, origin);
   }
   if ((match = path.match(/^\/api\/famille\/events\/(\d+)$/)) && m === "DELETE") {
+    const old = await env.DB.prepare("SELECT date, heure, titre, pour FROM famille_events WHERE id = ?").bind(match[1]).first();
     await env.DB.prepare("DELETE FROM famille_events WHERE id = ?").bind(match[1]).run();
+    if (old) await familleNotify(request, env, "Supprimé", old, who);
     return json({ ok: true }, 200, origin);
   }
   return json({ error: "Introuvable" }, 404, origin);
@@ -528,6 +627,10 @@ async function sendAdminPush(env, opts) {
       await env.DB.prepare("INSERT INTO push_msgs (h, title, body, url) VALUES (?, ?, ?, ?)").bind(await endpointHash(sub.endpoint), opts.msg.title, opts.msg.body, opts.msg.url || null).run();
     }
   }
+  await pushWake(env, subs, (sub) => env.DB.prepare("DELETE FROM push_subs WHERE id = ?").bind(sub.id).run());
+}
+// Réveille les appareils (push sans contenu) ; onGone supprime un abonnement qui n'existe plus.
+async function pushWake(env, subs, onGone) {
   const v = await getVapid(env);
   const key = await crypto.subtle.importKey("jwk", JSON.parse(v.priv), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const enc = new TextEncoder();
@@ -538,7 +641,7 @@ async function sendAdminPush(env, opts) {
       const claims = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "mailto:contact@soundlightprod.fr" })));
       const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(head + "." + claims));
       const r = await fetch(sub.endpoint, { method: "POST", headers: { Authorization: `vapid t=${head}.${claims}.${b64u(sig)}, k=${v.pub}`, TTL: "3600", Urgency: "high" } });
-      if (r.status === 404 || r.status === 410) await env.DB.prepare("DELETE FROM push_subs WHERE id = ?").bind(sub.id).run();
+      if (r.status === 404 || r.status === 410) await onGone(sub);
     } catch (e) { /* push best-effort */ }
   }));
 }
@@ -2926,7 +3029,7 @@ export default {
           }
           if (sub === "/sw.js") {
             // Service worker minimal (appli installable) : aucune mise en cache, les données restent toujours chargées en direct
-            return new Response("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',()=>{});", { headers: { ...priv, "Content-Type": "application/javascript; charset=utf-8" } });
+            return new Response("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',(e)=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',()=>{});" + familleSwPush(`/${asked}/`), { headers: { ...priv, "Content-Type": "application/javascript; charset=utf-8" } });
           }
           const r = await env.ASSETS.fetch(new Request(new URL("/famille" + url.search, url.origin), request));
           const out = new Response(r.body, r);
@@ -2952,7 +3055,13 @@ export default {
       return;
     }
     // Toutes les 10 minutes en journée : l'IA lit les conversations du chat et alimente les fiches prospects
-    if (event.cron === "*/10 5-21 * * *") { ctx.waitUntil(crmAnalyseChatsRecents(env).catch((e) => console.error("crm: analyse chats", e && e.message))); return; }
+    if (event.cron === "*/10 5-21 * * *") {
+      // Rappel famille du jour : une seule fois, au passage de 8 h 00 (heure de Paris)
+      const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.scheduledTime || Date.now()));
+      if (hm === "08:00" && env.DB) ctx.waitUntil(familleRappelDuJour(env).catch((e) => console.error("famille: rappel", e && e.message)));
+      ctx.waitUntil(crmAnalyseChatsRecents(env).catch((e) => console.error("crm: analyse chats", e && e.message)));
+      return;
+    }
     ctx.waitUntil(collectMetaStats(env));
     ctx.waitUntil(retryFailedContactMails(env, { minAgeMin: 5, limit: 50 }).catch((e) => console.error("contact: reprise cron", e && e.message)));
   },
