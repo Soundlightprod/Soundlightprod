@@ -100,6 +100,10 @@
       <span><i class="dot" style="background:#3ecf6e"></i>Ajouté par Marie</span>
       <span><i class="dot" style="background:#f1ece2"></i>Ajouté par Nj &amp; Merlyn</span>
     </div>
+    <div id="notifBar" style="display:none; margin:0 0 14px;">
+      <button class="btn-outline" id="notifBtn" type="button" onclick="enableNotifs()">🔔 Activer les notifications sur ce téléphone</button>
+      <div class="lempty" id="notifMsg" style="opacity:1; margin-top:6px;"></div>
+    </div>
     <div class="agenda-views" id="views">
       <button data-v="month" onclick="setView('month')">Mois</button>
       <button data-v="sem" onclick="setView('sem')">Semaine</button>
@@ -161,7 +165,7 @@
   }
   async function api(path, opts){
     opts = opts || {};
-    const headers = Object.assign({ Authorization: 'Bearer ' + token }, opts.body ? { 'Content-Type':'application/json' } : {});
+    const headers = Object.assign({ Authorization: 'Bearer ' + token }, deviceHash ? { 'X-Fam-Device': deviceHash } : {}, opts.body ? { 'Content-Type':'application/json' } : {});
     const r = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
     let data = null; try { data = await r.json(); } catch(e){}
     if (r.status === 401 && token) { showLogin(); throw new Error('401'); }
@@ -178,7 +182,7 @@
       $('loginView').style.display = 'none'; $('appView').style.display = 'block';
       if (EMBED) $('topBar').style.display = 'none';
       if (isAdminToken || me.role === 'admin') $('logoutBtn').style.display = 'none';
-      resetForm(); await loadEvents();
+      resetForm(); await loadEvents(); initNotifs();
     } catch(e){ if (e.message !== '401') showLogin(); }
   }
   function showLogin(){ $('appView').style.display = 'none'; $('loginView').style.display = 'block'; }
@@ -199,6 +203,8 @@
   $('lgUser').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
   async function doLogout(){
+    try { const s = await currentSub(); if (s) await api('/api/famille/push-unsubscribe', { method:'POST', body:{ endpoint: s.endpoint } }); } catch(e){}
+    deviceHash = '';
     try { await fetch('/api/famille/logout', { method:'POST', headers:{ Authorization:'Bearer ' + token } }); } catch(e){}
     try { localStorage.removeItem('slp_famille_token'); sessionStorage.removeItem('slp_famille_token'); } catch(e){}
     token = ''; showLogin();
@@ -326,6 +332,47 @@
     try { await api('/api/famille/events/' + editingId, { method:'DELETE' }); resetForm(); await loadEvents(); }
     catch(e){ if (e.message !== '401') $('fErr').textContent = e.message; }
   }
+  // Notifications (appli installée sur le téléphone, pas la vue intégrée à l'admin)
+  let deviceHash = '';
+  const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  async function currentSub(){
+    if (EMBED || !canPush()) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  async function saveSub(sub, test){
+    await api('/api/famille/push-subscribe', { method:'POST', body:{ subscription: sub.toJSON(), test } });
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
+    deviceHash = [...new Uint8Array(d)].slice(0,16).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+  async function initNotifs(){
+    if (EMBED) return;
+    $('notifBar').style.display = '';
+    if (!canPush()){
+      $('notifBtn').style.display = 'none';
+      $('notifMsg').textContent = 'Pour recevoir les notifications sur iPhone : Partager → « Sur l’écran d’accueil », puis rouvre l’agenda depuis l’icône « Famille ».';
+      return;
+    }
+    try {
+      const s = await currentSub();
+      if (s && Notification.permission === 'granted'){ await saveSub(s, false); $('notifBtn').style.display = 'none'; $('notifMsg').textContent = '🔔 Notifications activées sur cet appareil.'; }
+      else { $('notifBtn').style.display = ''; $('notifMsg').textContent = ''; }
+    } catch(e){}
+  }
+  async function enableNotifs(){
+    const msg = $('notifMsg'); msg.textContent = 'Activation…';
+    try {
+      if (await Notification.requestPermission() !== 'granted'){ msg.textContent = 'Notifications refusées : autorise-les dans les réglages du téléphone.'; return; }
+      await navigator.serviceWorker.register('sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      const k = await api('/api/famille/push-key');
+      const key = Uint8Array.from(atob(k.key.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      await saveSub(sub, true);
+      $('notifBtn').style.display = 'none'; msg.textContent = '✅ Activé : une notification de test vient de partir.';
+    } catch(e){ msg.textContent = 'Activation impossible : ' + e.message; }
+  }
+
   // Appli : service worker minimal (installation sur l'écran d'accueil) et rafraîchissement au retour sur l'appli
   if (!EMBED && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch(e){} }
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && token && $('appView').style.display !== 'none') loadEvents(); });
