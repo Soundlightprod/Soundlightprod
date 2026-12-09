@@ -2589,6 +2589,16 @@ export default {
             }
           } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
         }
+        // Rafales lentes : 6 sessions différentes ou plus en 5 minutes, toutes sur ordinateur, sans provenance, sans identifiant visiteur
+        // et d'au plus 2 pages (scanner réparti sur plusieurs réseaux, ex. 19 sessions en 5 min le 9 déc. 2026 sur la boutique et SLP).
+        // Marquées is_bot = 2, avant l'alerte « nouvelle visite ». Les visites avec provenance (Google, mailing, réseaux) ne sont jamais touchées.
+        if (!vp.isBot && !vp.referrer && !visitorId && vp.device === "Ordinateur" && session_id) {
+          try {
+            const grappe = "SELECT session_id FROM page_visits WHERE referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND session_id IS NOT NULL AND is_bot IN (0, 2) AND visited_at >= datetime('now', '-5 minutes') GROUP BY session_id HAVING COUNT(*) <= 2";
+            const g = await env.DB.prepare("SELECT COUNT(*) AS n FROM (" + grappe + ")").first();
+            if (g && g.n >= 6) await env.DB.prepare("UPDATE page_visits SET is_bot = 2 WHERE is_bot = 0 AND referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND visited_at >= datetime('now', '-10 minutes') AND session_id IN (" + grappe + ")").run();
+          } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
+        }
         // Alerte « nouvelle visite » (SuiviStats) : à la première page d'une visite réelle, juste après son enregistrement.
         if (!vp.isBot && session_id) {
           try {
