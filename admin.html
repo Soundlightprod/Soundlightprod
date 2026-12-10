@@ -1945,7 +1945,7 @@
     tn.textContent = tests ? `${tests} visite(s) de test depuis ton PC (Pessac, Free) retirée(s) des chiffres depuis hier.` : '';
     const box = document.getElementById('mtProspects'); box.replaceChildren();
     if (!list || !list.length){ box.appendChild(mtEl('p', 'empty', 'Personne n’a vu 3 pages ou plus ' + (dbSite === '' ? 'sur SLP ou Book My Band' : 'sur ce site') + ' depuis hier.')); return; }
-    const src = (r) => !r ? 'accès direct' : /google/.test(r) ? 'Google' : /^emailing-sendinblue|sendibm|em\.soundlightprod/.test(r) ? 'mail Brevo' : /facebook/.test(r) ? 'Facebook' : /instagram/.test(r) ? 'Instagram' : r;
+    const src = (r) => !r ? 'accès direct' : /^emailing-meta/.test(r) ? 'pub Meta' : /google/.test(r) ? 'Google' : /^emailing-sendinblue|sendibm|em\.soundlightprod/.test(r) ? 'mail Brevo' : /facebook/.test(r) ? 'Facebook' : /instagram/.test(r) ? 'Instagram' : r;
     list.forEach((p) => {
       const it = mtEl('div', 'it');
       const quand = new Date(p.debut.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone:'Europe/Paris', weekday:'short', hour:'2-digit', minute:'2-digit' });
@@ -4110,7 +4110,7 @@
     const m = s.match(/^emailing-([^.]+)/); const host = m ? m[1] : s;
     return SOCIALS.find(x => x.re.test(host)) || null;
   }
-  function refLabel(r){ if(!r) return r; const so = socialOf(r); if(so){ const m0=String(r).match(/^emailing-[^.]+\.(.+)$/); return so.icon + ' ' + so.label + (m0 ? ' · ' + m0[1].replace(/-/g,' ') : ''); } const m=String(r).match(/^emailing-([^.]+)\.?(.*)$/); if(!m) return r; const src=m[1].charAt(0).toUpperCase()+m[1].slice(1); return '📧 Emailing ' + src + (m[2] ? ' · ' + m[2].replace(/-/g,' ') : ''); }
+  function refLabel(r){ if(!r) return r; const pub=String(r).match(/^emailing-meta\.?(.*)$/); if(pub) return '📣 Pub Meta' + (pub[1] ? ' · ' + pub[1].replace(/-/g,' ') : ''); const so = socialOf(r); if(so){ const m0=String(r).match(/^emailing-[^.]+\.(.+)$/); return so.icon + ' ' + so.label + (m0 ? ' · ' + m0[1].replace(/-/g,' ') : ''); } const m=String(r).match(/^emailing-([^.]+)\.?(.*)$/); if(!m) return r; const src=m[1].charAt(0).toUpperCase()+m[1].slice(1); return '📧 Emailing ' + src + (m[2] ? ' · ' + m[2].replace(/-/g,' ') : ''); }
   let visitsChartInstance = null;
   let currentTimeseriesGranularity = 'day';
 
