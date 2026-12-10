@@ -2540,6 +2540,15 @@ export default {
         return json({ groupes: results, evenements }, 200, origin);
       }
 
+      // GET /api/admin/pubs — publicités Meta : coûts (table pub_couts) rapprochés des visites et contacts du site
+      if (url.pathname === "/api/admin/pubs" && request.method === "GET") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        const couts = (await env.DB.prepare("SELECT campagne, SUM(depense) AS depense, SUM(impressions) AS impressions, SUM(clics) AS clics, MAX(maj_le) AS maj FROM pub_couts GROUP BY campagne").all()).results;
+        const visites = (await env.DB.prepare("SELECT referrer, COUNT(DISTINCT COALESCE(session_id, id)) AS visiteurs FROM page_visits WHERE is_bot = 0 AND referrer LIKE 'emailing-meta.%' GROUP BY referrer").all()).results;
+        const contacts = (await env.DB.prepare("SELECT v.referrer, COUNT(DISTINCT c.id) AS contacts FROM contact_events c JOIN (SELECT DISTINCT session_id, referrer FROM page_visits WHERE referrer LIKE 'emailing-meta.%' AND session_id IS NOT NULL AND session_id != '') v ON v.session_id = c.session_id WHERE c.is_bot = 0 AND c.action IN ('appel','whatsapp','mail','devis','envoi') GROUP BY v.referrer").all()).results;
+        return json({ couts, visites, contacts }, 200, origin);
+      }
+
       // POST /api/track-visit — { artist_slug, session_id } : enregistre une visite (public, appelé
       // depuis chaque page). session_id (généré côté navigateur, une fois par onglet/session) permet
       // de reconstituer le parcours d'un même visiteur à travers plusieurs pages.

@@ -1225,6 +1225,11 @@
     </div>
 
     <div class="vp-pane" id="vp-social">
+    <div class="vz-card">
+      <div class="vz-card-h"><h3>Publicités Meta</h3><button class="btn-outline vz-xs" onclick="loadPubs()">↻ Actualiser</button></div>
+      <div id="pubsNote" class="vz-note" style="margin:0 0 8px;"></div>
+      <div style="overflow-x:auto"><table class="vz-bt" id="pubsTable"><thead><tr><th>Campagne / visuel</th><th>Dépensé</th><th>Affichages</th><th>Clics Meta</th><th>Visiteurs site</th><th>Contacts</th></tr></thead><tbody></tbody></table></div>
+    </div>
     <div class="vz-card" id="socialStatsCard">
       <div class="vz-card-h"><h3>Comptes sociaux (SLP)</h3><button class="btn-outline vz-xs" onclick="refreshSocialStats()">↻ Actualiser</button></div>
       <div id="socialStatsNote" class="vz-note" style="margin:0 0 8px;"></div>
@@ -1945,7 +1950,7 @@
     tn.textContent = tests ? `${tests} visite(s) de test depuis ton PC (Pessac, Free) retirée(s) des chiffres depuis hier.` : '';
     const box = document.getElementById('mtProspects'); box.replaceChildren();
     if (!list || !list.length){ box.appendChild(mtEl('p', 'empty', 'Personne n’a vu 3 pages ou plus ' + (dbSite === '' ? 'sur SLP ou Book My Band' : 'sur ce site') + ' depuis hier.')); return; }
-    const src = (r) => !r ? 'accès direct' : /google/.test(r) ? 'Google' : /^emailing-sendinblue|sendibm|em\.soundlightprod/.test(r) ? 'mail Brevo' : /facebook/.test(r) ? 'Facebook' : /instagram/.test(r) ? 'Instagram' : r;
+    const src = (r) => !r ? 'accès direct' : /^emailing-meta/.test(r) ? 'pub Meta' : /google/.test(r) ? 'Google' : /^emailing-sendinblue|sendibm|em\.soundlightprod/.test(r) ? 'mail Brevo' : /facebook/.test(r) ? 'Facebook' : /instagram/.test(r) ? 'Instagram' : r;
     list.forEach((p) => {
       const it = mtEl('div', 'it');
       const quand = new Date(p.debut.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone:'Europe/Paris', weekday:'short', hour:'2-digit', minute:'2-digit' });
@@ -2475,7 +2480,36 @@
     } catch (e) { document.getElementById('cfNote').textContent = 'Erreur de chargement : ' + e.message; }
   }
 
+  // Publicités Meta : une ligne par campagne (coûts Meta), puis une ligne par visuel (visites du site)
+  async function loadPubs(){
+    const body = document.querySelector('#pubsTable tbody'), note = document.getElementById('pubsNote');
+    if (!body) return;
+    const noms = { 'slp-2027':'SLP Spectacles', 'digital-tpe':'SLP Digital' };
+    try {
+      const res = await fetch('/api/admin/pubs', { headers:{ Authorization:`Bearer ${token}` } });
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      const cle = r => String(r).replace(/^emailing-meta\./, '');
+      let html = '', maj = '';
+      Object.keys(noms).forEach(c => {
+        const k = d.couts.find(x => x.campagne === c);
+        if (k && k.maj > maj) maj = k.maj;
+        const mine = list => list.filter(x => cle(x.referrer) === c || cle(x.referrer).startsWith(c + '-'));
+        const v = mine(d.visites), ct = mine(d.contacts), som = (l, f) => l.reduce((n, x) => n + x[f], 0);
+        html += `<tr><td><b>${noms[c]}</b></td><td><b>${k ? k.depense.toFixed(2).replace('.', ',') + ' €' : '—'}</b></td><td>${k ? k.impressions : '—'}</td><td>${k ? k.clics : '—'}</td><td><b>${som(v, 'visiteurs')}</b></td><td><b>${som(ct, 'contacts')}</b></td></tr>`;
+        v.forEach(x => {
+          const nom = cle(x.referrer).slice(c.length + 1).replace(/[^a-z0-9]+/g, ' ') || 'non précisé';
+          const n = ct.find(y => y.referrer === x.referrer);
+          html += `<tr><td style="padding-left:18px">${nom}</td><td></td><td></td><td></td><td>${x.visiteurs}</td><td>${n ? n.contacts : 0}</td></tr>`;
+        });
+      });
+      body.innerHTML = html;
+      note.textContent = 'Visiteurs et contacts : en direct. Dépense, affichages et clics : ' + (maj ? 'dernier relevé Meta le ' + new Date(maj.replace(' ', 'T') + 'Z').toLocaleString('fr-FR') + '.' : 'aucun relevé Meta pour le moment.');
+    } catch(e){ note.textContent = 'Chargement impossible, réessaie avec « Actualiser ».'; }
+  }
+
   function switchVisitsPane(name){
+    if (name === 'social') loadPubs();
     document.querySelectorAll('.vp-pane').forEach(el => el.classList.toggle('active', el.id === 'vp-' + name));
     document.querySelectorAll('.vp-btn').forEach(el => el.classList.toggle('active', el.id === 'vpBtn-' + name));
     try { localStorage.setItem('slp_vpane', name); } catch(e){}
@@ -4110,7 +4144,7 @@
     const m = s.match(/^emailing-([^.]+)/); const host = m ? m[1] : s;
     return SOCIALS.find(x => x.re.test(host)) || null;
   }
-  function refLabel(r){ if(!r) return r; const so = socialOf(r); if(so){ const m0=String(r).match(/^emailing-[^.]+\.(.+)$/); return so.icon + ' ' + so.label + (m0 ? ' · ' + m0[1].replace(/-/g,' ') : ''); } const m=String(r).match(/^emailing-([^.]+)\.?(.*)$/); if(!m) return r; const src=m[1].charAt(0).toUpperCase()+m[1].slice(1); return '📧 Emailing ' + src + (m[2] ? ' · ' + m[2].replace(/-/g,' ') : ''); }
+  function refLabel(r){ if(!r) return r; const pub=String(r).match(/^emailing-meta\.?(.*)$/); if(pub) return '📣 Pub Meta' + (pub[1] ? ' · ' + pub[1].replace(/-/g,' ') : ''); const so = socialOf(r); if(so){ const m0=String(r).match(/^emailing-[^.]+\.(.+)$/); return so.icon + ' ' + so.label + (m0 ? ' · ' + m0[1].replace(/-/g,' ') : ''); } const m=String(r).match(/^emailing-([^.]+)\.?(.*)$/); if(!m) return r; const src=m[1].charAt(0).toUpperCase()+m[1].slice(1); return '📧 Emailing ' + src + (m[2] ? ' · ' + m[2].replace(/-/g,' ') : ''); }
   let visitsChartInstance = null;
   let currentTimeseriesGranularity = 'day';
 
