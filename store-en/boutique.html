@@ -954,6 +954,7 @@ if(!rm&&'IntersectionObserver' in window){new IntersectionObserver(function(e){e
   function addToCart(id){
     const p = products.find(x => x.id === id);
     if (!p) return;
+    if (window.slpPixel) window.slpPixel('panier');
     const existing = cart.find(c => c.product_id === id);
     if (existing) existing.qty += 1;
     else cart.push({ product_id: id, name: p.fr || p.name, price_cents: p.price_cents, qty: 1 });
@@ -1132,7 +1133,7 @@ if(!rm&&'IntersectionObserver' in window){new IntersectionObserver(function(e){e
   (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("https://soundlightprod.fr/api/track-visit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ artist_slug: "boutique", lang: "en", session_id: sid, ref:(function(){try{var q=new URLSearchParams(location.search),s=q.get("utm_source")||(q.get("utm_medium")==="email"?"email":"");if(s){var c=(q.get("utm_campaign")||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);return "https://emailing-"+s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")+(c?"."+c:"")+"/";}}catch(e){}return document.referrer;})() })
+    body: JSON.stringify({ artist_slug: "boutique", lang: "en", session_id: sid, ref:(function(){try{var q=new URLSearchParams(location.search),s=q.get("utm_source")||(q.get("utm_medium")==="email"?"email":"");if(s){var c=((q.get("utm_campaign")||"")+(s==="meta"&&q.get("utm_content")?"-"+q.get("utm_content"):"")).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);return "https://emailing-"+s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")+(c?"."+c:"")+"/";}}catch(e){}return document.referrer;})() })
   }).catch(function(){});
 })();
 </script>
