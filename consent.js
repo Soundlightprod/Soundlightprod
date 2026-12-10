@@ -59,10 +59,10 @@
     };
   }
 
-  // Pixel Meta : seulement sur SLP et SLP Digital, et seulement après accord. Le bandeau « publicité »
+  // Pixel Meta : seulement sur SLP, SLP Digital et la boutique, et seulement après accord. Le bandeau « publicité »
   // n'est présenté qu'aux personnes arrivées par une publicité (utm_source=meta) ; sans accord, rien ne part vers Meta.
   var PIXEL = '1155089597490655', PUB = 'slp_consent_pub';
-  var adSite = /(^|\.)(soundlightprod\.(fr|com)|slpdigital\.fr)$/.test(location.hostname);
+  var adSite = /(^|\.)(soundlightprod\.(fr|com)|slpdigital\.fr|slpstore\.fr)$/.test(location.hostname);
   var fromAd = false;
   try {
     if (/[?&]utm_source=meta(&|$)/.test(location.search)) sessionStorage.setItem('slp_pub', '1');
@@ -93,7 +93,9 @@
   }
   // Clics de contact, appelé par les scripts de suivi des deux sites.
   window.slpPixel = function (action) {
-    if (readPub() === 'yes' && window.fbq && /^(appel|whatsapp|mail|devis)$/.test(action)) window.fbq('track', 'Contact');
+    if (readPub() !== 'yes' || !window.fbq) return;
+    if (action === 'panier') window.fbq('track', 'AddToCart');
+    else if (/^(appel|whatsapp|mail|devis)$/.test(action)) window.fbq('track', 'Contact');
   };
   function askPub() { return adSite && (fromAd || readPub() !== null); }
 

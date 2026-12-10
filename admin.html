@@ -2484,7 +2484,7 @@
   async function loadPubs(){
     const body = document.querySelector('#pubsTable tbody'), note = document.getElementById('pubsNote');
     if (!body) return;
-    const noms = { 'slp-2027':'SLP Spectacles', 'digital-tpe':'SLP Digital' };
+    const noms = { 'slp-2027':'SLP Spectacles', 'digital-tpe':'SLP Digital', 'store':'SLP Store' };
     try {
       const res = await fetch('/api/admin/pubs', { headers:{ Authorization:`Bearer ${token}` } });
       if (!res.ok) throw new Error(res.status);
