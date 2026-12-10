@@ -21,6 +21,7 @@
     var now = Date.now(), key = action + '|' + (page || slug);
     if (last.k === key && now - last.t < 600) return; // double déclenchement du même clic
     last = { k: key, t: now };
+    if (window.slpPixel) window.slpPixel(action);
     var sid = ''; try { sid = sessionStorage.getItem('slp_visit_sid') || ''; } catch (e) {}
     var data = JSON.stringify({ action: action, page: page || slug, session_id: sid });
     try { if (navigator.sendBeacon && navigator.sendBeacon('/api/contact-event', new Blob([data], { type: 'application/json' }))) return; } catch (e) {}
