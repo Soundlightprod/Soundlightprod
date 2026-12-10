@@ -59,6 +59,44 @@
     };
   }
 
+  // Pixel Meta : seulement sur SLP et SLP Digital, et seulement après accord. Le bandeau « publicité »
+  // n'est présenté qu'aux personnes arrivées par une publicité (utm_source=meta) ; sans accord, rien ne part vers Meta.
+  var PIXEL = '1155089597490655', PUB = 'slp_consent_pub';
+  var adSite = /(^|\.)(soundlightprod\.(fr|com)|slpdigital\.fr)$/.test(location.hostname);
+  var fromAd = false;
+  try {
+    if (/[?&]utm_source=meta(&|$)/.test(location.search)) sessionStorage.setItem('slp_pub', '1');
+    fromAd = adSite && !!sessionStorage.getItem('slp_pub');
+  } catch (e) { fromAd = adSite && /[?&]utm_source=meta(&|$)/.test(location.search); }
+  function readPub() {
+    try {
+      var c = JSON.parse(LS.getItem(PUB) || 'null');
+      if (c && (c.v === 'yes' || c.v === 'no') && Date.now() - c.t < CHOICE_TTL) return c.v;
+    } catch (e) {}
+    return null;
+  }
+  function loadPixel() {
+    if (!adSite) return;
+    if (window.fbq) { window.fbq('consent', 'grant'); return; }
+    var n = window.fbq = function () { if (n.callMethod) n.callMethod.apply(n, arguments); else n.queue.push(arguments); };
+    window._fbq = n; n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    (document.head || document.documentElement).appendChild(s);
+    n('set', 'autoConfig', false, PIXEL); // pas de collecte automatique des boutons ni des formulaires
+    n('init', PIXEL);
+    n('track', 'PageView');
+  }
+  function setPub(v) {
+    try { LS.setItem(PUB, JSON.stringify({ v: v, t: Date.now() })); } catch (e) {}
+    if (v === 'yes') loadPixel(); else if (window.fbq) window.fbq('consent', 'revoke');
+  }
+  // Clics de contact, appelé par les scripts de suivi des deux sites.
+  window.slpPixel = function (action) {
+    if (readPub() === 'yes' && window.fbq && /^(appel|whatsapp|mail|devis)$/.test(action)) window.fbq('track', 'Contact');
+  };
+  function askPub() { return adSite && (fromAd || readPub() !== null); }
+
   var lang = (document.documentElement.getAttribute('lang') || 'fr').slice(0, 2);
   if (['fr', 'en', 'es', 'it'].indexOf(lang) < 0) lang = 'fr';
   var T = {
@@ -66,6 +104,12 @@
     en: { t: 'Audience measurement', p: 'We count visits anonymously. With your consent, a random identifier kept for 13 months on this device lets us recognise when you come back. No advertising cookies, nothing shared with third parties.', yes: 'Accept', no: 'Decline', more: 'Learn more', foot: 'Audience measurement' },
     es: { t: 'Medición de audiencia', p: 'Contamos las visitas de forma anónima. Con su consentimiento, un identificador aleatorio guardado 13 meses en este dispositivo nos permite reconocer sus regresos. Sin cookies publicitarias ni datos compartidos con terceros.', yes: 'Aceptar', no: 'Rechazar', more: 'Más información', foot: 'Medición de audiencia' },
     it: { t: 'Misurazione del pubblico', p: 'Contiamo le visite in forma anonima. Con il tuo consenso, un identificativo casuale conservato per 13 mesi su questo dispositivo ci permette di riconoscere i tuoi ritorni. Nessun cookie pubblicitario, nulla condiviso con terzi.', yes: 'Accetta', no: 'Rifiuta', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
+  }[lang];
+  var P = {
+    fr: { t: "Mesure d'audience et publicité", p: "Avec votre accord, nous reconnaissons vos retours sur ce site et le pixel de Meta (Facebook, Instagram) mesure l'efficacité de nos publicités : pages vues et clics de contact sont alors transmis à Meta, qui dépose des cookies." },
+    en: { t: 'Audience measurement and advertising', p: 'With your consent, we recognise when you come back and the Meta pixel (Facebook, Instagram) measures our ads: page views and contact clicks are then sent to Meta, which sets cookies.' },
+    es: { t: 'Medición de audiencia y publicidad', p: 'Con su consentimiento, reconocemos sus regresos y el píxel de Meta (Facebook, Instagram) mide nuestros anuncios: las páginas vistas y los clics de contacto se envían entonces a Meta, que instala cookies.' },
+    it: { t: 'Misurazione del pubblico e pubblicità', p: 'Con il tuo consenso, riconosciamo i tuoi ritorni e il pixel di Meta (Facebook, Instagram) misura le nostre inserzioni: pagine viste e clic di contatto vengono allora inviati a Meta, che installa cookie.' }
   }[lang];
   // Page d'information : data-legal sur la balise <script> (sites sans mentions légales), sinon mentions légales de la langue.
   var cs = document.currentScript, legalAttr = cs && cs.getAttribute('data-legal');
@@ -77,17 +121,18 @@
   }
   function showBanner() {
     closeBanner();
+    var pub = askPub(), title0 = pub ? P.t : T.t;
     var box = document.createElement('div');
     box.id = 'slp-consent';
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', T.t);
+    box.setAttribute('aria-label', title0);
     box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;z-index:2147483000;background:#17142A;color:#F7F5F0;border:1px solid rgba(247,245,240,.18);border-radius:14px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
     var title = document.createElement('strong');
-    title.textContent = T.t;
+    title.textContent = title0;
     title.style.cssText = 'display:block;margin-bottom:4px;font-size:15px';
     var txt = document.createElement('p');
     txt.style.cssText = 'margin:0 0 12px';
-    txt.textContent = T.p + ' ';
+    txt.textContent = (pub ? P.p : T.p) + ' ';
     var more = document.createElement('a');
     more.href = legal; more.textContent = T.more;
     more.style.cssText = 'color:#FBC608;text-decoration:underline';
@@ -98,7 +143,7 @@
     function mk(label, v) {
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = label; b.style.cssText = btnCss;
-      b.addEventListener('click', function () { setChoice(v); closeBanner(); });
+      b.addEventListener('click', function () { setChoice(v); if (pub) setPub(v); closeBanner(); });
       return b;
     }
     // Mêmes taille, couleur et place pour « Accepter » et « Refuser ».
@@ -121,8 +166,9 @@
 
   function init() {
     addFooterLink();
-    if (readChoice() === null) showBanner();
-    else if (readChoice() === 'yes') visitorId();
+    if (readChoice() === 'yes') visitorId();
+    if (readPub() === 'yes') loadPixel();
+    if (readChoice() === null || (fromAd && readPub() === null)) showBanner();
   }
   window.slpConsent = { open: showBanner };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
