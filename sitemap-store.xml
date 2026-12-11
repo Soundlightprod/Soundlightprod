@@ -35,6 +35,7 @@
   <url><loc>https://slpstore.fr/produits/barre-led-sunstrip-10x50w-x2</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/barre-led-sunstrip-10x50w.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/barre-led-sunstrip-10x50w-x4</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/barre-led-sunstrip-10x50w.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/lyre-wash-220w-19x8w-x2</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/galerie-produits/lyre-wash-220w-19x8w-x2-1.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/lyre-300w-cmy-cto-3en1</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/lyre-300w-cmy-cto-3en1.jpg</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/machine-etincelles-800w</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/machine-etincelles-800w.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/machine-etincelles-800w-x2</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/machine-etincelles-800w.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/machine-etincelles-800w-x4</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/machine-etincelles-800w.png</image:loc></image:image></url>
@@ -82,6 +83,7 @@
   <url><loc>https://slpstore.fr/en/produits/barre-led-sunstrip-10x50w-x2</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/barre-led-sunstrip-10x50w-x4</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/lyre-wash-220w-19x8w-x2</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/lyre-300w-cmy-cto-3en1</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/machine-etincelles-800w</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/machine-etincelles-800w-x2</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/machine-etincelles-800w-x4</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
