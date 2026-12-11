@@ -1264,6 +1264,13 @@ async function meteoData(env) {
     youtube: { releve: ytReleve[0] || null, videos: ytVideos, stats: ytStats, site: videoSite } };
 }
 
+let linkClicksReady = false;
+async function ensureLinkClicksTable(env) {
+  if (linkClicksReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS link_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, cree_le TEXT NOT NULL DEFAULT (datetime('now')), site TEXT, page TEXT, destination TEXT NOT NULL, session_id TEXT, city TEXT, device TEXT)").run();
+  linkClicksReady = true;
+}
+
 // Tableau de bord des stats : tout ce qu'il faut pour les graphiques, en une seule requête (admin).
 // GET /api/admin/dashboard?site=slp|bmb|csa|store|digital|jolibois|noon|getlucky (vide = tous)&days=1|7|14|30|90 (1 = aujourd'hui)&off=1 (avec days=1 : hier)
 async function dashboardData(env, siteParam, daysParam, offParam, scopeParam) {
@@ -2486,6 +2493,16 @@ export default {
       // POST /api/contact-event — { action: appel|whatsapp|mail|formulaire|devis|suivre|chat|chat_menu|photos, page, session_id } : clics vers le contact (et « Suivez-nous »)
       if (url.pathname === "/api/contact-event" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
+        // action « lien » : clic vers un autre site (page de départ et adresse visée), rangé à part des clics de contact
+        if (body.action === "lien") {
+          const cfL = request.cf || {}; const vpL = visitProfile(request, body, cfL);
+          const dest = String(body.destination || "").split(/[?#]/)[0].slice(0, 200);
+          if (vpL.isBot || !/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(dest)) return json({ ok: true }, 200, origin);
+          await ensureLinkClicksTable(env);
+          await env.DB.prepare("INSERT INTO link_clicks (site, page, destination, session_id, city, device) VALUES (?, ?, ?, ?, ?, ?)")
+            .bind(siteFromRequest(request, body), String(body.page || "").slice(0, 200) || null, dest, String(body.session_id || "").slice(0, 60) || null, cfL.city || null, vpL.device).run();
+          return json({ ok: true }, 200, origin);
+        }
         const action = ["appel", "whatsapp", "mail", "formulaire", "devis", "suivre", "chat", "chat_menu", "photos"].includes(body.action) ? body.action : null;
         if (!action) return json({ ok: false }, 200, origin);
         const cf = request.cf || {}; const vp = visitProfile(request, body, cf);
@@ -2787,6 +2804,20 @@ export default {
         ).all();
         const grandTotal = await env.DB.prepare("SELECT COUNT(*) as n FROM page_visits WHERE " + siteWhere(url)).first();
         const u2 = new URL(url); u2.searchParams.delete("site"); const bySite = await env.DB.prepare("SELECT site, COUNT(*) as n, COUNT(DISTINCT COALESCE(session_id, id)) as visites FROM page_visits WHERE " + siteWhere(u2) + " GROUP BY site").all(); return { grand_total: grandTotal?.n || 0, pages: results, by_site: bySite.results }; });
+      }
+
+      // GET /api/admin/link-clicks?site=&from=&to= — clics vers d'autres sites, jours en heure de Paris, les plus récents d'abord (admin)
+      if (url.pathname === "/api/admin/link-clicks" && request.method === "GET") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        await ensureLinkClicksTable(env);
+        const s = url.searchParams.get("site"), re = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, f = url.searchParams.get("from"), t = url.searchParams.get("to");
+        const jour = `date(cree_le, ${PARIS_OFFSET("cree_le")})`;
+        let where = "1=1" + privSql(url.searchParams.get("scope") === "suivi");
+        if (TRACKED_SITES.includes(s)) where += " AND site = '" + s + "'";
+        if (f && re.test(f)) where += ` AND ${jour} >= '${f}'`;
+        if (t && re.test(t)) where += ` AND ${jour} <= '${t}'`;
+        const { results } = await env.DB.prepare(`SELECT cree_le, site, page, destination, session_id, city, device FROM link_clicks WHERE ${where} ORDER BY id DESC LIMIT 100`).all();
+        return json({ clics: results || [] }, 200, origin);
       }
 
       // GET /api/admin/visits-map?period=today|week|month|all — points géolocalisés pour la carte (admin)
