@@ -38,6 +38,8 @@ def name(n):
 
 
 CAT = r'(?:Sonorisation|Éclairage scénique|Machines à effets|Consommables|Matériel)'
+BASE['Renoncer au contrat ici'] = 'Withdraw from contract here'
+
 RULES = [
     (rf'(.+?) — (?:[^|—]+, )?({CAT}) \| Boutique SLP', lambda m: f'{name(m[1])} — {tr(m[2])} | SLP Store'),
     (r'/ (.+)', lambda m: '/ ' + name(m[1])),
@@ -93,7 +95,7 @@ def links(s):
     s = re.sub(r'\b(href|src|action)="(?!https?:|mailto:|tel:|/|#|data:|\$|\')([^"]+)"', r'\1="/\2"', s)
     s = s.replace('href="/./"', 'href="/en/"')
     s = re.sub(r'((?:href|action)=\\?["\'])/boutique(?:\.html)?(?=[?#"\'\\])', r'\1/en/', s)
-    s = re.sub(r'((?:href|action)=\\?["\'])/(contact-boutique|produits/)', r'\1/en/\2', s)
+    s = re.sub(r'((?:href|action)=\\?["\'])/(contact-boutique|retractation|produits/)', r'\1/en/\2', s)
     s = re.sub(r'(<nav class="pp-crumb"[^>]*><a href=")/(")', r'\1/en/\2', s)
     s = s.replace('<a href="/" aria-label="SLP Store', '<a href="/en/" aria-label="SLP Store')
     s = s.replace('<a class="back" href="/">', '<a class="back" href="/en/">')
