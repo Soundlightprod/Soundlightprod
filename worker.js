@@ -1,4 +1,5 @@
 import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
+import { handleRetractation, retryRetractations } from "./retractation.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -30,7 +31,7 @@ const TRACKED_SITES = ["slp", "bmb", "csa", "store", "digital", "jolibois", "noo
 const SIBLING_ORIGINS = ["https://csanimations.fr", "https://www.csanimations.fr", "https://bookmyband.fr", "https://www.bookmyband.fr", "https://soundlightprod.fr", "https://www.soundlightprod.fr", "https://soundlightprod.com", "https://www.soundlightprod.com", "https://soundlightprod.store", "https://slpstore.fr", "https://www.slpstore.fr", "https://slpdigital.fr", "https://www.slpdigital.fr", "https://aubergejolibois.fr", "https://www.aubergejolibois.fr", "https://nooncoverband.com", "https://www.nooncoverband.com"];
 function resolveOrigin(request, env) {
   const requestOrigin = request.headers.get("Origin") || "";
-  try { if (SIBLING_ORIGINS.includes(requestOrigin) && ["/api/track-visit", "/api/contact", "/api/captcha", "/api/contact-event", "/api/chat/send", "/api/chat/poll", "/api/chat/status"].includes(new URL(request.url).pathname)) return requestOrigin; } catch (e) {}
+  try { if (SIBLING_ORIGINS.includes(requestOrigin) && ["/api/track-visit", "/api/contact", "/api/captcha", "/api/contact-event", "/api/chat/send", "/api/chat/poll", "/api/chat/status", "/api/retractation"].includes(new URL(request.url).pathname)) return requestOrigin; } catch (e) {}
   const allowed = (env.ALLOWED_ORIGINS || env.SITE_ORIGIN || "").split(",").map((s) => s.trim());
   return allowed.includes(requestOrigin) ? requestOrigin : (env.SITE_ORIGIN || allowed[0] || "*");
 }
@@ -1015,7 +1016,7 @@ const STORE_SITE = "https://slpstore.fr";
 const OLD_STORE_HOST = "soundlightprod.store"; // redirigé (301) vers STORE_SITE, même chemin
 const isStoreHost = (h) => h === "slpstore.fr" || h === "www.slpstore.fr";
 // Pages HTML servies sur le .store (le reste du site redirige vers le .fr)
-const STORE_PAGES = /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales|mentions-legales-boutique)(\.html)?$/;
+const STORE_PAGES = /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales|mentions-legales-boutique|retractation)(\.html)?$/;
 
 function redirect(to, status = 301) {
   return new Response(null, { status, headers: { Location: to, "Cache-Control": status === 302 ? "no-store" : "public, max-age=3600" } });
@@ -1043,7 +1044,7 @@ function renamedProductPath(path) {
 // Page anglaise de la boutique demandée → fichier à servir (null : pas une page anglaise de la boutique)
 function storeEnglishAsset(path) {
   if (path === "/en/") return "/store-en/boutique";
-  if (/^\/en\/(boutique-merci|contact-boutique|produits\/[a-z0-9-]+)$/.test(path)) return `/store-en/${path.slice(4)}`;
+  if (/^\/en\/(boutique-merci|contact-boutique|retractation|produits\/[a-z0-9-]+)$/.test(path)) return `/store-en/${path.slice(4)}`;
   return null;
 }
 
@@ -2397,6 +2398,16 @@ export default {
         return new Response(JSON.stringify({ ok: true, id, q: `${a} ${op} ${b}` }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
       }
 
+      // POST /api/retractation — rétractation en ligne (boutique et SLP Digital)
+      if (url.pathname === "/api/retractation" && request.method === "POST" && env.DB) {
+        const body = await request.json().catch(() => ({}));
+        const res = await handleRetractation(env, body, {
+          ipHash: await ipHashOf(request), origin: request.headers.get("Origin") || request.headers.get("Referer") || "",
+          alerte: (r) => { const p = sendAdminPush(env, { msg: { title: "↩️ Rétractation reçue", body: `${r.site === "digital" ? "SLP Digital" : "Boutique"} : ${r.reference}`, url: "/admin-contacts.html" } }).catch((e) => console.error("retractation: push", e && e.message)); if (ctx && ctx.waitUntil) ctx.waitUntil(p); },
+        });
+        return json(res.data, res.status, origin);
+      }
+
       // POST /api/contact — demande de devis : enregistrée dans D1 (jamais perdue, une seule fois par soumission),
       // puis notification email et statistique en tâche secondaire. Réponse : { ok, reference }.
       if (url.pathname === "/api/contact" && request.method === "POST") {
@@ -3068,6 +3079,7 @@ export default {
       // Rappel famille du jour : une seule fois, au passage de 8 h 00 (heure de Paris)
       const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.scheduledTime || Date.now()));
       if (hm === "08:00" && env.DB) ctx.waitUntil(familleRappelDuJour(env).catch((e) => console.error("famille: rappel", e && e.message)));
+      ctx.waitUntil(retryRetractations(env).catch((e) => console.error("retractation: reprise", e && e.message)));
       ctx.waitUntil(crmAnalyseChatsRecents(env).catch((e) => console.error("crm: analyse chats", e && e.message)));
       return;
     }
