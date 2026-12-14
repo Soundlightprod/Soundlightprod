@@ -535,7 +535,9 @@
     if (kind === 'offre') {
       const groups = [];
       items.forEach((v) => { const k = (v.evenement || '').trim(); let g = groups.find((x) => x.k === k && k); if (!g) { g = { k, date: v.date_evenement, list: [] }; groups.push(g); } g.list.push(v); });
-      lines = groups.map((g) => (g.k ? `<div style="margin:12px 0 2px;font-size:1.02rem"><b>🎪 ${ce(g.k)}</b>${g.date ? ' · ' + fmtD(g.date) : ''}${g.list.length > 1 ? ` <span class="crm-badge prio">${g.list.length} propositions au choix</span>` : ''}</div>` : '') + g.list.map(line).join('')).join('');
+      lines = groups.map((g) => (g.k ? `<div style="margin:12px 0 2px;font-size:1.02rem"><b>🎪 ${ce(g.k)}</b>${g.date ? ' · ' + fmtD(g.date) : ''}${g.list.length > 1 ? ` <span class="crm-badge prio">${g.list.length} propositions au choix</span> <span class="crm-badge" style="background:var(--amber);color:#1a1200;font-weight:700">Moyenne comptée : ${eur(moyParEvt(g.list)[0].avg)} HT</span>` : ''}</div>` : '') + g.list.map(line).join('')).join('');
+      const stot = moyParEvt(items.filter((v) => v.statut === 'brouillon' || v.statut === 'envoyee')).reduce((x, g) => x + g.avg, 0);
+      if (stot > 0) lines += `<p class="vz-note" style="margin-top:10px"><b>Montant compté pour ce contact (propositions en attente) : ${eur(stot)} HT</b> — calculé automatiquement, 1 montant par événement (moyenne des propositions au choix).</p>`;
     } else lines = items.map(line).join('');
     const evts = kind === 'offre' ? [...new Set([d.contact.evenement].concat(items.map((v) => v.evenement)).filter(Boolean))] : [];
     return `<div class="crm-sec crm-doc ${kind}"><h4>${meta.h}</h4><p class="crm-sub">${meta.exp}</p>
