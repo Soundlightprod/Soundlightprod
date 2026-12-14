@@ -490,6 +490,7 @@
     <button class="tab-btn" id="tabBtn-chat" onclick="switchTab('chat')">11. 💬 Chat <span id="chatBadge" style="display:none;background:#FF0953;color:#fff;border-radius:10px;padding:0 7px;font-size:.75rem;margin-left:4px;"></span></button>
     <button class="tab-btn" id="tabBtn-supernova" onclick="switchTab('supernova')">12. 🌠 Supernova</button>
     <button class="tab-btn" id="tabBtn-bambino" onclick="switchTab('bambino')">15. 🎭 Bambino</button>
+    <button class="tab-btn" id="tabBtn-bonneidee" onclick="switchTab('bonneidee')">16. 🎸 Bonne Idée</button>
     <button class="tab-btn" id="tabBtn-crm" onclick="switchTab('crm')">13. 👥 Liste des contacts</button>
     <button class="tab-btn" id="tabBtn-crmprop" onclick="switchTab('crmprop')">📨 Propositions &amp; dates</button>
     <button class="tab-btn" id="tabBtn-famille" onclick="switchTab('famille')">14. 👨‍👩‍👧 PERSO-Famille</button>
@@ -1303,6 +1304,21 @@
         </div>
       </div>
       <div id="bbFrameWrap"><p class="vz-note">Chargement…</p></div>
+    </div>
+  </div>
+
+  <!-- ============ ONGLET 16 : BONNE IDÉE (espace privé du Tribute Goldman) ============ -->
+  <div class="tab-content" id="tab-bonneidee">
+    <h2>Bonne Idée Tribute</h2>
+    <p class="vz-sub">Espace privé du Tribute Goldman : chat, répertoire, documents, agenda et feuilles de route. Tu y entres d'ici directement ; les comptes se gèrent dans son onglet Admin.</p>
+    <div class="vz-card">
+      <div class="vz-card-h"><h3>Espace Bonne Idée</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-outline" onclick="biEmbed(true)">Recharger</button>
+          <button class="btn-outline" onclick="biOpen()">Ouvrir dans un nouvel onglet ↗</button>
+        </div>
+      </div>
+      <div id="biFrameWrap"><p class="vz-note">Chargement…</p></div>
     </div>
   </div>
 
@@ -2136,7 +2152,7 @@
   // ---------- Navigation par rubriques ----------
   const NAV_GROUPS = [
     { id:'planning', sec:'Activité',         ico:'📅', nom:'Planning & agenda',   c:'var(--violet)', tabs:['planning','events','agenda','history'] },
-    { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino'] },
+    { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino','bonneidee'] },
     { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop','chat'] },
     { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes',    c:'var(--pink)',   tabs:['orders'] },
     { id:'stats',    sec:'Suivi',            ico:'📊', nom:'Stats & visites',     c:'var(--amber)',  tabs:['visits'] },
@@ -2202,6 +2218,7 @@
     if (name === 'crmprop' && window.crmPropOpen) crmPropOpen();
     if (name === 'supernova') { snEmbed(); snLoad(); }
     if (name === 'bambino') bbEmbed();
+    if (name === 'bonneidee') biEmbed();
     if (name === 'famille') famLoad();
     if (name === 'planning' && window.loadFamilleCal) { loadFamilleCal(); if (window.loadCrmRelances) window.loadCrmRelances(); }
     if (name === 'chat') { chatLoadSettings(); chatStartPolling(); try { history.replaceState(null,'','#chat'); } catch(e){} }
@@ -2239,6 +2256,37 @@
     const w = window.open('', '_blank');
     try {
       const d = await bbSso();
+      if (w) w.location.href = d.url; else location.href = d.url;
+    } catch(e){ if (w) w.close(); showToast(e.message); }
+  }
+
+  // ---------- Bonne Idée (espace privé du Tribute Goldman) ----------
+  async function biSso(){
+    const r = await fetch('/api/admin/bonneidee/sso', { method:'POST', headers:{ Authorization: `Bearer ${token}` } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Erreur');
+    return d;
+  }
+  let biFrameLoaded = false;
+  async function biEmbed(force){
+    const wrap = document.getElementById('biFrameWrap');
+    if (!wrap || (biFrameLoaded && !force)) return;
+    biFrameLoaded = false;
+    wrap.innerHTML = '<p class="vz-note">Chargement…</p>';
+    try {
+      const d = await biSso();
+      const f = document.createElement('iframe');
+      f.src = d.url; f.title = 'Bonne Idée Tribute';
+      f.allow = 'autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture';
+      f.style.cssText = 'width:100%; height:80vh; min-height:540px; border:1px solid var(--line); border-radius:14px; background:#0f0f0f;';
+      wrap.replaceChildren(f);
+      biFrameLoaded = true;
+    } catch(e){ wrap.textContent = e.message; }
+  }
+  async function biOpen(){
+    const w = window.open('', '_blank');
+    try {
+      const d = await biSso();
       if (w) w.location.href = d.url; else location.href = d.url;
     } catch(e){ if (w) w.close(); showToast(e.message); }
   }
