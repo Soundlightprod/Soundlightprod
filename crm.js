@@ -72,6 +72,8 @@ export async function ensureCrmSchema(env) {
   // case « Devis à faire » : le contact remonte en tête de liste, en rouge
   try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN devis_a_faire INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { /* colonne déjà présente */ }
   try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN offre_a_faire INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { /* colonne déjà présente */ }
+  // spectacles proposés au choix (une ligne « Nom : montant ») : le montant de la proposition = leur moyenne, calculée automatiquement
+  try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN choix TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   ready = true;
 }
 
@@ -125,13 +127,27 @@ function sanitize(b, partial) {
   return o;
 }
 
+// Spectacles au choix d'une proposition : une ligne par spectacle, « Nom : montant » ; le montant HT de la proposition devient leur moyenne
+function choixMontants(t) {
+  const v = [];
+  String(t || "").split(/\r?\n/).forEach((l) => { const i = l.lastIndexOf(":"); if (i < 0) return; const m = parseMontant(l.slice(i + 1)); if (Number.isFinite(m)) v.push(m); });
+  return v;
+}
+async function applyChoix(env, oid, texte) {
+  if (texte === undefined) return;
+  const t = clean(texte, 2000);
+  await env.DB.prepare("UPDATE crm_offres SET choix = ? WHERE id = ?").bind(t, oid).run();
+  const v = choixMontants(t);
+  if (v.length) await env.DB.prepare("UPDATE crm_offres SET montant_ht = ? WHERE id = ?").bind(Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100, oid).run();
+}
+
 async function contactDetail(env, id) {
   const c = await env.DB.prepare("SELECT * FROM crm_contacts WHERE id = ?").bind(id).first();
   if (!c) return null;
   const [j, d, o, f] = await Promise.all([
     env.DB.prepare("SELECT id, type, texte, cree_le, date_echange FROM crm_journal WHERE contact_id = ? ORDER BY id DESC LIMIT 200").bind(id).all(),
     env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, artiste, evenement, date_evenement, agenda_actu_id FROM crm_devis WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
-    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
+    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste, choix FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
     env.DB.prepare("SELECT id, kind, parent_id, nom, taille, cree_le FROM crm_fichiers WHERE contact_id = ? ORDER BY id").bind(id).all(),
   ]);
   return { contact: c, journal: j.results || [], devis: d.results || [], offres: o.results || [], fichiers: f.results || [] };
@@ -556,7 +572,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
   // GET /offres-liste : toutes les propositions commerciales (tous contacts) avec date d'événement, date d'envoi et PDF joint
   if (path === "/offres-liste" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste,
+      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste, o.choix,
               c.id AS contact_id, c.organisation, c.prenom, c.nom, c.ville, c.code_postal, c.marque, c.statut AS contact_statut, c.date_evenement AS contact_date_evenement, c.evenement AS contact_evenement,
               (SELECT f.id FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_id,
               (SELECT f.nom FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_nom
@@ -583,6 +599,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const r = await env.DB.prepare("INSERT INTO crm_offres (contact_id, ref, objet, montant_ht, statut, date_envoi, evenement, date_evenement, complement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(id, clean(b.ref, 60), clean(b.objet, 200), Number.isFinite(montant) ? montant : null, statut, clean(b.date_envoi, 10) || (statut === "envoyee" ? new Date().toISOString().slice(0, 10) : null), clean(b.evenement, 120), clean(b.date_evenement, 10), clean(b.complement, 300)).run();
     if (cleanSlug(b.artiste)) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), r.meta.last_row_id).run();
+    await applyChoix(env, r.meta.last_row_id, b.choix);
     await afterOffre(env, id, statut, clean(b.ref, 60));
     return json({ id: r.meta.last_row_id }, 201, origin);
   }
@@ -605,6 +622,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
         if (b[k] !== undefined) await env.DB.prepare("UPDATE crm_offres SET " + k + " = ? WHERE id = ?").bind(clean(b[k], max), oid).run();
       }
       if (b.artiste !== undefined) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), oid).run();
+      await applyChoix(env, oid, b.choix);
       if (statut !== cur.statut) await afterOffre(env, cur.contact_id, statut, cur.ref);
       return json({ ok: true }, 200, origin);
     }
