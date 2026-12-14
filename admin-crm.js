@@ -525,6 +525,7 @@
     const files = (pid) => (d.fichiers || []).filter((f) => f.kind === kind && f.parent_id === pid);
     const line = (v) => `<div class="j" style="border-color:${col}"><b>${ce(v.ref || (kind === 'devis' ? 'Devis' : 'Proposition'))}</b> ${ce(v.objet || '')} — <b style="font-size:1.05rem">${v.montant_ht != null ? eur(v.montant_ht) + ' HT' : 'montant ?'}</b>${v.date_envoi ? ' · envoyé(e) le ' + fmtD(v.date_envoi) : ''}
         ${v.complement ? `<div style="font-size:.95rem;color:var(--amber)">${ce(plus(v.complement))}</div>` : ''}
+        ${v.choix ? `<div style="font-size:.9rem;margin:4px 0">${String(v.choix).split(/\n/).filter((l) => l.trim()).map((l) => '• ' + ce(l.trim())).join('<br>')}<br><b style="color:var(--amber)">Montant = moyenne des spectacles proposés (automatique)</b></div>` : ''}
         <div class="crm-files">${files(v.id).map((f) => `<span class="crm-file"><a href="#" data-fv="${f.id}" data-fn="${ce(f.nom)}">📄 ${ce(f.nom)}</a> <small>${ko(f.taille)}</small> <a href="#" data-fd="${f.id}" style="color:var(--pink)" title="Retirer ce PDF">✕</a></span>`).join('') || '<span class="vz-note">Aucun PDF joint</span>'}</div>
         <div class="crm-bar" style="margin:4px 0 0"><button class="period-btn" type="button" data-view="${kind}:${v.id}" style="padding:6px 14px;font-size:.85rem;background:var(--blue);color:#06121f;font-weight:700;border-color:var(--blue)">👁 Voir ${kind === 'devis' ? 'le devis' : 'la proposition'}</button>
           <select data-st="${kind}:${v.id}" style="padding:6px 8px;font-size:14px">${opt(statuts, v.statut)}</select>
@@ -550,6 +551,7 @@
         ${kind === 'offre' ? `<div class="row"><div><label>Événement concerné</label><input id="oEvt" list="oEvtL" placeholder="ex. Noël 2026, fête du village 2027">
           <datalist id="oEvtL">${evts.map((e) => `<option value="${ce(e)}">`).join('')}</datalist></div><div><label>Date de l'événement</label><input id="oEvD" type="date"></div></div>
           <div class="row one"><div><label>En plus du tarif / conditions</label><input id="oCpl" placeholder="ex. + VHR + SACD + technique, TVA 5,5 %"></div></div>
+          <div class="row one"><div><label>Spectacles proposés au choix (un par ligne : Nom : montant HT) — le montant HT ci-dessus devient leur moyenne, automatiquement</label><textarea id="oChx" rows="5" placeholder="Supernova : 5980&#10;Tribute Goldman : 6290&#10;Tribute Bee Gees : 6490"></textarea></div></div>
           <p class="vz-note">Même événement = propositions au choix (leur moyenne est comptée). Autre événement = autre ligne, même dans l'année.</p>` : ''}
         <div class="row one"><div><label>PDF à joindre (facultatif)</label><input id="${p}File" type="file" accept="application/pdf,.pdf"></div></div>
         <button class="period-btn" type="button" id="${p}Add" data-def="${meta.add}">${meta.add}</button> <button class="period-btn" type="button" id="${p}Cancel" style="display:none">Annuler la modification</button>
@@ -666,20 +668,29 @@
     $('jList').querySelectorAll('[data-jd]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); if (confirm('Supprimer cette ligne du suivi ?')) { await api('/journal/' + a.dataset.jd, { method: 'DELETE' }); refresh(); } }));
     const BASE = { offre: 'offres', devis: 'devis' };
     const editing = { offre: null, devis: null };
+    // spectacles au choix : le montant HT de la proposition = la moyenne des lignes « Nom : montant », recalculée à chaque frappe
+    const syncChx = () => {
+      const ta = $('oChx'), mt = $('oMt'); if (!ta || !mt) return;
+      const v = []; ta.value.split(/\r?\n/).forEach((l) => { const i = l.lastIndexOf(':'); if (i < 0) return; const m = parseFloat(l.slice(i + 1).replace(/[\s\u00a0€]/g, '').replace(',', '.')); if (Number.isFinite(m)) v.push(m); });
+      if (v.length) { mt.value = String(Math.round(v.reduce((x, y) => x + y, 0) / v.length * 100) / 100); mt.readOnly = true; mt.title = 'Calculé automatiquement : moyenne des spectacles proposés'; }
+      else { mt.readOnly = false; mt.title = ''; }
+    };
+    if ($('oChx')) $('oChx').oninput = syncChx;
     ['offre', 'devis'].forEach((kind) => {
       const p = kind === 'offre' ? 'o' : 'v';
       // le même formulaire sert à créer et à modifier : editing[kind] = id de l'élément en cours de modification
       const resetForm = () => {
         editing[kind] = null;
-        [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File', p + 'Art'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl'] : ['vEvt', 'vEvD']).forEach((x) => { $(x).value = ''; });
+        [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File', p + 'Art'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl', 'oChx'] : ['vEvt', 'vEvD']).forEach((x) => { $(x).value = ''; });
         $(p + 'St').value = kind === 'offre' ? 'envoyee' : 'envoye';
+        if (kind === 'offre') syncChx();
         $(p + 'NewT').textContent = $(p + 'NewT').dataset.def; $(p + 'Add').textContent = $(p + 'Add').dataset.def; $(p + 'Cancel').style.display = 'none';
       };
       $(p + 'Cancel').onclick = resetForm;
       docSubmit[kind] = {
-        pending: () => !!editing[kind] || !!($(p + 'Mt').value.trim() || $(p + 'Ref').value.trim() || $(p + 'Obj').value.trim()),
+        pending: () => !!editing[kind] || !!($(p + 'Mt').value.trim() || (kind === 'offre' && $('oChx').value.trim()) || $(p + 'Ref').value.trim() || $(p + 'Obj').value.trim()),
         run: async () => {
-          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
+          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value, choix: $('oChx').value } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
           let rid, ag;
           if (editing[kind]) { ag = (await api('/' + BASE[kind] + '/' + editing[kind], { method: 'PUT', body: data })).agenda; rid = editing[kind]; }
           else { const r = await api('/contacts/' + id + '/' + BASE[kind], { method: 'POST', body: data }); rid = r.id; ag = r.agenda; }
@@ -704,7 +715,7 @@
       const o = ((k === 'offre' ? d.offres : d.devis) || []).find((x) => String(x.id) === eid); if (!o) return;
       $(p + 'Ref').value = o.ref || ''; $(p + 'Obj').value = o.objet || ''; $(p + 'Mt').value = o.montant_ht != null ? o.montant_ht : ''; $(p + 'St').value = o.statut;
       $(p + 'Art').value = o.artiste || '';
-      if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; }
+      if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; $('oChx').value = o.choix || ''; syncChx(); }
       else { $('vEvt').value = o.evenement || ''; $('vEvD').value = o.date_evenement || ''; }
       editing[k] = o.id;
       $(p + 'NewT').textContent = '✏️ Modification : ' + (o.ref || (k === 'offre' ? 'proposition' : 'devis')); $(p + 'Add').textContent = '💾 Enregistrer les modifications'; $(p + 'Cancel').style.display = '';
