@@ -526,7 +526,7 @@
     const line = (v) => `<div class="j" style="border-color:${col}"><b>${ce(v.ref || (kind === 'devis' ? 'Devis' : 'Proposition'))}</b> ${ce(v.objet || '')} — <b style="font-size:1.05rem">${v.montant_ht != null ? eur(v.montant_ht) + ' HT' : 'montant ?'}</b>${v.date_envoi ? ' · envoyé(e) le ' + fmtD(v.date_envoi) : ''}
         ${v.complement ? `<div style="font-size:.95rem;color:var(--amber)">${ce(plus(v.complement))}</div>` : ''}
         ${v.choix ? `<div style="font-size:.9rem;margin:4px 0">${String(v.choix).split(/\n/).filter((l) => l.trim()).map((l) => '• ' + ce(l.trim())).join('<br>')}<br><b style="color:var(--amber)">Montant = moyenne des spectacles proposés (automatique)</b></div>` : ''}
-        <div class="crm-files">${files(v.id).map((f) => `<span class="crm-file"><a href="#" data-fv="${f.id}" data-fn="${ce(f.nom)}">📄 ${ce(f.nom)}</a> <small>${ko(f.taille)}</small> <a href="#" data-fd="${f.id}" style="color:var(--pink)" title="Retirer ce PDF">✕</a></span>`).join('') || '<span class="vz-note">Aucun PDF joint</span>'}</div>
+        <div class="crm-files">${files(v.id).map((f) => `<span class="crm-file"><a href="#" data-fv="${f.id}" data-fn="${ce(f.nom)}">📄 ${ce(f.nom)}</a> <small>${ko(f.taille)}</small> <a href="#" data-fd="${f.id}" style="color:var(--pink)" title="Retirer ce PDF">✕</a>${kind === 'offre' ? ` <a href="#" data-fx="${f.id}:${v.id}" style="font-size:.8rem" title="Lit le PDF : un spectacle et son prix HT par page, et remplit les spectacles au choix + le montant moyen">🔄 remplir les spectacles depuis ce PDF</a>` : ''}</span>`).join('') || '<span class="vz-note">Aucun PDF joint</span>'}</div>
         <div class="crm-bar" style="margin:4px 0 0"><button class="period-btn" type="button" data-view="${kind}:${v.id}" style="padding:6px 14px;font-size:.85rem;background:var(--blue);color:#06121f;font-weight:700;border-color:var(--blue)">👁 Voir ${kind === 'devis' ? 'le devis' : 'la proposition'}</button>
           <select data-st="${kind}:${v.id}" style="padding:6px 8px;font-size:14px">${opt(statuts, v.statut)}</select>
           <button class="period-btn" type="button" data-up="${kind}:${v.id}" style="padding:5px 12px;font-size:.78rem">📎 Joindre un PDF</button>
@@ -567,6 +567,38 @@
   }
 
   // Lecteur de PDF : récupère le fichier avec le mot de passe admin puis l'affiche dans la page.
+  // Lecture d'un PDF de proposition (un spectacle par page) : « Titre : montant HT » pour chaque page qui porte un prix HT
+  let pdfjsP;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return pdfjsP || (pdfjsP = new Promise((ok, ko) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
+      s.onerror = () => { pdfjsP = null; ko(new Error('lecteur PDF indisponible')); };
+      document.head.appendChild(s);
+    }));
+  }
+  async function pdfChoix(buf) {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: buf }).promise;
+    const out = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const tc = await (await doc.getPage(n)).getTextContent();
+      const its = tc.items.filter((i) => i.str && i.str.trim());
+      const all = its.map((i) => i.str).join(' ').replace(/\s+/g, ' ');
+      if (!/ HT( |$)/.test(all)) continue;
+      const pr = its.filter((i) => /^[\d \u00a0\u202f.,]+ ?€$/.test(i.str.trim())).sort((x, y) => (y.height || 0) - (x.height || 0))[0]; // le gros prix HT de la page (les TTC et TVA sont plus petits)
+      if (!pr) continue;
+      const price = parseFloat(pr.str.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.'));
+      const cand = its.filter((i) => !/€/.test(i.str));
+      const mx = Math.max(...cand.map((i) => i.height || 0));
+      const title = cand.filter((i) => Math.abs((i.height || 0) - mx) < 0.6).map((i) => i.str).join(' ').replace(/\s+/g, ' ').split(',')[0].trim();
+      if (Number.isFinite(price)) out.push((title || 'Spectacle ' + n) + ' : ' + price);
+    }
+    return out.join('\n');
+  }
+
   async function viewFile(fid, nom) {
     let url;
     try {
@@ -676,6 +708,13 @@
       else { mt.readOnly = false; mt.title = ''; }
     };
     if ($('oChx')) $('oChx').oninput = syncChx;
+    if ($('oFile')) $('oFile').onchange = async () => { // PDF choisi : on lit les spectacles et leurs prix, et on remplit le formulaire
+      const fl = $('oFile').files[0]; if (!fl) return;
+      try {
+        const txt = await pdfChoix(await fl.arrayBuffer());
+        if (txt && (!$('oChx').value.trim() || confirm('Remplacer les spectacles au choix par ceux du PDF ?\n\n' + txt))) { $('oChx').value = txt; syncChx(); }
+      } catch (e) { /* lecture impossible : on laisse le formulaire tel quel */ }
+    };
     ['offre', 'devis'].forEach((kind) => {
       const p = kind === 'offre' ? 'o' : 'v';
       // le même formulaire sert à créer et à modifier : editing[kind] = id de l'élément en cours de modification
@@ -720,6 +759,19 @@
       editing[k] = o.id;
       $(p + 'NewT').textContent = '✏️ Modification : ' + (o.ref || (k === 'offre' ? 'proposition' : 'devis')); $(p + 'Add').textContent = '💾 Enregistrer les modifications'; $(p + 'Cancel').style.display = '';
       $(p + 'NewT').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }));
+    root.querySelectorAll('[data-fx]').forEach((a) => (a.onclick = async (ev) => {
+      ev.preventDefault();
+      const [fid, oid] = a.dataset.fx.split(':'); const old = a.textContent; a.textContent = '… lecture du PDF';
+      try {
+        const rr = await fetch('/api/admin/crm/fichiers/' + fid, { headers: { Authorization: 'Bearer ' + token } });
+        if (!rr.ok) throw new Error('Erreur ' + rr.status);
+        const txt = await pdfChoix(await rr.arrayBuffer());
+        if (!txt) { alert("Aucun spectacle avec un prix HT n'a été trouvé dans ce PDF."); a.textContent = old; return; }
+        if (!confirm('Spectacles trouvés dans le PDF :\n\n' + txt + '\n\nLes enregistrer dans la proposition ? Le montant HT deviendra leur moyenne.')) { a.textContent = old; return; }
+        await api('/offres/' + oid, { method: 'PUT', body: { choix: txt } });
+        refresh();
+      } catch (e) { alert('Lecture du PDF impossible : ' + e.message); a.textContent = old; }
     }));
     root.querySelectorAll('[data-fv]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); viewFile(a.dataset.fv, a.dataset.fn); }));
     root.querySelectorAll('[data-fd]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); if (confirm('Retirer ce PDF ?')) { await api('/fichiers/' + a.dataset.fd, { method: 'DELETE' }); refresh(); } }));
