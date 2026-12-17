@@ -1083,8 +1083,8 @@ function routeDomain(request, url) {
     if (path.startsWith("/produits/") || STORE_PAGES.test(path)) return null;
     // Fichiers statiques (images, css, js, polices, xml…) : servis tels quels
     if (/\.[a-z0-9]{2,5}$/i.test(path) && !path.endsWith(".html")) return null;
-    // Toute autre page du site (accueil, artistes, contact…) → .fr
-    return redirect(`${FR_SITE}${path.replace(/\.html$/, "")}${url.search}`);
+    // Toute autre adresse : vraie 404 (et non plus une redirection vers le site SLP, qui faisait passer la boutique pour un miroir du .fr aux yeux de Google)
+    return new Response('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page introuvable | Boutique SLP</title></head><body style="font-family:sans-serif;text-align:center;padding:60px"><h1>Page introuvable</h1><p><a href="https://slpstore.fr/">Retour à la boutique</a></p></body></html>', { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
 
   // Boutique déplacée sur le .store : /boutique et fiches produit du .fr → .store
