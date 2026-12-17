@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="https://soundlightprod.fr/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LED Big Bee moving head 19×40W zoom — Stage lighting | SLP Store</title>
 <meta name="description" content="Wash moving head with 19 individually controllable 40 W RGBW 4-in-1 LEDs, a 4° to 60° zoom and an output of 37,500 lux at 5 m. Each LED can be controlled…">
@@ -578,7 +578,7 @@
 (function(){
   try{ if(localStorage.getItem('slp_admin_token')||localStorage.getItem('slp_notrack')) return; }catch(e){}
   var sid=null; try{ sid=sessionStorage.getItem('slp_visit_sid'); if(!sid){ sid=Date.now().toString(36)+Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid',sid); } }catch(e){}
-  fetch('https://soundlightprod.fr/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/1940w-big-bee-moving-light',lang:'en',session_id:sid,ref:document.referrer})}).catch(function(){});
+  fetch('/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/1940w-big-bee-moving-light',lang:'en',session_id:sid,ref:document.referrer})}).catch(function(){});
 })();
 </script>
 </body>
