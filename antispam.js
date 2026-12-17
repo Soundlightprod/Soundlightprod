@@ -18,7 +18,7 @@
   function loadCaptcha() {
     if (!capLabel) return;
     capId = ''; if (capInput) capInput.value = '';
-    fetch('https://soundlightprod.fr/api/captcha', { cache: 'no-store' })
+    fetch('/api/captcha', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.ok) { capId = j.id; capQ = j.q; capLabel.textContent = TXT[0] + j.q + TXT[1]; } })
       .catch(function () {});

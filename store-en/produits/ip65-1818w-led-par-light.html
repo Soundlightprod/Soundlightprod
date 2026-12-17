@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="https://soundlightprod.fr/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PAR LED 18×18W IP65 — 3 angles (25/35/45°) — Stage lighting | SLP Store</title>
 <meta name="description" content="PAR LED with 18 x 18 W RGBWA+UV LEDs offering three beam angles (25°, 35° and 45°) to suit the distance and the area to be lit. Rated IP65, with a 1 to 20 Hz…">
@@ -578,7 +578,7 @@
 (function(){
   try{ if(localStorage.getItem('slp_admin_token')||localStorage.getItem('slp_notrack')) return; }catch(e){}
   var sid=null; try{ sid=sessionStorage.getItem('slp_visit_sid'); if(!sid){ sid=Date.now().toString(36)+Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid',sid); } }catch(e){}
-  fetch('https://soundlightprod.fr/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/ip65-1818w-led-par-light',lang:'en',session_id:sid,ref:document.referrer})}).catch(function(){});
+  fetch('/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/ip65-1818w-led-par-light',lang:'en',session_id:sid,ref:document.referrer})}).catch(function(){});
 })();
 </script>
 </body>

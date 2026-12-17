@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="https://soundlightprod.fr/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>500W CMY CTO 3-in-1 Spot Beam Wash moving head — Stage lighting | SLP Store</title>
 <meta name="description" content="3-in-1 moving head (spot, beam, wash) with a 400 W white LED module, CMY colour mixing, CTO, 8 colours, 16 gobos and 3 and 8-facet prisms. 3° to 45° zoom…">
@@ -578,7 +578,7 @@
 (function(){
   try{ if(localStorage.getItem('slp_admin_token')||localStorage.getItem('slp_notrack')) return; }catch(e){}
   var sid=null; try{ sid=sessionStorage.getItem('slp_visit_sid'); if(!sid){ sid=Date.now().toString(36)+Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid',sid); } }catch(e){}
-  fetch('https://soundlightprod.fr/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/lyre-500w-cmy-cto-3en1',lang:'en',session_id:sid,ref:document.referrer})}).catch(function(){});
+  fetch('/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/lyre-500w-cmy-cto-3en1',lang:'en',session_id:sid,ref:document.referrer})}).catch(function(){});
 })();
 </script>
 </body>

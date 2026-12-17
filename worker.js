@@ -1063,7 +1063,7 @@ function routeDomain(request, url) {
     if (host.startsWith("www.")) return redirect(`${STORE_SITE}${path}${url.search}`);
     const renamedTo = isApi ? null : renamedProductPath(path);
     if (renamedTo) return redirect(`${STORE_SITE}${renamedTo}${url.search}`);
-    if (isApi || path.startsWith("/admin")) return isApi ? null : redirect(`${FR_SITE}${path}${url.search}`);
+    if (isApi) return null;
     if (path === "/robots.txt") {
       const body = STORE_MODE === "main"
         ? `User-agent: *\nAllow: /\n\nSitemap: ${STORE_SITE}/sitemap.xml\n`

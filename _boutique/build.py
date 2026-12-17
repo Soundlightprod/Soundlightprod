@@ -401,7 +401,7 @@ def jsonld(p):
         '@type': 'Offer', 'url': f"{SITE}/produits/{p['slug']}", 'priceCurrency': 'EUR', 'price': price(p),
         'availability': 'https://schema.org/InStock' if in_stock(p) else 'https://schema.org/OutOfStock',
         'itemCondition': 'https://schema.org/NewCondition',
-        'seller': {'@type': 'Organization', 'name': 'SLP Sound Light Prod', 'url': ORG + '/'},
+        'seller': {'@type': 'Organization', 'name': 'SLP Sound Light Prod'},
         'shippingDetails': [SHIP(6.99, None, 20), SHIP(14.99, 20.01, 99.99), SHIP(0, 100, None)],  # 6,99 € jusqu'à 20 €, 14,99 € de 20 à 99,99 €, offerte dès 100 €
         'hasMerchantReturnPolicy': {'@type': 'MerchantReturnPolicy', 'applicableCountry': 'FR',
                                     'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow',
@@ -501,7 +501,7 @@ TRACK_JS = """<script>
 (function(){
   try{ if(localStorage.getItem('slp_admin_token')||localStorage.getItem('slp_notrack')) return; }catch(e){}
   var sid=null; try{ sid=sessionStorage.getItem('slp_visit_sid'); if(!sid){ sid=Date.now().toString(36)+Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid',sid); } }catch(e){}
-  fetch('https://soundlightprod.fr/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/__SLUG__',session_id:sid,ref:document.referrer})}).catch(function(){});
+  fetch('/api/track-visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({artist_slug:'boutique/__SLUG__',session_id:sid,ref:document.referrer})}).catch(function(){});
 })();
 </script>"""
 
@@ -546,7 +546,7 @@ def page(p, products, tpl):
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
-<script src="https://soundlightprod.fr/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
@@ -641,7 +641,7 @@ def update_boutique(products):
                 f'<li><a href="/produits/{esc(p["slug"])}">{esc(p["name"])}</a> <span>{fr_price(p)}</span></li>' for p in ps) + '</ul></div>')
     store = {'@context': 'https://schema.org', '@type': 'OnlineStore', 'name': 'Boutique SLP Sound Light Prod',
              'url': SITE + '/', 'description': 'Matériel son et lumière professionnel garanti 2 ans, livré partout en France.',
-             'parentOrganization': {'@type': 'Organization', 'name': 'SLP Sound Light Prod', 'url': ORG + '/'},
+             'parentOrganization': {'@type': 'Organization', 'name': 'SLP Sound Light Prod'},
              'hasMerchantReturnPolicy': {'@type': 'MerchantReturnPolicy', 'applicableCountry': 'FR',
                                          'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow', 'merchantReturnDays': 14}}
     itemlist = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': 'Catalogue de la boutique SLP',
