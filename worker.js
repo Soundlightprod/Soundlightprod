@@ -1018,6 +1018,10 @@ const isStoreHost = (h) => h === "slpstore.fr" || h === "www.slpstore.fr";
 // Pages HTML servies sur le .store (le reste du site redirige vers le .fr)
 const STORE_PAGES = /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales|mentions-legales-boutique|retractation)(\.html)?$/;
 
+function storeNotFound() {
+  return new Response('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page introuvable</title></head><body style="font-family:sans-serif;text-align:center;padding:60px"><h1>Page introuvable</h1></body></html>', { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+}
+
 function redirect(to, status = 301) {
   return new Response(null, { status, headers: { Location: to, "Cache-Control": status === 302 ? "no-store" : "public, max-age=3600" } });
 }
@@ -1087,17 +1091,14 @@ function routeDomain(request, url) {
     return new Response('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page introuvable | Boutique SLP</title></head><body style="font-family:sans-serif;text-align:center;padding:60px"><h1>Page introuvable</h1><p><a href="https://slpstore.fr/">Retour à la boutique</a></p></body></html>', { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
 
-  // Boutique déplacée sur le .store : /boutique et fiches produit du .fr → .store
-  if (STORE_MODE === "main" && host.endsWith("soundlightprod.fr") && !isApi) {
-    if (/^\/boutique(\.html)?$/.test(path)) return redirect(`${STORE_SITE}/${url.search}`);
-    if (path.startsWith("/produits/")) return redirect(`${STORE_SITE}${path.replace(/\.html$/, "")}${url.search}`);
-    if (/^\/cgv-boutique(\.html)?$/.test(path)) return redirect(`${STORE_SITE}/cgv-boutique${url.search}`);
+  // Boutique indépendante : le site SLP (.fr / .com) ne sert ni ne redirige aucune page de la boutique (404)
+  if (STORE_MODE === "main" && /(^|\.)soundlightprod\.(fr|com)$/.test(host) && !isApi &&
+      /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales-boutique|retractation)(\.html)?$|^\/(produits|store-en|galerie-produits)\//.test(path)) {
+    return storeNotFound();
   }
 
-  // Les fichiers anglais de la boutique ne sont visibles que sur slpstore.fr
-  if (path.startsWith("/store-en/") && /soundlightprod\.(fr|com)$/.test(host)) {
-    return redirect(`${STORE_SITE}/en/${path.slice(10).replace(/^boutique(\.html)?$/, "").replace(/\.html$/, "")}`);
-  }
+
+
 
   // Ancienne fiche DJ provisoire remplacée par la fiche DJ Animation
   if (path.endsWith("/dj-provisoire.html") || path.endsWith("/dj-provisoire")) {
