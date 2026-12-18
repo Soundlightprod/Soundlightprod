@@ -28,9 +28,11 @@
     var f=d.querySelector('iframe[src*="youtube.com/embed/"],iframe[src*="youtube-nocookie.com/embed/"]');
     if(!f||!('IntersectionObserver' in window))return;
     if(!/[?&]enablejsapi=1/.test(f.src))f.src=f.src+(f.src.indexOf('?')<0?'?':'&')+'enablejsapi=1&origin='+encodeURIComponent(location.origin);
-    var done=false;
+    var done=false,stopped=false;
+    window.__slpStopAuto=function(){stopped=true};
     var cmd=function(fn,a){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:a||[]}),'*')}catch(e){}};
     var play=function(){
+      if(stopped)return;
       try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*')}catch(e){}
       cmd('mute');cmd('playVideo');
     };
@@ -74,10 +76,10 @@
     var bs=d.createElement('button');bs.type='button';bs.setAttribute('aria-label','Son');bs.innerHTML=ICON.mut;
     bar.appendChild(bp);bar.appendChild(bs);w.appendChild(ov);w.appendChild(bar);
     var playing=true,muted=true;
-    var cmd=function(fn){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:[]}),'*')}catch(e){}};
+    var cmd=function(fn,a){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:a||[]}),'*')}catch(e){}};
     var ui=function(){bp.innerHTML=playing?ICON.pau:ICON.ply;bp.setAttribute('aria-label',playing?'Pause':'Lecture');bs.innerHTML=muted?ICON.mut:ICON.snd;bs.setAttribute('aria-label',muted?'Activer le son':'Couper le son')};
-    var tp=function(){playing=!playing;cmd(playing?'playVideo':'pauseVideo');ui()};
-    var tm=function(){muted=!muted;cmd(muted?'mute':'unMute');ui()};
+    var tp=function(){if(window.__slpStopAuto)window.__slpStopAuto();playing=!playing;cmd(playing?'playVideo':'pauseVideo');ui()};
+    var tm=function(){if(window.__slpStopAuto)window.__slpStopAuto();muted=!muted;cmd(muted?'mute':'unMute');if(!muted){cmd('setVolume',[100])}ui()};
     ov.addEventListener('click',tp);ov.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();tp()}});
     bp.addEventListener('click',function(e){e.stopPropagation();tp()});bs.addEventListener('click',function(e){e.stopPropagation();tm()});
     addEventListener('message',function(e){
