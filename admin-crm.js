@@ -638,6 +638,35 @@
     $('rsOpen').onclick = () => openDetail(id);
   }
 
+  // Origine de la demande : provenance de la visite et mots clés Google probables (rapprochés par SuiviStats).
+  function motsHtml(k) {
+    const note = (t) => `<p class="vz-note" style="margin:4px 0">${t}</p>`;
+    if (!k || k.status === 'indisponible') return note('Mots clés Google indisponibles pour le moment.');
+    if (k.status === 'non_configure') return note('Mots clés Google : la connexion à la Search Console n\'est pas encore configurée.');
+    if (k.status === 'sans_propriete') return note('Mots clés Google : ' + ce(k.domain) + ' n\'est pas accessible dans la Search Console.');
+    if (k.status === 'aucun_clic') return note((k.ageDays >= 3
+      ? 'Mots clés Google : aucun clic de recherche Google enregistré par la Search Console pour cette page ce jour-là. La visite ne vient probablement pas d\'une recherche Google classique, ou la recherche est trop rare pour être communiquée.'
+      : 'Mots clés Google : aucun clic correspondant pour l\'instant. Les données peuvent mettre 1 à 3 jours à arriver, rouvre cette fiche plus tard.'));
+    if (k.status === 'masque') return note('Mots clés Google : ' + ce(k.totalClicks) + ' clic(s) retrouvé(s), mais Google masque la recherche (trop rare).');
+    if (k.status !== 'probable' && k.status !== 'candidats') return '';
+    return `<p style="margin:4px 0"><b>${k.status === 'probable' ? 'Recherche Google très probable' : 'Recherches Google possibles'}</b></p>` +
+      (k.queries || []).map((q) => `<div>« ${ce(q.query)} » <span class="vz-note">${ce(q.clicks)} clic(s)${q.position ? ' · position ' + String(q.position).replace('.', ',') : ''}</span></div>`).join('') +
+      note('Estimation : même jour, même page, même pays, même type d\'appareil.');
+  }
+  async function loadOrigine(id) {
+    try {
+      const d = await api('/contacts/' + id + '/origine');
+      if (!(d.demandes || []).length || !$('oriBox')) return;
+      $('oriBox').innerHTML = d.demandes.map((r) => {
+        const v = r.visite;
+        if (!v) return `<div class="j"><small>Demande du ${fmtDT(r.cree_le)}</small><span class="vz-note">Visite d'origine introuvable.</span></div>`;
+        const prov = r.google ? 'Google' : (v.referrer ? ce(v.referrer) : 'accès direct');
+        return `<div class="j"><small>Demande du ${fmtDT(r.cree_le)} · visite du ${fmtDT(v.visited_at)} · ${ce([v.city, v.device].filter(Boolean).join(' · '))}</small>Arrivé via <b>${prov}</b> sur « ${ce(v.page || 'accueil')} »${r.google ? motsHtml(r.mots) : ''}</div>`;
+      }).join('');
+      $('oriSec').style.display = '';
+    } catch (e) { /* bloc facultatif : la fiche reste utilisable sans lui */ }
+  }
+
   async function openDetail(id) {
     modal('<p class="vz-note">Chargement…</p>');
     let d;
@@ -657,6 +686,7 @@
       </div>
       <div class="crm-sec"><h4 style="margin:0 0 8px">Fiche</h4>${formHtml(c)}
         <div class="crm-bar"><button class="period-btn" style="background:var(--amber);color:#1b1300" id="dSave" type="button">Enregistrer</button><span id="dMsg" class="vz-note"></span></div></div>
+      <div class="crm-sec" id="oriSec" style="display:none"><h4 style="margin:0 0 8px">Origine de la demande</h4><div id="oriBox"></div></div>
       <div class="crm-sec"><h4 style="margin:0 0 8px">Suivi des échanges</h4>
         <div class="row"><div><label>Type d'échange</label><select id="jType">${opt(TYPES_J, 'appel')}</select></div><div><label>Date et heure de l'échange</label><input id="jWhen" type="datetime-local" value="${nowParis().replace(' ', 'T')}"></div></div>
         <div class="row one"><textarea id="jTxt" rows="7" placeholder="Ce qui s'est dit, ce qui est convenu…"></textarea></div>
@@ -668,6 +698,7 @@
       <input type="file" id="fileIn" accept="application/pdf,.pdf" style="display:none">
       <div class="crm-sec"><button class="period-btn" type="button" id="dDel" style="color:var(--pink)">🗑 Supprimer ce contact</button></div>
       <div class="crm-sticky"><button class="period-btn" style="background:var(--amber);color:#1b1300;font-weight:700;flex:1" id="dSave2" type="button">💾 Enregistrer les infos de la fiche</button><span id="dMsg2" class="vz-note"></span></div>`);
+    loadOrigine(id);
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
