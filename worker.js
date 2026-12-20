@@ -2201,6 +2201,8 @@ export default {
           if (t(body.site_web, 50)) return json({ ok: true, token: "x" }, 200, origin); // champ piège (robots)
           const text = t(body.body, 1000);
           if (!text) return json({ ok: false, error: "Message vide." }, 400, origin);
+          // Une nouvelle conversation exige une adresse email valide (pour pouvoir répondre si la conversation est interrompue)
+          if (!t(body.token, 64) && !/[^\s@,;·]+@[^\s@,;·]+\.[^\s@,;·]{2,}/.test(String(body.contact || ""))) return json({ ok: false, error: "Merci d’indiquer votre adresse email pour que nous puissions vous répondre (rechargez la page si besoin)." }, 400, origin);
           // Anti-spam : refus des liens (le délai minimum et Turnstile ne concernent que l'ouverture d'une conversation)
           if (!t(body.token, 64)) {
             const bloque = await antiSpam(request, env, body, [text, body.name, body.contact], "chat");
