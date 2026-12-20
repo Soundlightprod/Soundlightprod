@@ -2905,6 +2905,18 @@ export default {
         return json({ url: `https://bonneidee.soundlightprod.fr/sso?t=${tk}`, embed: true }, 200, origin);
       }
 
+      // Accès direct à l'espace Héritage Balavoine (jeton à usage unique, valable 2 minutes)
+      if (url.pathname === "/api/admin/heritagebalavoine/sso" && request.method === "POST") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        if (!env.BALAVOINE_DB) return json({ error: "Base Héritage Balavoine non reliée" }, 500, origin);
+        const sa = await env.BALAVOINE_DB.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").first();
+        if (!sa) return json({ error: "Aucun administrateur actif" }, 404, origin);
+        const tk = snHex(crypto.getRandomValues(new Uint8Array(32)));
+        const th = snHex(await crypto.subtle.digest("SHA-256", SN_ENC.encode(tk)));
+        await env.BALAVOINE_DB.prepare("INSERT INTO sso_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(th, sa.id, Date.now() + 120000).run();
+        return json({ url: `https://heritagebalavoine.soundlightprod.fr/sso?t=${tk}`, embed: true }, 200, origin);
+      }
+
       // Accès direct au Cabaret Bambino (jeton à usage unique, valable 2 minutes), comme Supernova
       if (url.pathname === "/api/admin/bambino/sso" && request.method === "POST") {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
