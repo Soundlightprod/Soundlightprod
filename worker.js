@@ -1036,10 +1036,14 @@ const PRODUCT_RENAMED = {
   // doublons fusionnés
   "1940w-big-bee-moving-light-with-ring": "lyre-big-bee-1940w-anneau",
   "418w-mini-battery-par-light": "418w-battery-parlight",
+  // barres Sunstrip : lampes halogènes (et non LED), adresse corrigée le 20/12/2026
+  "barre-led-sunstrip-10x50w": "barre-sunstrip-halogene-10x50w",
+  "barre-led-sunstrip-10x50w-x2": "barre-sunstrip-halogene-10x50w-x2",
+  "barre-led-sunstrip-10x50w-x4": "barre-sunstrip-halogene-10x50w-x4",
 };
 function renamedProductPath(path) {
-  let m = path.match(/^\/produits\/(.+?)(\.html)?$/);
-  if (m && PRODUCT_RENAMED[m[1]]) return `/produits/${PRODUCT_RENAMED[m[1]]}`;
+  let m = path.match(/^(\/en)?\/produits\/(.+?)(\.html)?$/);
+  if (m && PRODUCT_RENAMED[m[2]]) return `${m[1] || ""}/produits/${PRODUCT_RENAMED[m[2]]}`;
   m = path.match(/^(\/(?:galerie-produits\/)?)(aicpose-.+?)(-\d+)?(\.[a-z]+)$/);
   if (m && PRODUCT_RENAMED[m[2]]) return `${m[1]}${PRODUCT_RENAMED[m[2]]}${m[3] || ""}${m[4]}`;
   return null;
