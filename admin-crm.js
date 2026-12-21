@@ -12,8 +12,8 @@
   let stage = 'nouv', agOffres = [], agDevis = [], agMonth = '';
   // Une page par étape : chaque étape regroupe des catégories de la liste ; le contact passe d'une étape à l'autre quand tu avances
   const STAGES = [['nouv', '🆕 Nouvelles', ['nouv']], ['cours', '💬 Échange', ['cours']], ['prop', '📝 Proposition à faire / prête', ['oaf', 'opret']], ['propenv', '📨 Proposition envoyée', ['prop']],
-    ['nego', '🔥 Négociation', ['nego']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
-  const AG_STAGES = ['prop', 'propenv', 'nego', 'devis'];
+    ['nego', '🔥 Négociation', ['nego']], ['oacc', '🤝 Offres acceptées', ['oacc']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
+  const AG_STAGES = ['prop', 'propenv', 'nego', 'oacc', 'devis'];
   const $ = (id) => document.getElementById(id);
   const ce = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => new Date().toISOString().slice(0, 10);
@@ -108,6 +108,7 @@
     #tab-crm .crm-cat.nego{border-color:#ff7a1a;color:#ffb27a}
     #tab-crm .crm-cat.cours{border-color:#8b8aa0}
     #tab-crm .crm-cat.signe{border-color:#22c55e;color:#86efac}
+    #tab-crm .crm-cat.oacc{border-color:#14b8a6;color:#99f6e4}
     #tab-crm .crm-cat.refus{border-color:#ff4d7d;color:#ffc2d3;border-style:dashed}
     #tab-crm .crm-cat.perdu{border-color:#ff4d7d;color:#ffc2d3}
     #tab-crm .crm-badge.nouv{background:var(--amber);color:#1b1300}
@@ -198,9 +199,9 @@
   const isNouv = (c) => c.statut === 'prospect' && c.etape === 'nouveau';
   const isDaf = (c) => !!c.devis_a_faire && !c.pdf_devis_id && !c.devis_prets && c.statut !== 'perdu'; // devis déjà joint en PDF = envoyé, plus à faire
   const isOaf = (c) => !!c.offre_a_faire && !c.pdf_offre_id && !c.offres_pretes && c.statut !== 'perdu'; // proposition déjà jointe en PDF = envoyée, plus à faire
-  const clsEtat = (c) => isDaf(c) || isOaf(c) ? ' daf' : isNouv(c) ? ' nouv' : c.statut === 'client' ? ' signe' : c.statut === 'prospect' && c.etape === 'devis' ? ' devis' : c.statut === 'prospect' && c.etape === 'negociation' ? ' nego' : c.statut === 'prospect' && c.etape === 'proposition' ? ' prop' : '';
+  const clsEtat = (c) => isDaf(c) || isOaf(c) ? ' daf' : isNouv(c) ? ' nouv' : c.statut === 'client' || (c.statut !== 'perdu' && c.offres_acceptees > 0) ? ' signe' : c.statut === 'prospect' && c.etape === 'devis' ? ' devis' : c.statut === 'prospect' && c.etape === 'negociation' ? ' nego' : c.statut === 'prospect' && c.etape === 'proposition' ? ' prop' : '';
   const isMarque = (c) => (c.marque || 'slp') === marque;
-  const catOf = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
+  const catOf = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_acceptees > 0 ? 'oacc' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
   const stageCats = () => (STAGES.find((x) => x[0] === stage) || [])[2];
   function filtered() {
     return all.filter((c) => {
@@ -222,7 +223,7 @@
   }
 
   // ----- Étape suivante : un clic fait passer le contact à l'étape d'après -----
-  const NEXT = { nouv: ['Contacté'], cours: ['Proposition à faire'], oaf: ['Proposition envoyée'], opret: ['Proposition envoyée'], prop: ['Négociation'], nego: ['Devis à faire'], daf: ['Devis envoyé'], dpret: ['Devis envoyé'], devis: ['Devis signé'], refus: ['Nouvelle proposition'], perdu: ['Nouvelle proposition'] };
+  const NEXT = { nouv: ['Contacté'], cours: ['Proposition à faire'], oaf: ['Proposition envoyée'], opret: ['Proposition envoyée'], prop: ['Négociation'], nego: ['Devis à faire'], oacc: ['Devis à faire'], daf: ['Devis envoyé'], dpret: ['Devis envoyé'], devis: ['Devis signé'], refus: ['Nouvelle proposition'], perdu: ['Nouvelle proposition'] };
   async function nextStep(c) {
     const cat = catOf(c);
     try {
@@ -232,7 +233,7 @@
       else if (cat === 'oaf') await api('/contacts/' + c.id, { method: 'PUT', body: { offre_a_faire: 0, etape: 'proposition' } });
       else if (cat === 'opret') { const d = await api('/contacts/' + c.id); for (const o of (d.offres || []).filter((x) => x.statut === 'brouillon')) await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'envoyee' } }); }
       else if (cat === 'prop') await api('/contacts/' + c.id, { method: 'PUT', body: { etape: 'negociation' } });
-      else if (cat === 'nego') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 1 } });
+      else if (cat === 'nego' || cat === 'oacc') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 1 } });
       else if (cat === 'daf') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 0, etape: 'devis' } });
       else if (cat === 'dpret') { const d = await api('/contacts/' + c.id); for (const v of (d.devis || []).filter((x) => x.statut === 'brouillon')) await api('/devis/' + v.id, { method: 'PUT', body: { statut: 'envoye' } }); }
       else if (cat === 'devis') {
@@ -258,6 +259,7 @@
     const lieuOf = (x) => x.organisation || x.ville || [x.prenom, x.nom].filter(Boolean).join(' ') || 'Sans nom';
     const items = [];
     agOffres.filter(ok).filter((x) => x.statut === 'brouillon' || x.statut === 'envoyee').forEach((x) => items.push({ k: 'prop', c: '#a855f7', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.statut === 'brouillon' ? 'proposition à envoyer' : 'proposition envoyée' }));
+    agOffres.filter(ok).filter((x) => x.statut === 'acceptee' && x.contact_statut !== 'client').forEach((x) => items.push({ k: 'oacc', c: '#14b8a6', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: 'proposition acceptée' }));
     agDevis.filter(ok).filter((x) => x.statut === 'brouillon' || x.statut === 'envoye').forEach((x) => items.push({ k: 'devis', c: '#2f9bff', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.statut === 'brouillon' ? 'devis à envoyer' : 'devis envoyé' }));
     agDevis.filter(ok).filter((x) => x.statut === 'accepte').forEach((x) => items.push({ k: 'signe', c: '#22c55e', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.agenda_actu_id ? 'signé : dans l\'agenda SLP' : 'signé' }));
     return items;
@@ -279,7 +281,7 @@
     }
     const sans = items.filter((i) => !i.date && i.k !== 'signe').length;
     box.innerHTML = `<div class="ag"><div class="ag-h"><button type="button" class="period-btn" data-ag="-1">◀</button><b>${MOIS_AG[M - 1]} ${Y}</b><button type="button" class="period-btn" data-ag="1">▶</button><button type="button" class="period-btn" data-ag="0">Aujourd'hui</button>
-      <span class="ag-leg"><i style="background:#a855f7"></i>proposition <i style="background:#2f9bff"></i>devis <i style="background:#22c55e"></i>signé</span></div>
+      <span class="ag-leg"><i style="background:#a855f7"></i>proposition <i style="background:#14b8a6"></i>acceptée <i style="background:#2f9bff"></i>devis <i style="background:#22c55e"></i>signé</span></div>
       <div class="ag-g">${['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].map((x) => `<div class="ag-d">${x}</div>`).join('')}${cells}</div>
       <p class="vz-note">Propositions et devis placés à la date de l'événement. Quand le devis est signé, le spectacle passe dans l'agenda principal de SLP.${sans ? ` ${sans} sans date d'événement (à renseigner sur la fiche).` : ''}</p></div>`;
     box.querySelectorAll('[data-ag]').forEach((b) => (b.onclick = () => { const v = +b.dataset.ag; if (!v) agMonth = today().slice(0, 7); else { const dt = new Date(Date.UTC(Y, M - 1 + v, 1)); agMonth = dt.toISOString().slice(0, 7); } renderAgenda(); }));
@@ -327,7 +329,7 @@
     });
     const TL = (t) => (TYPES_J.find((x) => x[0] === t) || [0, t])[1];
     const offLines = (c) => { let l = []; try { l = c.offres_json ? JSON.parse(c.offres_json) : []; } catch (e) { l = []; }
-      return l.filter((o) => o.s !== 'refusee').map((o) => `<span class="crm-badge prio money">${o.e ? ce(o.e) + ' · ' : ''}${o.m != null ? eur(o.m) + ' HT' : 'montant ?'}${o.s === 'brouillon' ? ' · prête à envoyer' : ''}</span>${o.c ? `<span class="crm-sub">${ce(plus(o.c))}</span>` : ''}`).join(''); };
+      return l.filter((o) => o.s !== 'refusee').map((o) => `<span class="crm-badge prio money">${o.e ? ce(o.e) + ' · ' : ''}${o.m != null ? eur(o.m) + ' HT' : 'montant ?'}${o.s === 'brouillon' ? ' · prête à envoyer' : ''}${o.s === 'acceptee' ? ' · ✅ acceptée' : ''}</span>${o.c ? `<span class="crm-sub">${ce(plus(o.c))}</span>` : ''}`).join(''); };
     const head = '<div class="crm-row head"><span>Contact</span><span>Étape</span><span>Premier / dernier contact</span><span>Montant</span><span></span></div>';
     const rowHtml = (c) => {
       const late = c.statut !== 'perdu' && c.date_relance && c.date_relance <= today();
@@ -337,7 +339,7 @@
       const sub = [ce(sousNom(c)), c.ville ? `<span class="vil">${ce(c.ville)}</span>` : '', ce(c.categorie)].filter(Boolean).join(' · ');
       return `<div class="crm-row${clsEtat(c)}" data-id="${c.id}">
         <div class="c-nom"><h4>${c.priorite ? '⭐ ' : ''}${ce(nomAff(c))}</h4><div class="crm-sub">${sub}</div>${c.prochaine_action ? `<div class="crm-sub">→ ${ce(c.prochaine_action)}</div>` : ''}</div>
-        <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut === 'client' ? '<span class="crm-badge signe">✅ Devis signé</span>' : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
+        <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut !== 'client' && c.statut !== 'perdu' && c.offres_acceptees > 0 ? '<span class="crm-badge signe">🤝 Offre acceptée</span>' : ''}${c.statut === 'client' ? '<span class="crm-badge signe">✅ Devis signé</span>' : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
           ${c.offre_envoyee_le ? `<span class="crm-sub">📨 offre envoyée le ${fmtD(c.offre_envoyee_le)}</span>` : ''}${late ? `<span class="crm-badge late">⏰ relance ${fmtD(c.date_relance)}</span>` : c.date_relance ? `<span class="crm-sub">relance ${fmtD(c.date_relance)}</span>` : ''}</div>
         <div class="c-last"><span class="crm-sub">📅 Premier contact : <b>${fmtD(origine(c).slice(0, 10))}</b></span>${d ? `<b>Dernier contact : ${fmtDT(q)}</b><span class="crm-sub">${ce(TL(d.t))}${ex ? ' · ' + ce(ex) : ''}</span>` : '<span class="crm-sub">Aucun échange noté</span>'}</div>
         <div class="c-money">${offLines(c)}${c.devis_en_cours ? `<span class="crm-badge prio money">Devis ${eur(c.devis_en_cours)} HT</span>` : ''}${c.devis_prets ? `<span class="crm-badge prio money">Devis ${c.devis_prets_ht ? eur(c.devis_prets_ht) + ' HT' : 'montant ?'} · prêt à envoyer</span>` : ''}</div>
@@ -352,8 +354,8 @@
         </div></div>`;
     };
     // affichage par catégories (sauf la vue « À relancer », triée par date de relance)
-    const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
-    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Refusés / perdus (restent prospects : nouvelles offres possibles)']];
+    const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_acceptees > 0 ? 'oacc' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
+    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['oacc', '🤝 Offres acceptées : devis à faire'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Refusés / perdus (restent prospects : nouvelles offres possibles)']];
     const shown = rows.slice(0, 300);
     let html;
     if (vue === 'relance' && !enEtape) html = shown.map(rowHtml).join('');
