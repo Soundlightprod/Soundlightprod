@@ -298,7 +298,7 @@
     const kpi = (v, l, k) => `<div class="crm-kpi${k ? ' clk' : ''}"${k ? ` data-kpi="${k}" role="button" tabindex="0"` : ''}><b>${v}</b><span>${l}</span></div>`;
     $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects') + kpi(n((c) => c.statut === 'client'), 'clients')
       + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente', 'offres') + kpi(eur(offOk) + ' <small>HT</small>', 'propositions acceptées', 'offres-ok')
-      + kpi(eur(enc) + ' <small>HT</small>', 'contrats en attente', 'devis') + kpi(eur(ca) + ' <small>HT</small>', 'contrats acceptés', 'acceptes');
+      + kpi(eur(enc) + ' <small>HT</small>', 'contrats en attente', 'devis') + kpi(eur(ca) + ' <small>HT</small>', 'contrats reçus signés', 'acceptes');
     $('crmStats').querySelectorAll('[data-kpi]').forEach((el) => { el.onclick = () => openKpi(el.dataset.kpi); el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openKpi(el.dataset.kpi); } }; });
     const segs = [['prospect', 'Prospects'], ['client', 'Clients'], ['relance', '⏰ À relancer (' + nLate + ')'], ['perdu', 'Perdus'], ['tous', 'Tous']];
     $('crmSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${vue === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
@@ -452,8 +452,8 @@
         const DST = { accepte: ['Accepté', '#22c55e'] };
         const list = (await api('/devis-liste')).devis.filter((o) => (o.marque || 'slp') === marque && o.statut === 'accepte').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
         const total = list.reduce((s, o) => s + (o.montant_ht || 0), 0);
-        html = head('Contrats acceptés', `${list.length} devis accepté${list.length > 1 ? 's' : ''} (contrats signés).`)
-          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun contrat accepté.</p>')
+        html = head('Contrats reçus signés', `${list.length} devis accepté${list.length > 1 ? 's' : ''}.`)
+          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun contrat reçu signé.</p>')
           + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
       }
       modal(html);
