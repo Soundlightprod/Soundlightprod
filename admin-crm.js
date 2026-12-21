@@ -298,10 +298,10 @@
     const ca = pool.reduce((s, c) => s + (c.ca_accepte || 0), 0), enc = pool.reduce((s, c) => s + (c.devis_en_cours || 0), 0);
     const offEnc = pool.reduce((s, c) => s + (c.offres_en_cours || 0), 0), offOk = pool.reduce((s, c) => s + (c.offres_acceptees || 0), 0);
     const kpi = (v, l, k) => `<div class="crm-kpi${k ? ' clk' : ''}"${k ? ` data-kpi="${k}" role="button" tabindex="0"` : ''}><b>${v}</b><span>${l}</span></div>`;
-    $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects') + kpi(n((c) => c.statut === 'client'), 'clients')
+    $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects', 'v-prospect') + kpi(n((c) => c.statut === 'client'), 'clients', 'v-client')
       + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente', 'offres') + kpi(eur(offOk) + ' <small>HT</small>', 'propositions acceptées', 'offres-ok')
       + kpi(eur(enc) + ' <small>HT</small>', 'contrats en attente', 'devis') + kpi(eur(ca) + ' <small>HT</small>', 'contrats reçus signés', 'acceptes');
-    $('crmStats').querySelectorAll('[data-kpi]').forEach((el) => { el.onclick = () => openKpi(el.dataset.kpi); el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openKpi(el.dataset.kpi); } }; });
+    $('crmStats').querySelectorAll('[data-kpi]').forEach((el) => { const go = () => { const k = el.dataset.kpi; if (k.startsWith('v-')) { stage = 'tous'; vue = k.slice(2); filtreEtape = ''; render(); const l = $('crmSeg'); if (l && l.scrollIntoView) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else openKpi(k); }; el.onclick = go; el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; });
     const segs = [['prospect', 'Prospects'], ['client', 'Clients'], ['relance', '⏰ À relancer (' + nLate + ')'], ['perdu', 'Perdus'], ['tous', 'Tous']];
     $('crmSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${vue === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
     $('crmSeg').querySelectorAll('button').forEach((b) => (b.onclick = () => { vue = b.dataset.v; filtreEtape = ''; render(); }));
