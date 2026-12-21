@@ -74,6 +74,8 @@ export async function ensureCrmSchema(env) {
   try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN offre_a_faire INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { /* colonne déjà présente */ }
   // spectacles proposés au choix (une ligne « Nom : montant ») : le montant de la proposition = leur moyenne, calculée automatiquement
   try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN choix TEXT").run(); } catch (e) { /* colonne déjà présente */ }
+  // spectacles retenus à l'acceptation (JSON [{n, m}] : nom + tarif définitif HT) ; le montant de la proposition devient leur total
+  try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN choix_ok TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   ready = true;
 }
 
@@ -138,6 +140,8 @@ async function applyChoix(env, oid, texte) {
   const t = clean(texte, 2000);
   await env.DB.prepare("UPDATE crm_offres SET choix = ? WHERE id = ?").bind(t, oid).run();
   const v = choixMontants(t);
+  const ok = await env.DB.prepare("SELECT choix_ok FROM crm_offres WHERE id = ?").bind(oid).first();
+  if (ok && ok.choix_ok) return; // tarif définitif déjà fixé à l'acceptation : on ne le remplace pas par la moyenne
   if (v.length) await env.DB.prepare("UPDATE crm_offres SET montant_ht = ? WHERE id = ?").bind(Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100, oid).run();
 }
 
@@ -147,7 +151,7 @@ async function contactDetail(env, id) {
   const [j, d, o, f] = await Promise.all([
     env.DB.prepare("SELECT id, type, texte, cree_le, date_echange FROM crm_journal WHERE contact_id = ? ORDER BY id DESC LIMIT 200").bind(id).all(),
     env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, artiste, evenement, date_evenement, agenda_actu_id FROM crm_devis WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
-    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste, choix FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
+    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste, choix, choix_ok FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
     env.DB.prepare("SELECT id, kind, parent_id, nom, taille, cree_le FROM crm_fichiers WHERE contact_id = ? ORDER BY id").bind(id).all(),
   ]);
   return { contact: c, journal: j.results || [], devis: d.results || [], offres: o.results || [], fichiers: f.results || [] };
@@ -367,6 +371,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
               (SELECT COALESCE(SUM(montant_ht),0) FROM crm_devis d WHERE d.contact_id = c.id AND d.statut = 'accepte') AS ca_accepte,
               (SELECT COALESCE(SUM(montant_ht),0) FROM crm_devis d WHERE d.contact_id = c.id AND d.statut = 'envoye') AS devis_en_cours,
               (SELECT COALESCE(ROUND(SUM(g.m), 2), 0) FROM (SELECT AVG(o.montant_ht) AS m FROM crm_offres o WHERE o.contact_id = c.id AND o.statut IN ('brouillon','envoyee') GROUP BY COALESCE(NULLIF(o.evenement,''), 'id' || o.id)) g) AS offres_en_cours,
+              (SELECT COALESCE(SUM(montant_ht),0) FROM crm_offres o4 WHERE o4.contact_id = c.id AND o4.statut = 'acceptee') AS offres_acceptees,
               (SELECT json_group_array(json_object('e', o3.evenement, 'm', o3.montant_ht, 'c', o3.complement, 's', o3.statut)) FROM crm_offres o3 WHERE o3.contact_id = c.id AND o3.statut IN ('brouillon','envoyee','acceptee')) AS offres_json,
               (SELECT json_object('t', j.type, 'x', substr(COALESCE(j.texte,''), 1, 140), 'e', j.date_echange, 'c', j.cree_le) FROM crm_journal j WHERE j.contact_id = c.id AND j.type != 'note' ORDER BY COALESCE(j.date_echange, datetime(j.cree_le, '+1 hour')) DESC, j.id DESC LIMIT 1) AS dernier,
               (SELECT MIN(COALESCE(j.date_echange, datetime(j.cree_le, '+1 hour'))) FROM crm_journal j WHERE j.contact_id = c.id AND j.type != 'note') AS premier_echange,
@@ -572,7 +577,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
   // GET /offres-liste : toutes les propositions commerciales (tous contacts) avec date d'événement, date d'envoi et PDF joint
   if (path === "/offres-liste" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste, o.choix,
+      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste, o.choix, o.choix_ok,
               c.id AS contact_id, c.organisation, c.prenom, c.nom, c.ville, c.code_postal, c.marque, c.statut AS contact_statut, c.date_evenement AS contact_date_evenement, c.evenement AS contact_evenement,
               (SELECT f.id FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_id,
               (SELECT f.nom FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_nom
@@ -623,7 +628,19 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       }
       if (b.artiste !== undefined) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), oid).run();
       await applyChoix(env, oid, b.choix);
-      if (statut !== cur.statut) await afterOffre(env, cur.contact_id, statut, cur.ref);
+      // acceptation : spectacles retenus + tarif définitif de chacun ; le montant de la proposition = leur total
+      let retenus = null;
+      if (Array.isArray(b.choix_ok)) {
+        retenus = b.choix_ok.map((x) => ({ n: clean(x && x.n, 120) || "", m: parseMontant(x && x.m) })).filter((x) => x.n && Number.isFinite(x.m));
+        await env.DB.prepare("UPDATE crm_offres SET choix_ok = ? WHERE id = ?").bind(retenus.length ? JSON.stringify(retenus) : null, oid).run();
+        if (retenus.length) await env.DB.prepare("UPDATE crm_offres SET montant_ht = ? WHERE id = ?").bind(Math.round(retenus.reduce((a, x) => a + x.m, 0) * 100) / 100, oid).run();
+      } else if (cur.statut === "acceptee" && statut !== "acceptee") { // plus acceptée : on revient à la moyenne des spectacles proposés
+        await env.DB.prepare("UPDATE crm_offres SET choix_ok = NULL WHERE id = ?").bind(oid).run();
+        const r = await env.DB.prepare("SELECT choix FROM crm_offres WHERE id = ?").bind(oid).first();
+        const v = choixMontants(r && r.choix);
+        if (v.length) await env.DB.prepare("UPDATE crm_offres SET montant_ht = ? WHERE id = ?").bind(Math.round(v.reduce((a, x) => a + x, 0) / v.length * 100) / 100, oid).run();
+      }
+      if (statut !== cur.statut) await afterOffre(env, cur.contact_id, statut, cur.ref, retenus && retenus.length ? retenus.map((x) => x.n).join(", ") : "");
       return json({ ok: true }, 200, origin);
     }
   }
@@ -673,7 +690,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
 }
 
 // Une proposition envoyée fait passer le prospect à l'étape « Proposition envoyée ».
-async function afterOffre(env, contactId, statut, ref) {
+async function afterOffre(env, contactId, statut, ref, retenus) {
   const label = ref ? `Proposition ${ref}` : "Proposition commerciale";
   if (statut === "envoyee") {
     await env.DB.prepare("UPDATE crm_contacts SET etape = CASE WHEN statut = 'prospect' AND etape IN ('nouveau','contacte','echange') THEN 'proposition' ELSE etape END, maj_le = datetime('now') WHERE id = ?").bind(contactId).run();
@@ -681,7 +698,7 @@ async function afterOffre(env, contactId, statut, ref) {
     await logEvent(env, contactId, "mail", `${label} envoyée`);
     await relanceParDefaut(env, contactId);
   } else if (statut === "acceptee") {
-    await logEvent(env, contactId, "note", `${label} acceptée : prochaine étape, le devis`);
+    await logEvent(env, contactId, "note", `${label} acceptée${retenus ? " (" + retenus + ")" : ""} : prochaine étape, le devis`);
     await touch(env, contactId);
   } else if (statut === "refusee") {
     await logEvent(env, contactId, "note", `${label} refusée`);
