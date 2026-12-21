@@ -463,6 +463,38 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     return new Response("﻿" + lines.join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${nom}"`, "X-Nb-Contacts": String((results || []).length), ...cors(origin) } });
   }
 
+  // GET /contacts/:id/origine : d'où venait le prospect (provenance de la visite qui a mené à sa demande)
+  // et, si c'était Google, les mots clés probables (rapprochement fait par le Worker slp-stats).
+  if ((m = path.match(/^\/contacts\/(\d+)\/origine$/)) && method === "GET") {
+    const id = +m[1];
+    const reqs = ((await env.DB.prepare(
+      `SELECT r.id, r.session_id, r.cree_le, r.site FROM contact_requests r
+       WHERE r.session_id IS NOT NULL AND r.session_id != ''
+         AND (r.id = (SELECT site_request_id FROM crm_contacts WHERE id = ?1)
+              OR (COALESCE(r.email, '') != '' AND lower(r.email) = (SELECT lower(email) FROM crm_contacts WHERE id = ?1)))
+       ORDER BY r.id DESC LIMIT 3`).bind(id).all()).results) || [];
+    const auth = request.headers.get("Authorization");
+    const demandes = [];
+    for (const r of reqs) {
+      const visits = ((await env.DB.prepare("SELECT artist_slug AS page, visited_at, site, device, referrer, lang, domaine, city, country FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC LIMIT 1").bind(r.session_id).all()).results) || [];
+      const v = visits[0];
+      if (!v) { demandes.push({ id: r.id, cree_le: r.cree_le, site: r.site, visite: null }); continue; }
+      const google = /(^|\.)google\.[a-z.]+$/i.test(String(v.referrer || "")) && !/^(mail|docs|drive|news)\./i.test(v.referrer);
+      let mots = null;
+      if (google) {
+        try {
+          if (!env.SLP_STATS || !auth) mots = { status: "indisponible" };
+          else {
+            const res = await env.SLP_STATS.fetch("https://slp-stats/api/keywords?session=" + encodeURIComponent(r.session_id), { headers: { Authorization: auth } });
+            mots = res.ok ? await res.json() : { status: "indisponible" };
+          }
+        } catch (e) { mots = { status: "indisponible" }; }
+      }
+      demandes.push({ id: r.id, cree_le: r.cree_le, site: r.site, visite: v, google, mots });
+    }
+    return json({ demandes }, 200, origin);
+  }
+
   // /contacts/:id[/journal|/devis|/statut]
   if ((m = path.match(/^\/contacts\/(\d+)$/))) {
     const id = +m[1];

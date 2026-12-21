@@ -12,6 +12,9 @@
     { "binding": "BONNEIDEE_DB", "database_name": "bonneidee-db", "database_id": "b16e1ed1-202b-469a-911b-c40fcaa9811a" },
     { "binding": "BALAVOINE_DB", "database_name": "heritagebalavoine-db", "database_id": "99900aae-8471-4594-a6a6-c1328cfb3cf2" }
   ],
+  "services": [
+    { "binding": "SLP_STATS", "service": "slp-stats" }
+  ],
   "r2_buckets": [
     { "binding": "CRM_FILES", "bucket_name": "slp-crm-fichiers" }
   ],
