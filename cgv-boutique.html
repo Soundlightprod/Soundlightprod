@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<script src="https://soundlightprod.fr/consent.js" data-legal="/mentions-legales-boutique"></script>
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Conditions générales de vente — Boutique SLP</title>
@@ -39,7 +39,7 @@
     <h2>1. Vendeur</h2>
     <p>
       SLP — Sound Light Prod, SARL<br>
-      SIRET 130 415 045 00017 — Code APE 9001Z — 173 rue de Courcelles, 75017 Paris<br>
+      SIRET 130 415 045 00017 — TVA FR12130415045 — Code APE 9001Z — 173 rue de Courcelles, 75017 Paris<br>
       Email : <a href="mailto:contact@slpstore.fr" data-contact="mail">contact@slpstore.fr</a> — Tél : 06 31 94 96 53
     </p>
   </section>
@@ -74,7 +74,7 @@
   <section>
     <h2>7. Droit de rétractation (clients consommateurs)</h2>
     <p>Conformément aux articles L. 221-18 et suivants du Code de la consommation, tout client agissant en qualité de consommateur (particulier, hors achat professionnel) dispose d'un délai de <strong>14 jours calendaires</strong> à compter de la réception du produit pour exercer son droit de rétractation, sans avoir à justifier de motif ni à payer de pénalité, à l'exception des frais de retour.</p>
-    <p>Pour exercer ce droit, le client notifie sa décision à SLP par email à <a href="mailto:contact@slpstore.fr" data-contact="mail">contact@slpstore.fr</a>, par le <a href="/contact-boutique">formulaire de contact de la boutique</a> (motif « Retour / rétractation »), ou par tout autre écrit exprimant sans ambiguïté sa décision, en utilisant si besoin le modèle ci-dessous. SLP en accuse réception.</p>
+    <p>Pour exercer ce droit, le client notifie sa décision à SLP par email à <a href="mailto:contact@slpstore.fr" data-contact="mail">contact@slpstore.fr</a>, par le <a href="/contact-boutique">formulaire de contact de la boutique</a> (motif « Retour / rétractation »), ou par tout autre écrit exprimant sans ambiguïté sa décision, en utilisant si besoin le modèle ci-dessous. SLP en accuse réception. Vous pouvez également exercer votre droit de rétractation en ligne sur <a href="/retractation">slpstore.fr/retractation</a> (« Renoncer au contrat ici »). Si vous utilisez cette fonctionnalité, nous vous enverrons un accusé de réception sur un support durable, comprenant son contenu ainsi que la date et l'heure de sa transmission.</p>
     <p><strong>Retour du produit.</strong> Le client renvoie ou restitue le produit sans retard excessif et au plus tard dans les 14 jours suivant la communication de sa décision de se rétracter, à l'adresse que SLP lui indique en réponse à sa notification. Les frais directs de retour sont à la charge du client. Le produit est retourné complet, avec ses accessoires, dans un emballage protecteur adapté au transport. L'emballage d'origine est recommandé mais n'est pas obligatoire.</p>
     <p><strong>Examen du produit.</strong> Le client peut manipuler et inspecter le produit comme il le ferait en magasin. Sa responsabilité n'est engagée qu'à l'égard de la dépréciation du produit résultant de manipulations autres que celles nécessaires pour établir la nature, les caractéristiques et le bon fonctionnement du produit (article L. 221-23 du Code de la consommation).</p>
     <p><strong>Remboursement.</strong> En cas de rétractation, SLP rembourse les sommes versées, y compris les frais de livraison standard éventuellement payés, sans retard injustifié et au plus tard dans les 14 jours suivant la date à laquelle SLP est informée de la décision de rétractation. Sauf si SLP propose de récupérer les biens, le remboursement peut être différé jusqu'à leur récupération ou jusqu'à la fourniture d'une preuve de leur expédition, la date retenue étant celle du premier de ces faits. Le remboursement est effectué par le même moyen de paiement, sauf accord exprès pour un autre moyen n'occasionnant pas de frais. Le supplément correspondant à un mode de livraison plus coûteux que la livraison standard n'est pas remboursé.</p>
@@ -124,6 +124,7 @@
     <h2>12. Droit applicable</h2>
     <p>Les présentes CGV sont soumises au droit français. En cas de litige, et à défaut de résolution amiable, les tribunaux français compétents seront seuls saisis.</p>
   </section>
+<p style="text-align:center;margin:18px 0"><a href="/retractation" style="display:inline-block;border:1px solid currentColor;border-radius:100px;padding:9px 18px;color:inherit;font-weight:700;text-decoration:none">Renoncer au contrat ici</a></p>
 </div>
 </body>
 <script>
@@ -135,7 +136,7 @@
   // Un même identifiant de session (par onglet) pour reconstituer le parcours de visite
   var sid = sessionStorage.getItem('slp_visit_sid');
   if (!sid){ sid = Date.now().toString(36) + Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid', sid); }
-  (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("https://soundlightprod.fr/api/track-visit", {
+  (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("/api/track-visit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ artist_slug: "cgv-boutique", session_id: sid, ref:(function(){try{var q=new URLSearchParams(location.search),s=q.get("utm_source")||(q.get("utm_medium")==="email"?"email":"");if(s){var c=(q.get("utm_campaign")||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);return "https://emailing-"+s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")+(c?"."+c:"")+"/";}}catch(e){}return document.referrer;})() })

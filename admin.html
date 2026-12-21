@@ -490,6 +490,8 @@
     <button class="tab-btn" id="tabBtn-chat" onclick="switchTab('chat')">11. 💬 Chat <span id="chatBadge" style="display:none;background:#FF0953;color:#fff;border-radius:10px;padding:0 7px;font-size:.75rem;margin-left:4px;"></span></button>
     <button class="tab-btn" id="tabBtn-supernova" onclick="switchTab('supernova')">12. 🌠 Supernova</button>
     <button class="tab-btn" id="tabBtn-bambino" onclick="switchTab('bambino')">15. 🎭 Bambino</button>
+    <button class="tab-btn" id="tabBtn-bonneidee" onclick="switchTab('bonneidee')">16. 🎸 Bonne Idée</button>
+    <button class="tab-btn" id="tabBtn-heritage" onclick="switchTab('heritage')">17. 🎤 Héritage Balavoine</button>
     <button class="tab-btn" id="tabBtn-crm" onclick="switchTab('crm')">13. 👥 Liste des contacts</button>
     <button class="tab-btn" id="tabBtn-crmprop" onclick="switchTab('crmprop')">📨 Propositions &amp; dates</button>
     <button class="tab-btn" id="tabBtn-famille" onclick="switchTab('famille')">14. 👨‍👩‍👧 PERSO-Famille</button>
@@ -531,6 +533,7 @@
         <option value="cache-candy">Cache Candy</option>
         <option value="karaoke-live">Karaoké live</option>
         <option value="show-disco">Show 100 % disco</option>
+        <option value="hip-hop-rnb-live">Hip-Hop R'n'B Classics Live</option><option value="boyband-legends">Boyband Legends</option>
         <option value="the-fine-allies">The Fine Allies</option>
         <option value="noon-coverband">NooN Coverband</option>
         <option value="panache">Panache</option>
@@ -848,6 +851,7 @@
         <option value="cache-candy">Cache Candy</option>
         <option value="karaoke-live">Karaoké live</option>
         <option value="show-disco">Show 100 % disco</option>
+        <option value="hip-hop-rnb-live">Hip-Hop R'n'B Classics Live</option><option value="boyband-legends">Boyband Legends</option>
         <option value="the-fine-allies">The Fine Allies</option>
         <option value="noon-coverband">NooN Coverband</option>
         <option value="panache">Panache</option>
@@ -1225,6 +1229,11 @@
     </div>
 
     <div class="vp-pane" id="vp-social">
+    <div class="vz-card">
+      <div class="vz-card-h"><h3>Publicités Meta</h3><button class="btn-outline vz-xs" onclick="loadPubs()">↻ Actualiser</button></div>
+      <div id="pubsNote" class="vz-note" style="margin:0 0 8px;"></div>
+      <div style="overflow-x:auto"><table class="vz-bt" id="pubsTable"><thead><tr><th>Campagne / visuel</th><th>Dépensé</th><th>Affichages</th><th>Clics Meta</th><th>Visiteurs site</th><th>Contacts</th></tr></thead><tbody></tbody></table></div>
+    </div>
     <div class="vz-card" id="socialStatsCard">
       <div class="vz-card-h"><h3>Comptes sociaux (SLP)</h3><button class="btn-outline vz-xs" onclick="refreshSocialStats()">↻ Actualiser</button></div>
       <div id="socialStatsNote" class="vz-note" style="margin:0 0 8px;"></div>
@@ -1296,6 +1305,36 @@
         </div>
       </div>
       <div id="bbFrameWrap"><p class="vz-note">Chargement…</p></div>
+    </div>
+  </div>
+
+  <!-- ============ ONGLET 16 : BONNE IDÉE (espace privé du Tribute Goldman) ============ -->
+  <div class="tab-content" id="tab-bonneidee">
+    <h2>Bonne Idée Tribute</h2>
+    <p class="vz-sub">Espace privé du Tribute Goldman : chat, répertoire, documents, agenda et feuilles de route. Tu y entres d'ici directement ; les comptes se gèrent dans son onglet Admin.</p>
+    <div class="vz-card">
+      <div class="vz-card-h"><h3>Espace Bonne Idée</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-outline" onclick="biEmbed(true)">Recharger</button>
+          <button class="btn-outline" onclick="biOpen()">Ouvrir dans un nouvel onglet ↗</button>
+        </div>
+      </div>
+      <div id="biFrameWrap"><p class="vz-note">Chargement…</p></div>
+    </div>
+  </div>
+
+  <!-- ============ ONGLET 17 : HÉRITAGE BALAVOINE (espace privé du Tribute Balavoine) ============ -->
+  <div class="tab-content" id="tab-heritage">
+    <h2>Héritage Balavoine</h2>
+    <p class="vz-sub">Espace privé du Tribute Balavoine : chat, répertoire, documents, agenda et feuilles de route. Tu y entres d'ici directement ; les comptes se gèrent dans son onglet Admin.</p>
+    <div class="vz-card">
+      <div class="vz-card-h"><h3>Espace Héritage Balavoine</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-outline" onclick="hbEmbed(true)">Recharger</button>
+          <button class="btn-outline" onclick="hbOpen()">Ouvrir dans un nouvel onglet ↗</button>
+        </div>
+      </div>
+      <div id="hbFrameWrap"><p class="vz-note">Chargement…</p></div>
     </div>
   </div>
 
@@ -1945,7 +1984,7 @@
     tn.textContent = tests ? `${tests} visite(s) de test depuis ton PC (Pessac, Free) retirée(s) des chiffres depuis hier.` : '';
     const box = document.getElementById('mtProspects'); box.replaceChildren();
     if (!list || !list.length){ box.appendChild(mtEl('p', 'empty', 'Personne n’a vu 3 pages ou plus ' + (dbSite === '' ? 'sur SLP ou Book My Band' : 'sur ce site') + ' depuis hier.')); return; }
-    const src = (r) => !r ? 'accès direct' : /google/.test(r) ? 'Google' : /^emailing-sendinblue|sendibm|em\.soundlightprod/.test(r) ? 'mail Brevo' : /facebook/.test(r) ? 'Facebook' : /instagram/.test(r) ? 'Instagram' : r;
+    const src = (r) => !r ? 'accès direct' : /^emailing-meta/.test(r) ? 'pub Meta' : /google/.test(r) ? 'Google' : /^emailing-sendinblue|sendibm|em\.soundlightprod/.test(r) ? 'mail Brevo' : /facebook/.test(r) ? 'Facebook' : /instagram/.test(r) ? 'Instagram' : r;
     list.forEach((p) => {
       const it = mtEl('div', 'it');
       const quand = new Date(p.debut.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone:'Europe/Paris', weekday:'short', hour:'2-digit', minute:'2-digit' });
@@ -2129,7 +2168,7 @@
   // ---------- Navigation par rubriques ----------
   const NAV_GROUPS = [
     { id:'planning', sec:'Activité',         ico:'📅', nom:'Planning & agenda',   c:'var(--violet)', tabs:['planning','events','agenda','history'] },
-    { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino'] },
+    { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino','bonneidee','heritage'] },
     { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop','chat'] },
     { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes',    c:'var(--pink)',   tabs:['orders'] },
     { id:'stats',    sec:'Suivi',            ico:'📊', nom:'Stats & visites',     c:'var(--amber)',  tabs:['visits'] },
@@ -2195,6 +2234,8 @@
     if (name === 'crmprop' && window.crmPropOpen) crmPropOpen();
     if (name === 'supernova') { snEmbed(); snLoad(); }
     if (name === 'bambino') bbEmbed();
+    if (name === 'bonneidee') biEmbed();
+    if (name === 'heritage') hbEmbed();
     if (name === 'famille') famLoad();
     if (name === 'planning' && window.loadFamilleCal) { loadFamilleCal(); if (window.loadCrmRelances) window.loadCrmRelances(); }
     if (name === 'chat') { chatLoadSettings(); chatStartPolling(); try { history.replaceState(null,'','#chat'); } catch(e){} }
@@ -2232,6 +2273,68 @@
     const w = window.open('', '_blank');
     try {
       const d = await bbSso();
+      if (w) w.location.href = d.url; else location.href = d.url;
+    } catch(e){ if (w) w.close(); showToast(e.message); }
+  }
+
+  // ---------- Bonne Idée (espace privé du Tribute Goldman) ----------
+  async function biSso(){
+    const r = await fetch('/api/admin/bonneidee/sso', { method:'POST', headers:{ Authorization: `Bearer ${token}` } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Erreur');
+    return d;
+  }
+  let biFrameLoaded = false;
+  async function biEmbed(force){
+    const wrap = document.getElementById('biFrameWrap');
+    if (!wrap || (biFrameLoaded && !force)) return;
+    biFrameLoaded = false;
+    wrap.innerHTML = '<p class="vz-note">Chargement…</p>';
+    try {
+      const d = await biSso();
+      const f = document.createElement('iframe');
+      f.src = d.url; f.title = 'Bonne Idée Tribute';
+      f.allow = 'autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture';
+      f.style.cssText = 'width:100%; height:80vh; min-height:540px; border:1px solid var(--line); border-radius:14px; background:#0f0f0f;';
+      wrap.replaceChildren(f);
+      biFrameLoaded = true;
+    } catch(e){ wrap.textContent = e.message; }
+  }
+  async function biOpen(){
+    const w = window.open('', '_blank');
+    try {
+      const d = await biSso();
+      if (w) w.location.href = d.url; else location.href = d.url;
+    } catch(e){ if (w) w.close(); showToast(e.message); }
+  }
+
+  // ---------- Héritage Balavoine (espace privé du Tribute Balavoine) ----------
+  async function hbSso(){
+    const r = await fetch('/api/admin/heritagebalavoine/sso', { method:'POST', headers:{ Authorization: `Bearer ${token}` } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Erreur');
+    return d;
+  }
+  let hbFrameLoaded = false;
+  async function hbEmbed(force){
+    const wrap = document.getElementById('hbFrameWrap');
+    if (!wrap || (hbFrameLoaded && !force)) return;
+    hbFrameLoaded = false;
+    wrap.innerHTML = '<p class="vz-note">Chargement…</p>';
+    try {
+      const d = await hbSso();
+      const f = document.createElement('iframe');
+      f.src = d.url; f.title = 'Héritage Balavoine';
+      f.allow = 'autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture';
+      f.style.cssText = 'width:100%; height:80vh; min-height:540px; border:1px solid var(--line); border-radius:14px; background:#07122a;';
+      wrap.replaceChildren(f);
+      hbFrameLoaded = true;
+    } catch(e){ wrap.textContent = e.message; }
+  }
+  async function hbOpen(){
+    const w = window.open('', '_blank');
+    try {
+      const d = await hbSso();
       if (w) w.location.href = d.url; else location.href = d.url;
     } catch(e){ if (w) w.close(); showToast(e.message); }
   }
@@ -2475,7 +2578,36 @@
     } catch (e) { document.getElementById('cfNote').textContent = 'Erreur de chargement : ' + e.message; }
   }
 
+  // Publicités Meta : une ligne par campagne (coûts Meta), puis une ligne par visuel (visites du site)
+  async function loadPubs(){
+    const body = document.querySelector('#pubsTable tbody'), note = document.getElementById('pubsNote');
+    if (!body) return;
+    const noms = { 'slp-2027':'SLP Spectacles', 'digital-tpe':'SLP Digital', 'store':'SLP Store' };
+    try {
+      const res = await fetch('/api/admin/pubs', { headers:{ Authorization:`Bearer ${token}` } });
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      const cle = r => String(r).replace(/^emailing-meta\./, '');
+      let html = '', maj = '';
+      Object.keys(noms).forEach(c => {
+        const k = d.couts.find(x => x.campagne === c);
+        if (k && k.maj > maj) maj = k.maj;
+        const mine = list => list.filter(x => cle(x.referrer) === c || cle(x.referrer).startsWith(c + '-'));
+        const v = mine(d.visites), ct = mine(d.contacts), som = (l, f) => l.reduce((n, x) => n + x[f], 0);
+        html += `<tr><td><b>${noms[c]}</b></td><td><b>${k ? k.depense.toFixed(2).replace('.', ',') + ' €' : '—'}</b></td><td>${k ? k.impressions : '—'}</td><td>${k ? k.clics : '—'}</td><td><b>${som(v, 'visiteurs')}</b></td><td><b>${som(ct, 'contacts')}</b></td></tr>`;
+        v.forEach(x => {
+          const nom = cle(x.referrer).slice(c.length + 1).replace(/[^a-z0-9]+/g, ' ') || 'non précisé';
+          const n = ct.find(y => y.referrer === x.referrer);
+          html += `<tr><td style="padding-left:18px">${nom}</td><td></td><td></td><td></td><td>${x.visiteurs}</td><td>${n ? n.contacts : 0}</td></tr>`;
+        });
+      });
+      body.innerHTML = html;
+      note.textContent = 'Visiteurs et contacts : en direct. Dépense, affichages et clics : ' + (maj ? 'dernier relevé Meta le ' + new Date(maj.replace(' ', 'T') + 'Z').toLocaleString('fr-FR') + '.' : 'aucun relevé Meta pour le moment.');
+    } catch(e){ note.textContent = 'Chargement impossible, réessaie avec « Actualiser ».'; }
+  }
+
   function switchVisitsPane(name){
+    if (name === 'social') loadPubs();
     document.querySelectorAll('.vp-pane').forEach(el => el.classList.toggle('active', el.id === 'vp-' + name));
     document.querySelectorAll('.vp-btn').forEach(el => el.classList.toggle('active', el.id === 'vpBtn-' + name));
     try { localStorage.setItem('slp_vpane', name); } catch(e){}
@@ -2706,8 +2838,8 @@
     showToast('Commande supprimée');
   }
 
-  const ARTIST_LABELS = { 'alchimie':'Alchimie', 'cache-candy':'Cache Candy', 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', 'the-fine-allies':'The Fine Allies', 'noon-coverband':'NooN Coverband', 'panache':'Panache', 'supernova':'Supernova', 'voice-of-freedom':'Voice of Freedom', 'the-best-abba-tribute':'Tribute ABBA', 'calo2-0':'Tribute Calogero', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion', 'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'tribute-bee-gees':'Tribute Bee Gees', 'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'bim-bam-boom':'Bim Bam Boom', 'clement-blouin':'Clément Blouin', 'animation':'Animation', 'presta-technique':'Prestation technique' };
-  const ARTIST_COLORS = { 'alchimie':'#8b5cf6', 'cache-candy':'#ffb238', 'karaoke-live':'#e879f9', 'show-disco':'#f59e0b', 'the-fine-allies':'#2f9bff', 'noon-coverband':'#ff4d7d', 'panache':'#6ee7a0', 'supernova':'#ff3d81', 'voice-of-freedom':'#cda754', 'the-best-abba-tribute':'#14b8a6', 'calo2-0':'#e2352c', 'tribute-matmatah':'#4fb8ff', 'tribute-celine-dion':'#fbc608', 'tribute-kool-and-the-gang':'#ffb238', 'tribute-bee-gees':'#22c55e', 'tribute-phil-collins':'#a855f7', 'tribute-balavoine':'#94a3b8', 'tribute-barry-white':'#d4a24c', 'tribute-acdc':'#e11d2e', 'tribute-goldman':'#38bdf8', 'bim-bam-boom':'#f472b6', 'clement-blouin':'#34d399', 'animation':'#f97316', 'presta-technique':'#9a93a6' };
+  const ARTIST_LABELS = { 'alchimie':'Alchimie', 'cache-candy':'Cache Candy', 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', 'hip-hop-rnb-live':"Hip-Hop R'n'B Classics Live", 'boyband-legends':'Boyband Legends', 'the-fine-allies':'The Fine Allies', 'noon-coverband':'NooN Coverband', 'panache':'Panache', 'supernova':'Supernova', 'voice-of-freedom':'Voice of Freedom', 'the-best-abba-tribute':'Tribute ABBA', 'calo2-0':'Tribute Calogero', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion', 'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'tribute-bee-gees':'Tribute Bee Gees', 'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'tribute-police':'Tribute The Police', 'tribute-santana':'Tribute Santana', 'tribute-claude-francois':'Tribute Claude François', 'bim-bam-boom':'Bim Bam Boom', 'clement-blouin':'Clément Blouin', 'animation':'Animation', 'presta-technique':'Prestation technique' };
+  const ARTIST_COLORS = { 'alchimie':'#8b5cf6', 'cache-candy':'#ffb238', 'karaoke-live':'#e879f9', 'show-disco':'#f59e0b', 'hip-hop-rnb-live':'#eab308', 'boyband-legends':'#ec4899', 'the-fine-allies':'#2f9bff', 'noon-coverband':'#ff4d7d', 'panache':'#6ee7a0', 'supernova':'#ff3d81', 'voice-of-freedom':'#cda754', 'the-best-abba-tribute':'#14b8a6', 'calo2-0':'#e2352c', 'tribute-matmatah':'#4fb8ff', 'tribute-celine-dion':'#fbc608', 'tribute-kool-and-the-gang':'#ffb238', 'tribute-bee-gees':'#22c55e', 'tribute-phil-collins':'#a855f7', 'tribute-balavoine':'#94a3b8', 'tribute-barry-white':'#d4a24c', 'tribute-acdc':'#e11d2e', 'tribute-goldman':'#38bdf8', 'tribute-police':'#2563eb', 'tribute-santana':'#f97316', 'tribute-claude-francois':'#dc2626', 'bim-bam-boom':'#f472b6', 'clement-blouin':'#34d399', 'animation':'#f97316', 'presta-technique':'#9a93a6' };
   const TYPE_ICONS = { concert:'', cabaret:'', dj:'', animation:'', karaoke:'', indisponible:'', location:'', actu:'' };
   const ROADMAP_TYPES = ['concert', 'cabaret', 'dj', 'animation', 'karaoke'];
   // Types qui bloquent seulement une date dans l'agenda (jamais publics, pas d'actu ni de feuille de route)
@@ -3809,8 +3941,8 @@
     'mentions-legales':'Mentions légales', accueil:'Accueil SLP Digital', 'conditions-de-vente':'Conditions de vente SLP Digital', 'contact-boutique':'Contact Boutique', 'demo-essentiel':'Démo Essentiel', 'demo-essentiel-prestations':'Démo Essentiel — prestations', 'demo-essentiel-contact':'Démo Essentiel — contact', 'demo-agenda':'Démo Agenda', 'demo-espace-prive':'Démo Espace privé', 'pop-francaise':'Pop Française', 'son-lumiere':'Prestation technique',
     tributes:'Tributes', artistes:'Nos artistes et spectacles',
     'tribute-abba':'Tribute ABBA', 'tribute-calogero':'Tribute Calogero', 'tribute-bee-gees':'Tribute Bee Gees',
-    'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion',
-    'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'bim-bam-boom':'Bim Bam Boom', 'clement-blouin':'Clément Blouin', panache:'Panache', 'cache-candy':'Cache Candy', 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', concepts:'Nos concepts',
+    'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'tribute-police':'Tribute The Police', 'tribute-santana':'Tribute Santana', 'tribute-claude-francois':'Tribute Claude François', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion',
+    'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'bim-bam-boom':'Bim Bam Boom', 'clement-blouin':'Clément Blouin', panache:'Panache', 'cache-candy':'Cache Candy', 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', 'hip-hop-rnb-live':"Hip-Hop R'n'B Classics Live", 'boyband-legends':'Boyband Legends', concepts:'Nos concepts',
     alchimie:'Alchimie', 'noon-coverband':'NooN Coverband', 'the-fine-allies':'The Fine Allies', 'dj-animation':'DJ Animation',
     'the-best-abba-tribute':'Tribute ABBA', 'calo-2-0':'Tribute Calogero', 'calo2-0':'Tribute Calogero',
   };
@@ -4110,7 +4242,7 @@
     const m = s.match(/^emailing-([^.]+)/); const host = m ? m[1] : s;
     return SOCIALS.find(x => x.re.test(host)) || null;
   }
-  function refLabel(r){ if(!r) return r; const so = socialOf(r); if(so){ const m0=String(r).match(/^emailing-[^.]+\.(.+)$/); return so.icon + ' ' + so.label + (m0 ? ' · ' + m0[1].replace(/-/g,' ') : ''); } const m=String(r).match(/^emailing-([^.]+)\.?(.*)$/); if(!m) return r; const src=m[1].charAt(0).toUpperCase()+m[1].slice(1); return '📧 Emailing ' + src + (m[2] ? ' · ' + m[2].replace(/-/g,' ') : ''); }
+  function refLabel(r){ if(!r) return r; const pub=String(r).match(/^emailing-meta\.?(.*)$/); if(pub) return '📣 Pub Meta' + (pub[1] ? ' · ' + pub[1].replace(/-/g,' ') : ''); const so = socialOf(r); if(so){ const m0=String(r).match(/^emailing-[^.]+\.(.+)$/); return so.icon + ' ' + so.label + (m0 ? ' · ' + m0[1].replace(/-/g,' ') : ''); } const m=String(r).match(/^emailing-([^.]+)\.?(.*)$/); if(!m) return r; const src=m[1].charAt(0).toUpperCase()+m[1].slice(1); return '📧 Emailing ' + src + (m[2] ? ' · ' + m[2].replace(/-/g,' ') : ''); }
   let visitsChartInstance = null;
   let currentTimeseriesGranularity = 'day';
 
@@ -4526,7 +4658,7 @@
     navigator.serviceWorker.register('admin-sw.js').catch(() => {});
   }
 </script>
-<script src="admin-crm.js?v=36"></script>
+<script src="admin-crm.js?v=38"></script>
 
 </body>
 </html>

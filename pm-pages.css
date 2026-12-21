@@ -206,6 +206,13 @@ body:has(.fiche-hero) .fiche-body .bio-text p{max-width:none}
   body:has(.fiche-hero) .fiche-body ~ section .show-card{aspect-ratio:16/10}
 }
 
+/* Photo à droite d'un bloc de texte (fiches spectacle, ordinateur) : comble le vide à côté des biographies */
+.bio-photo{display:none}
+@media (min-width:1000px){
+  body:has(.fiche-hero) .fiche-body>section.bio-photo{display:block;grid-column:span 5;padding:16px 0}
+  .bio-photo img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:14px;display:block}
+}
+
 /* Liens dans les textes d'introduction : même teinte que le texte, soulignés (pas de bleu par défaut) */
 .pm-hero p a,.page-hero p a,.fiche-hero p a{color:var(--paper);text-decoration:underline;text-decoration-color:rgba(251,198,8,.6);text-underline-offset:3px}
 .pm-hero p a:hover,.page-hero p a:hover{text-decoration-color:var(--pm-gold)}

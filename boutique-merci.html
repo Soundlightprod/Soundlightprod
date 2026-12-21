@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<script src="https://soundlightprod.fr/consent.js" data-legal="/mentions-legales-boutique"></script>
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Merci pour votre commande — SLP</title>
@@ -29,6 +29,7 @@
   <p id="eta" style="color:var(--paper);font-weight:600;"></p>
     <a href="./">← Retour à l'accueil</a>
   </div>
+<p style="text-align:center;margin:18px 0"><a href="/retractation" style="display:inline-block;border:1px solid currentColor;border-radius:100px;padding:9px 18px;color:inherit;font-weight:700;text-decoration:none">Renoncer au contrat ici</a></p>
 <script>fetch("/livraison.json",{cache:"no-cache"}).then(function(r){return r.json();}).then(function(l){var d=l&&l.delai_estime_jours;if(d>0){document.getElementById("eta").textContent="Livraison estimée : environ "+d+" jour"+(d>1?"s":"")+" après la commande."+(l.delai_max_engage_jours>0?" Engagement SLP : au plus tard sous "+l.delai_max_engage_jours+" "+(l.delai_max_unite||"jours")+".":"");}}).catch(function(){});</script>
 </body>
 <script>
@@ -40,7 +41,7 @@
   // Un même identifiant de session (par onglet) pour reconstituer le parcours de visite
   var sid = sessionStorage.getItem('slp_visit_sid');
   if (!sid){ sid = Date.now().toString(36) + Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid', sid); }
-  (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("https://soundlightprod.fr/api/track-visit", {
+  (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("/api/track-visit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ artist_slug: "boutique-merci", session_id: sid, ref:(function(){try{var q=new URLSearchParams(location.search),s=q.get("utm_source")||(q.get("utm_medium")==="email"?"email":"");if(s){var c=(q.get("utm_campaign")||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);return "https://emailing-"+s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")+(c?"."+c:"")+"/";}}catch(e){}return document.referrer;})() })

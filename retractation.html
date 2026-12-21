@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renoncer au contrat — SLP Store</title>
+<meta name="description" content="Vous avez acheté en tant que particulier ? Vous avez 14 jours à compter de la réception du produit pour vous rétracter, sans motif. Les frais de retour sont à votre charge.">
+<link rel="canonical" href="https://slpstore.fr/retractation">
+<link rel="alternate" hreflang="en" href="https://slpstore.fr/en/retractation">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="stylesheet" href="/charte.css?v=3">
+<style>
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;background:#ffffff;color:#14213d;font-family:'Instrument Sans',system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:640px;margin:0 auto;padding:28px 18px 70px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top img{height:40px;width:auto}
+a{color:#e8590c}
+h1{font-size:clamp(1.6rem,5vw,2.1rem);line-height:1.2;margin:28px 0 8px}
+p{margin:0 0 14px}
+.muted{color:#5b6377;font-size:.92rem}
+label{display:block;font-weight:600;font-size:.94rem;margin:18px 0 6px}
+label span{font-weight:400;color:#5b6377}
+input,textarea{width:100%;font:inherit;font-size:1rem;color:inherit;background:#fff;border:1px solid #b9c0d0;border-radius:10px;padding:12px 14px;min-height:46px}
+textarea{min-height:90px;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid #e8590c;outline-offset:2px}
+[aria-invalid="true"]{border-color:#b42318}
+.err{color:#b42318;font-size:.86rem;margin:4px 0 0;min-height:0}
+.declare{margin:24px 0 14px;font-weight:600}
+button{font:inherit;font-weight:700;background:#14213d;color:#fff;border:0;border-radius:100px;padding:14px 26px;min-height:48px;cursor:pointer}
+button[disabled]{opacity:.6;cursor:wait}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#done{background:#fff;border:1px solid #b9c0d0;border-radius:14px;padding:20px 22px;margin-top:20px}
+#done dl{margin:0 0 16px}
+#done dt{color:#5b6377}
+#done dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+@media print{.top a,#print{display:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><a href="/"><img src="/slp-logo-complet.png" alt="SLP Store"></a><span><a href="/">← Retour à la boutique</a> · <a href="/en/retractation">English</a></span></div>
+  <h1>Renoncer au contrat</h1>
+  <p>Vous avez acheté en tant que particulier ? Vous avez 14 jours à compter de la réception du produit pour vous rétracter, sans motif. Les frais de retour sont à votre charge.</p>
+  <form id="f" novalidate>
+    <label for="nom">Prénom et nom</label><input id="nom" name="nom" autocomplete="name" maxlength="120" required><p class="err" id="e-nom" role="alert"></p>
+    <label for="contrat">Référence ou date de la commande</label><input id="contrat" name="contrat" maxlength="160" required><p class="err" id="e-contrat" role="alert"></p>
+    <label for="email">Email (pour recevoir l'accusé de réception)</label><input id="email" name="email" type="email" autocomplete="email" maxlength="160" required><p class="err" id="e-email" role="alert"></p>
+    <label for="details">Produits concernés <span>(facultatif)</span></label><textarea id="details" name="details" maxlength="500"></textarea>
+    <div class="hp" aria-hidden="true"><input name="site_web" tabindex="-1" autocomplete="off"></div>
+    <p class="declare">Je vous notifie par la présente ma rétractation du contrat identifié ci-dessus.</p>
+    <button type="submit" id="go">Confirmer la rétractation</button>
+    <p class="err" id="e-form" role="alert"></p>
+  </form>
+  <section id="done" hidden aria-live="polite"></section>
+  <p class="muted" style="margin-top:28px">Vous pouvez aussi écrire à <a href="mailto:contact@slpstore.fr">contact@slpstore.fr</a> ou par courrier à SLP, 173 rue de Courcelles, 75017 Paris. <a href="/cgv-boutique">Conditions de vente</a>.</p>
+</main>
+<script>
+(function(){
+  var C = {"api": "/api/retractation", "lang": "fr", "wait": "Envoi en cours…", "btn": "Confirmer la rétractation", "done": "Votre rétractation est enregistrée.", "ref": "Référence", "when": "Reçue le", "sent": "Un accusé de réception vient d'être envoyé à {email}.", "notsent": "L'email d'accusé de réception n'a pas pu partir tout de suite ; il sera renvoyé. Imprimez ou enregistrez cette page.", "print": "Imprimer ou enregistrer", "fail": "Votre demande n'a pas pu être envoyée. Réessayez, ou écrivez à {mail} : votre courriel vaut notification.", "req": "Ce champ est obligatoire.", "bad": "L'adresse email semble incomplète.", "mail": "contact@slpstore.fr", "nom": "Prénom et nom", "contrat": "Référence ou date de la commande", "details": "Produits concernés"};
+  var f = document.getElementById('f'), go = document.getElementById('go'), done = document.getElementById('done');
+  var cle = 'rt-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  var q = new URLSearchParams(location.search);
+  if (q.get('ref')) f.contrat.value = q.get('ref').slice(0, 160);
+  function err(id, msg) { var e = document.getElementById('e-' + id); if (!e) e = document.getElementById('e-form'); e.textContent = msg; if (f[id]) f[id].setAttribute('aria-invalid', msg ? 'true' : 'false'); }
+  function el(tag, text) { var n = document.createElement(tag); if (text) n.textContent = text; return n; }
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var ok = true;
+    ['nom', 'contrat', 'email'].forEach(function (k) {
+      var v = f[k].value.trim(), m = !v ? C.req : (k === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) ? C.bad : '';
+      err(k, m); if (m && ok) { f[k].focus(); ok = false; }
+    });
+    err('form', '');
+    if (!ok) return;
+    go.disabled = true; go.textContent = C.wait;
+    fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: f.nom.value, contrat: f.contrat.value, email: f.email.value.trim(), details: f.details.value, site_web: f.site_web.value, confirme: true, lang: C.lang, cle: cle }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok || !d.reference) { err(d.champ || 'form', d.error || C.fail.replace('{mail}', C.mail)); return; }
+        var dl = el('dl');
+        [[C.ref, d.reference], [C.when, d.recu_le], [C.nom, d.contenu.nom], [C.contrat, d.contenu.contrat], ['Email', d.contenu.email], [C.details, d.contenu.details]].forEach(function (p) { if (p[1]) { dl.appendChild(el('dt', p[0])); dl.appendChild(el('dd', p[1])); } });
+        var b = el('button', C.print); b.type = 'button'; b.id = 'print'; b.onclick = function () { window.print(); };
+        done.appendChild(el('h2', C.done)); done.appendChild(dl);
+        done.appendChild(el('p', d.email_envoye ? C.sent.replace('{email}', d.contenu.email) : C.notsent)); done.appendChild(b);
+        f.hidden = true; done.hidden = false; done.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+      .catch(function () { err('form', C.fail.replace('{mail}', C.mail)); })
+      .then(function () { go.disabled = false; go.textContent = C.btn; });
+  });
+})();
+</script>
+</body>
+</html>

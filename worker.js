@@ -1,4 +1,5 @@
 import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
+import { handleRetractation, retryRetractations } from "./retractation.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -30,7 +31,7 @@ const TRACKED_SITES = ["slp", "bmb", "csa", "store", "digital", "jolibois", "noo
 const SIBLING_ORIGINS = ["https://csanimations.fr", "https://www.csanimations.fr", "https://bookmyband.fr", "https://www.bookmyband.fr", "https://soundlightprod.fr", "https://www.soundlightprod.fr", "https://soundlightprod.com", "https://www.soundlightprod.com", "https://soundlightprod.store", "https://slpstore.fr", "https://www.slpstore.fr", "https://slpdigital.fr", "https://www.slpdigital.fr", "https://aubergejolibois.fr", "https://www.aubergejolibois.fr", "https://nooncoverband.com", "https://www.nooncoverband.com"];
 function resolveOrigin(request, env) {
   const requestOrigin = request.headers.get("Origin") || "";
-  try { if (SIBLING_ORIGINS.includes(requestOrigin) && ["/api/track-visit", "/api/contact", "/api/captcha", "/api/contact-event", "/api/chat/send", "/api/chat/poll", "/api/chat/status"].includes(new URL(request.url).pathname)) return requestOrigin; } catch (e) {}
+  try { if (SIBLING_ORIGINS.includes(requestOrigin) && ["/api/track-visit", "/api/contact", "/api/captcha", "/api/contact-event", "/api/chat/send", "/api/chat/poll", "/api/chat/status", "/api/retractation"].includes(new URL(request.url).pathname)) return requestOrigin; } catch (e) {}
   const allowed = (env.ALLOWED_ORIGINS || env.SITE_ORIGIN || "").split(",").map((s) => s.trim());
   return allowed.includes(requestOrigin) ? requestOrigin : (env.SITE_ORIGIN || allowed[0] || "*");
 }
@@ -965,7 +966,7 @@ function withVideoTracking(resp, url) {
 function domainFromRequest(request) { try { const o = request.headers.get("Origin") || request.headers.get("Referer") || ""; return o ? new URL(o).hostname.toLowerCase().replace(/^www\./, "").slice(0, 60) : null; } catch (e) { return null; } }
 function langFromReferer(request) { try { const m = new URL(request.headers.get("Referer") || "").pathname.match(/^\/(en|es|it)(\/|$)/); return m ? m[1] : "fr"; } catch (e) { return "fr"; } }
 function siteFromRequest(request, body) { const o = (request.headers.get("Origin") || request.headers.get("Referer") || "").toLowerCase(); if (o.includes("slpstore.fr") || o.includes("soundlightprod.store")) return "store"; if (o.includes("aubergejolibois")) return "jolibois"; if (o.includes("nooncoverband")) return "noon"; if (o.includes("slpdigital")) return "digital"; if (o.includes("bookmyband")) return "bmb"; if (o.includes("csanimations")) return "csa"; if (o.includes("soundlightprod")) return "slp"; return TRACKED_SITES.includes(body && body.site) ? body.site : "slp"; } // Profil anonyme d'une visite : réseau (opérateur / organisation), appareil, provenance, robot ou non.
-const HOSTING_RE = /amazon|aws|google|microsoft|azure|apple|meta platforms|facebook|digitalocean|ovh|hetzner|linode|akamai connected|oracle|alibaba|tencent|huawei cloud|contabo|scaleway|online s\.a\.s|vultr|choopa|leaseweb|m247|datacamp|hostinger|godaddy|cogent|hurricane electric|zscaler|censys|shodan|clouvider|g-core|gcore|constant company|psychz|colocrossing|servers\.com|hostroyale|packethub|tzulo|internet utilities|chiron|elisteka|wookra|palo alto|cybersecurity|hessenbox|logicweb/i;
+const HOSTING_RE = /amazon|aws|google|microsoft|azure|apple|meta platforms|facebook|digitalocean|ovh|hetzner|linode|akamai connected|oracle|alibaba|tencent|huawei cloud|contabo|scaleway|online s\.a\.s|vultr|choopa|leaseweb|m247|datacamp|hostinger|godaddy|cogent|hurricane electric|zscaler|censys|shodan|clouvider|g-core|gcore|constant company|psychz|colocrossing|servers\.com|hostroyale|packethub|tzulo|internet utilities|chiron|elisteka|wookra|palo alto|cybersecurity|hessenbox|logicweb|code200|altus communications|ace data centers|evocative|155mbit|pv-sl-hosted/i;
 const BOT_UA_RE = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|whatsapp|python|curl|wget|httpclient|go-http|axios|node-fetch|phantom|puppeteer|playwright|selenium/i;
 // Robot repéré dans les statistiques (nov. 2026) : passages répétés depuis Taiyuan sur China Unicom, une « nouvelle session »
 // à chaque page, sur ordinateur et sans provenance. Rien n'est bloqué : ces visites sont seulement classées robot.
@@ -1015,7 +1016,11 @@ const STORE_SITE = "https://slpstore.fr";
 const OLD_STORE_HOST = "soundlightprod.store"; // redirigé (301) vers STORE_SITE, même chemin
 const isStoreHost = (h) => h === "slpstore.fr" || h === "www.slpstore.fr";
 // Pages HTML servies sur le .store (le reste du site redirige vers le .fr)
-const STORE_PAGES = /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales|mentions-legales-boutique)(\.html)?$/;
+const STORE_PAGES = /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales|mentions-legales-boutique|retractation)(\.html)?$/;
+
+function storeNotFound() {
+  return new Response('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page introuvable</title></head><body style="font-family:sans-serif;text-align:center;padding:60px"><h1>Page introuvable</h1></body></html>', { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+}
 
 function redirect(to, status = 301) {
   return new Response(null, { status, headers: { Location: to, "Cache-Control": status === 302 ? "no-store" : "public, max-age=3600" } });
@@ -1031,10 +1036,14 @@ const PRODUCT_RENAMED = {
   // doublons fusionnés
   "1940w-big-bee-moving-light-with-ring": "lyre-big-bee-1940w-anneau",
   "418w-mini-battery-par-light": "418w-battery-parlight",
+  // barres Sunstrip : lampes halogènes (et non LED), adresse corrigée le 20/12/2026
+  "barre-led-sunstrip-10x50w": "barre-sunstrip-halogene-10x50w",
+  "barre-led-sunstrip-10x50w-x2": "barre-sunstrip-halogene-10x50w-x2",
+  "barre-led-sunstrip-10x50w-x4": "barre-sunstrip-halogene-10x50w-x4",
 };
 function renamedProductPath(path) {
-  let m = path.match(/^\/produits\/(.+?)(\.html)?$/);
-  if (m && PRODUCT_RENAMED[m[1]]) return `/produits/${PRODUCT_RENAMED[m[1]]}`;
+  let m = path.match(/^(\/en)?\/produits\/(.+?)(\.html)?$/);
+  if (m && PRODUCT_RENAMED[m[2]]) return `${m[1] || ""}/produits/${PRODUCT_RENAMED[m[2]]}`;
   m = path.match(/^(\/(?:galerie-produits\/)?)(aicpose-.+?)(-\d+)?(\.[a-z]+)$/);
   if (m && PRODUCT_RENAMED[m[2]]) return `${m[1]}${PRODUCT_RENAMED[m[2]]}${m[3] || ""}${m[4]}`;
   return null;
@@ -1043,7 +1052,7 @@ function renamedProductPath(path) {
 // Page anglaise de la boutique demandée → fichier à servir (null : pas une page anglaise de la boutique)
 function storeEnglishAsset(path) {
   if (path === "/en/") return "/store-en/boutique";
-  if (/^\/en\/(boutique-merci|contact-boutique|produits\/[a-z0-9-]+)$/.test(path)) return `/store-en/${path.slice(4)}`;
+  if (/^\/en\/(boutique-merci|contact-boutique|retractation|produits\/[a-z0-9-]+)$/.test(path)) return `/store-en/${path.slice(4)}`;
   return null;
 }
 
@@ -1062,7 +1071,7 @@ function routeDomain(request, url) {
     if (host.startsWith("www.")) return redirect(`${STORE_SITE}${path}${url.search}`);
     const renamedTo = isApi ? null : renamedProductPath(path);
     if (renamedTo) return redirect(`${STORE_SITE}${renamedTo}${url.search}`);
-    if (isApi || path.startsWith("/admin")) return isApi ? null : redirect(`${FR_SITE}${path}${url.search}`);
+    if (isApi) return null;
     if (path === "/robots.txt") {
       const body = STORE_MODE === "main"
         ? `User-agent: *\nAllow: /\n\nSitemap: ${STORE_SITE}/sitemap.xml\n`
@@ -1082,21 +1091,18 @@ function routeDomain(request, url) {
     if (path.startsWith("/produits/") || STORE_PAGES.test(path)) return null;
     // Fichiers statiques (images, css, js, polices, xml…) : servis tels quels
     if (/\.[a-z0-9]{2,5}$/i.test(path) && !path.endsWith(".html")) return null;
-    // Toute autre page du site (accueil, artistes, contact…) → .fr
-    return redirect(`${FR_SITE}${path.replace(/\.html$/, "")}${url.search}`);
+    // Toute autre adresse : vraie 404 (et non plus une redirection vers le site SLP, qui faisait passer la boutique pour un miroir du .fr aux yeux de Google)
+    return new Response('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page introuvable | Boutique SLP</title></head><body style="font-family:sans-serif;text-align:center;padding:60px"><h1>Page introuvable</h1><p><a href="https://slpstore.fr/">Retour à la boutique</a></p></body></html>', { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
 
-  // Boutique déplacée sur le .store : /boutique et fiches produit du .fr → .store
-  if (STORE_MODE === "main" && host.endsWith("soundlightprod.fr") && !isApi) {
-    if (/^\/boutique(\.html)?$/.test(path)) return redirect(`${STORE_SITE}/${url.search}`);
-    if (path.startsWith("/produits/")) return redirect(`${STORE_SITE}${path.replace(/\.html$/, "")}${url.search}`);
-    if (/^\/cgv-boutique(\.html)?$/.test(path)) return redirect(`${STORE_SITE}/cgv-boutique${url.search}`);
+  // Boutique indépendante : le site SLP (.fr / .com) ne sert ni ne redirige aucune page de la boutique (404)
+  if (STORE_MODE === "main" && /(^|\.)soundlightprod\.(fr|com)$/.test(host) && !isApi &&
+      /^\/(boutique|boutique-merci|cgv-boutique|contact-boutique|mentions-legales-boutique|retractation)(\.html)?$|^\/(produits|store-en|galerie-produits)\//.test(path)) {
+    return storeNotFound();
   }
 
-  // Les fichiers anglais de la boutique ne sont visibles que sur slpstore.fr
-  if (path.startsWith("/store-en/") && /soundlightprod\.(fr|com)$/.test(host)) {
-    return redirect(`${STORE_SITE}/en/${path.slice(10).replace(/^boutique(\.html)?$/, "").replace(/\.html$/, "")}`);
-  }
+
+
 
   // Ancienne fiche DJ provisoire remplacée par la fiche DJ Animation
   if (path.endsWith("/dj-provisoire.html") || path.endsWith("/dj-provisoire")) {
@@ -1262,6 +1268,13 @@ async function meteoData(env) {
        WHERE is_bot = 0 AND ${notTest("cree_le")} AND action = 'photos' AND cree_le >= datetime('now', '-7 days') GROUP BY site, page ORDER BY n DESC`);
   return { rapport: rapport[0] || null, sites, prospects, contact: { clics: contactClics, pages: contactPages, demandes: contactDemandes, menu: chatMenu, photos: photosRows }, google: { releve: googleReleve[0] || null, jours: googleJours, requetes, index }, brevo, liens, mails,
     youtube: { releve: ytReleve[0] || null, videos: ytVideos, stats: ytStats, site: videoSite } };
+}
+
+let linkClicksReady = false;
+async function ensureLinkClicksTable(env) {
+  if (linkClicksReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS link_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, cree_le TEXT NOT NULL DEFAULT (datetime('now')), site TEXT, page TEXT, destination TEXT NOT NULL, session_id TEXT, city TEXT, device TEXT)").run();
+  linkClicksReady = true;
 }
 
 // Tableau de bord des stats : tout ce qu'il faut pour les graphiques, en une seule requête (admin).
@@ -2199,6 +2212,8 @@ export default {
           if (t(body.site_web, 50)) return json({ ok: true, token: "x" }, 200, origin); // champ piège (robots)
           const text = t(body.body, 1000);
           if (!text) return json({ ok: false, error: "Message vide." }, 400, origin);
+          // Une nouvelle conversation exige une adresse email valide (pour pouvoir répondre si la conversation est interrompue)
+          if (!t(body.token, 64) && !/[^\s@,;·]+@[^\s@,;·]+\.[^\s@,;·]{2,}/.test(String(body.contact || ""))) return json({ ok: false, error: "Merci d’indiquer votre adresse email pour que nous puissions vous répondre (rechargez la page si besoin)." }, 400, origin);
           // Anti-spam : refus des liens (le délai minimum et Turnstile ne concernent que l'ouverture d'une conversation)
           if (!t(body.token, 64)) {
             const bloque = await antiSpam(request, env, body, [text, body.name, body.contact], "chat");
@@ -2397,6 +2412,16 @@ export default {
         return new Response(JSON.stringify({ ok: true, id, q: `${a} ${op} ${b}` }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(origin) } });
       }
 
+      // POST /api/retractation — rétractation en ligne (boutique et SLP Digital)
+      if (url.pathname === "/api/retractation" && request.method === "POST" && env.DB) {
+        const body = await request.json().catch(() => ({}));
+        const res = await handleRetractation(env, body, {
+          ipHash: await ipHashOf(request), origin: request.headers.get("Origin") || request.headers.get("Referer") || "",
+          alerte: (r) => { const p = sendAdminPush(env, { msg: { title: "↩️ Rétractation reçue", body: `${r.site === "digital" ? "SLP Digital" : "Boutique"} : ${r.reference}`, url: "/admin-contacts.html" } }).catch((e) => console.error("retractation: push", e && e.message)); if (ctx && ctx.waitUntil) ctx.waitUntil(p); },
+        });
+        return json(res.data, res.status, origin);
+      }
+
       // POST /api/contact — demande de devis : enregistrée dans D1 (jamais perdue, une seule fois par soumission),
       // puis notification email et statistique en tâche secondaire. Réponse : { ok, reference }.
       if (url.pathname === "/api/contact" && request.method === "POST") {
@@ -2486,6 +2511,16 @@ export default {
       // POST /api/contact-event — { action: appel|whatsapp|mail|formulaire|devis|suivre|chat|chat_menu|photos, page, session_id } : clics vers le contact (et « Suivez-nous »)
       if (url.pathname === "/api/contact-event" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
+        // action « lien » : clic vers un autre site (page de départ et adresse visée), rangé à part des clics de contact
+        if (body.action === "lien") {
+          const cfL = request.cf || {}; const vpL = visitProfile(request, body, cfL);
+          const dest = String(body.destination || "").split(/[?#]/)[0].slice(0, 200);
+          if (vpL.isBot || !/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(dest)) return json({ ok: true }, 200, origin);
+          await ensureLinkClicksTable(env);
+          await env.DB.prepare("INSERT INTO link_clicks (site, page, destination, session_id, city, device) VALUES (?, ?, ?, ?, ?, ?)")
+            .bind(siteFromRequest(request, body), String(body.page || "").slice(0, 200) || null, dest, String(body.session_id || "").slice(0, 60) || null, cfL.city || null, vpL.device).run();
+          return json({ ok: true }, 200, origin);
+        }
         const action = ["appel", "whatsapp", "mail", "formulaire", "devis", "suivre", "chat", "chat_menu", "photos"].includes(body.action) ? body.action : null;
         if (!action) return json({ ok: false }, 200, origin);
         const cf = request.cf || {}; const vp = visitProfile(request, body, cf);
@@ -2540,6 +2575,15 @@ export default {
         return json({ groupes: results, evenements }, 200, origin);
       }
 
+      // GET /api/admin/pubs — publicités Meta : coûts (table pub_couts) rapprochés des visites et contacts du site
+      if (url.pathname === "/api/admin/pubs" && request.method === "GET") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        const couts = (await env.DB.prepare("SELECT campagne, SUM(depense) AS depense, SUM(impressions) AS impressions, SUM(clics) AS clics, MAX(maj_le) AS maj FROM pub_couts GROUP BY campagne").all()).results;
+        const visites = (await env.DB.prepare("SELECT referrer, COUNT(DISTINCT COALESCE(session_id, id)) AS visiteurs FROM page_visits WHERE is_bot = 0 AND referrer LIKE 'emailing-meta.%' GROUP BY referrer").all()).results;
+        const contacts = (await env.DB.prepare("SELECT v.referrer, COUNT(DISTINCT c.id) AS contacts FROM contact_events c JOIN (SELECT DISTINCT session_id, referrer FROM page_visits WHERE referrer LIKE 'emailing-meta.%' AND session_id IS NOT NULL AND session_id != '') v ON v.session_id = c.session_id WHERE c.is_bot = 0 AND c.action IN ('appel','whatsapp','mail','devis','envoi') GROUP BY v.referrer").all()).results;
+        return json({ couts, visites, contacts }, 200, origin);
+      }
+
       // POST /api/track-visit — { artist_slug, session_id } : enregistre une visite (public, appelé
       // depuis chaque page). session_id (généré côté navigateur, une fois par onglet/session) permet
       // de reconstituer le parcours d'un même visiteur à travers plusieurs pages.
@@ -2572,6 +2616,9 @@ export default {
             if (b && b.n >= 6) await env.DB.prepare("UPDATE page_visits SET is_bot = 2 WHERE is_bot = 0 AND visited_at >= datetime('now', '-3 seconds')").run();
           } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
         }
+        // Ménage des rafales : les visites classées robot (is_bot = 2) depuis plus de 30 secondes sont supprimées (la rafale sert de mémoire
+        // pendant quelques secondes pour la détection ci-dessus, puis plus rien n'est conservé). Passages de Taiyuan laissés tels quels.
+        try { await env.DB.prepare("DELETE FROM page_visits WHERE is_bot = 2 AND (city IS NULL OR city <> 'Taiyuan') AND visited_at < datetime('now', '-30 seconds')").run(); } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
         // Scanners de liens (antivirus, filtres anti-spam) : sessions d'une seule page, mentions légales ou CGV boutique, sans provenance
         // externe, arrivées par grappes (une autre session du même genre dans les 5 minutes). Marquées is_bot = 2, comme les rafales.
         // Une visite isolée (lecture humaine, lien d'un moteur de recherche) n'est jamais touchée.
@@ -2587,6 +2634,16 @@ export default {
                 await env.DB.prepare("UPDATE page_visits SET is_bot = 2 WHERE is_bot = 0 AND session_id IN (" + ids.map(() => "?").join(",") + ")").bind(...ids).run();
               }
             }
+          } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
+        }
+        // Rafales lentes : 6 sessions différentes ou plus en 5 minutes, toutes sur ordinateur, sans provenance, sans identifiant visiteur
+        // et d'au plus 2 pages (scanner réparti sur plusieurs réseaux, ex. 19 sessions en 5 min le 9 déc. 2026 sur la boutique et SLP).
+        // Marquées is_bot = 2, avant l'alerte « nouvelle visite ». Les visites avec provenance (Google, mailing, réseaux) ne sont jamais touchées.
+        if (!vp.isBot && !vp.referrer && !visitorId && vp.device === "Ordinateur" && session_id) {
+          try {
+            const grappe = "SELECT session_id FROM page_visits WHERE referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND session_id IS NOT NULL AND is_bot IN (0, 2) AND visited_at >= datetime('now', '-5 minutes') GROUP BY session_id HAVING COUNT(*) <= 2";
+            const g = await env.DB.prepare("SELECT COUNT(*) AS n FROM (" + grappe + ")").first();
+            if (g && g.n >= 6) await env.DB.prepare("UPDATE page_visits SET is_bot = 2 WHERE is_bot = 0 AND referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND visited_at >= datetime('now', '-10 minutes') AND session_id IN (" + grappe + ")").run();
           } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
         }
         // Alerte « nouvelle visite » (SuiviStats) : à la première page d'une visite réelle, juste après son enregistrement.
@@ -2780,6 +2837,20 @@ export default {
         const u2 = new URL(url); u2.searchParams.delete("site"); const bySite = await env.DB.prepare("SELECT site, COUNT(*) as n, COUNT(DISTINCT COALESCE(session_id, id)) as visites FROM page_visits WHERE " + siteWhere(u2) + " GROUP BY site").all(); return { grand_total: grandTotal?.n || 0, pages: results, by_site: bySite.results }; });
       }
 
+      // GET /api/admin/link-clicks?site=&from=&to= — clics vers d'autres sites, jours en heure de Paris, les plus récents d'abord (admin)
+      if (url.pathname === "/api/admin/link-clicks" && request.method === "GET") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        await ensureLinkClicksTable(env);
+        const s = url.searchParams.get("site"), re = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, f = url.searchParams.get("from"), t = url.searchParams.get("to");
+        const jour = `date(cree_le, ${PARIS_OFFSET("cree_le")})`;
+        let where = "1=1" + privSql(url.searchParams.get("scope") === "suivi");
+        if (TRACKED_SITES.includes(s)) where += " AND site = '" + s + "'";
+        if (f && re.test(f)) where += ` AND ${jour} >= '${f}'`;
+        if (t && re.test(t)) where += ` AND ${jour} <= '${t}'`;
+        const { results } = await env.DB.prepare(`SELECT cree_le, site, page, destination, session_id, city, device FROM link_clicks WHERE ${where} ORDER BY id DESC LIMIT 100`).all();
+        return json({ clics: results || [] }, 200, origin);
+      }
+
       // GET /api/admin/visits-map?period=today|week|month|all — points géolocalisés pour la carte (admin)
       if (url.pathname === "/api/admin/visits-map" && request.method === "GET") {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
@@ -2867,6 +2938,30 @@ export default {
       // PERSO-Famille : agenda privé famille (comptes séparés de l'admin, voir familleHandler)
       if ((url.pathname.startsWith("/api/famille/") || url.pathname.startsWith("/api/admin/famille/")) && env.DB) {
         return await familleHandler(request, env, url, origin);
+      }
+
+      // Accès direct à l'espace Bonne Idée Tribute (jeton à usage unique, valable 2 minutes)
+      if (url.pathname === "/api/admin/bonneidee/sso" && request.method === "POST") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        if (!env.BONNEIDEE_DB) return json({ error: "Base Bonne Idée non reliée" }, 500, origin);
+        const sa = await env.BONNEIDEE_DB.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").first();
+        if (!sa) return json({ error: "Aucun administrateur actif" }, 404, origin);
+        const tk = snHex(crypto.getRandomValues(new Uint8Array(32)));
+        const th = snHex(await crypto.subtle.digest("SHA-256", SN_ENC.encode(tk)));
+        await env.BONNEIDEE_DB.prepare("INSERT INTO sso_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(th, sa.id, Date.now() + 120000).run();
+        return json({ url: `https://bonneidee.soundlightprod.fr/sso?t=${tk}`, embed: true }, 200, origin);
+      }
+
+      // Accès direct à l'espace Héritage Balavoine (jeton à usage unique, valable 2 minutes)
+      if (url.pathname === "/api/admin/heritagebalavoine/sso" && request.method === "POST") {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        if (!env.BALAVOINE_DB) return json({ error: "Base Héritage Balavoine non reliée" }, 500, origin);
+        const sa = await env.BALAVOINE_DB.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").first();
+        if (!sa) return json({ error: "Aucun administrateur actif" }, 404, origin);
+        const tk = snHex(crypto.getRandomValues(new Uint8Array(32)));
+        const th = snHex(await crypto.subtle.digest("SHA-256", SN_ENC.encode(tk)));
+        await env.BALAVOINE_DB.prepare("INSERT INTO sso_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(th, sa.id, Date.now() + 120000).run();
+        return json({ url: `https://heritagebalavoine.soundlightprod.fr/sso?t=${tk}`, embed: true }, 200, origin);
       }
 
       // Accès direct au Cabaret Bambino (jeton à usage unique, valable 2 minutes), comme Supernova
@@ -3059,6 +3154,7 @@ export default {
       // Rappel famille du jour : une seule fois, au passage de 8 h 00 (heure de Paris)
       const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.scheduledTime || Date.now()));
       if (hm === "08:00" && env.DB) ctx.waitUntil(familleRappelDuJour(env).catch((e) => console.error("famille: rappel", e && e.message)));
+      ctx.waitUntil(retryRetractations(env).catch((e) => console.error("retractation: reprise", e && e.message)));
       ctx.waitUntil(crmAnalyseChatsRecents(env).catch((e) => console.error("crm: analyse chats", e && e.message)));
       return;
     }

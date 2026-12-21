@@ -8,7 +8,12 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "slp-db", "database_id": "c34e8fe6-a869-40cb-961b-778d03fca13b" },
     { "binding": "SUPERNOVA_DB", "database_name": "supernova-db", "database_id": "095af135-021d-4c3a-8cae-d55ddf61d2f5" },
-    { "binding": "BAMBINO_DB", "database_name": "bambino-db", "database_id": "86f6d936-d6e4-45cf-9eb2-6453a1818b22" }
+    { "binding": "BAMBINO_DB", "database_name": "bambino-db", "database_id": "86f6d936-d6e4-45cf-9eb2-6453a1818b22" },
+    { "binding": "BONNEIDEE_DB", "database_name": "bonneidee-db", "database_id": "b16e1ed1-202b-469a-911b-c40fcaa9811a" },
+    { "binding": "BALAVOINE_DB", "database_name": "heritagebalavoine-db", "database_id": "99900aae-8471-4594-a6a6-c1328cfb3cf2" }
+  ],
+  "services": [
+    { "binding": "SLP_STATS", "service": "slp-stats" }
   ],
   "r2_buckets": [
     { "binding": "CRM_FILES", "bucket_name": "slp-crm-fichiers" }

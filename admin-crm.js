@@ -12,8 +12,8 @@
   let stage = 'nouv', agOffres = [], agDevis = [], agMonth = '';
   // Une page par étape : chaque étape regroupe des catégories de la liste ; le contact passe d'une étape à l'autre quand tu avances
   const STAGES = [['nouv', '🆕 Nouvelles', ['nouv']], ['cours', '💬 Échange', ['cours']], ['prop', '📝 Proposition à faire / prête', ['oaf', 'opret']], ['propenv', '📨 Proposition envoyée', ['prop']],
-    ['nego', '🔥 Négociation', ['nego']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
-  const AG_STAGES = ['prop', 'propenv', 'nego', 'devis'];
+    ['nego', '🔥 Négociation', ['nego']], ['oacc', '🤝 Offres acceptées', ['oacc']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
+  const AG_STAGES = ['prop', 'propenv', 'nego', 'oacc', 'devis'];
   const $ = (id) => document.getElementById(id);
   const ce = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => new Date().toISOString().slice(0, 10);
@@ -108,6 +108,7 @@
     #tab-crm .crm-cat.nego{border-color:#ff7a1a;color:#ffb27a}
     #tab-crm .crm-cat.cours{border-color:#8b8aa0}
     #tab-crm .crm-cat.signe{border-color:#22c55e;color:#86efac}
+    #tab-crm .crm-cat.oacc{border-color:#14b8a6;color:#99f6e4}
     #tab-crm .crm-cat.refus{border-color:#ff4d7d;color:#ffc2d3;border-style:dashed}
     #tab-crm .crm-cat.perdu{border-color:#ff4d7d;color:#ffc2d3}
     #tab-crm .crm-badge.nouv{background:var(--amber);color:#1b1300}
@@ -198,9 +199,9 @@
   const isNouv = (c) => c.statut === 'prospect' && c.etape === 'nouveau';
   const isDaf = (c) => !!c.devis_a_faire && !c.pdf_devis_id && !c.devis_prets && c.statut !== 'perdu'; // devis déjà joint en PDF = envoyé, plus à faire
   const isOaf = (c) => !!c.offre_a_faire && !c.pdf_offre_id && !c.offres_pretes && c.statut !== 'perdu'; // proposition déjà jointe en PDF = envoyée, plus à faire
-  const clsEtat = (c) => isDaf(c) || isOaf(c) ? ' daf' : isNouv(c) ? ' nouv' : c.statut === 'client' ? ' signe' : c.statut === 'prospect' && c.etape === 'devis' ? ' devis' : c.statut === 'prospect' && c.etape === 'negociation' ? ' nego' : c.statut === 'prospect' && c.etape === 'proposition' ? ' prop' : '';
+  const clsEtat = (c) => isDaf(c) || isOaf(c) ? ' daf' : isNouv(c) ? ' nouv' : c.statut === 'client' || (c.statut !== 'perdu' && c.offres_acceptees > 0) ? ' signe' : c.statut === 'prospect' && c.etape === 'devis' ? ' devis' : c.statut === 'prospect' && c.etape === 'negociation' ? ' nego' : c.statut === 'prospect' && c.etape === 'proposition' ? ' prop' : '';
   const isMarque = (c) => (c.marque || 'slp') === marque;
-  const catOf = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
+  const catOf = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_acceptees > 0 ? 'oacc' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
   const stageCats = () => (STAGES.find((x) => x[0] === stage) || [])[2];
   function filtered() {
     return all.filter((c) => {
@@ -222,7 +223,7 @@
   }
 
   // ----- Étape suivante : un clic fait passer le contact à l'étape d'après -----
-  const NEXT = { nouv: ['Contacté'], cours: ['Proposition à faire'], oaf: ['Proposition envoyée'], opret: ['Proposition envoyée'], prop: ['Négociation'], nego: ['Devis à faire'], daf: ['Devis envoyé'], dpret: ['Devis envoyé'], devis: ['Devis signé'], refus: ['Nouvelle proposition'], perdu: ['Nouvelle proposition'] };
+  const NEXT = { nouv: ['Contacté'], cours: ['Proposition à faire'], oaf: ['Proposition envoyée'], opret: ['Proposition envoyée'], prop: ['Négociation'], nego: ['Devis à faire'], oacc: ['Devis à faire'], daf: ['Devis envoyé'], dpret: ['Devis envoyé'], devis: ['Devis signé'], refus: ['Nouvelle proposition'], perdu: ['Nouvelle proposition'] };
   async function nextStep(c) {
     const cat = catOf(c);
     try {
@@ -232,7 +233,7 @@
       else if (cat === 'oaf') await api('/contacts/' + c.id, { method: 'PUT', body: { offre_a_faire: 0, etape: 'proposition' } });
       else if (cat === 'opret') { const d = await api('/contacts/' + c.id); for (const o of (d.offres || []).filter((x) => x.statut === 'brouillon')) await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'envoyee' } }); }
       else if (cat === 'prop') await api('/contacts/' + c.id, { method: 'PUT', body: { etape: 'negociation' } });
-      else if (cat === 'nego') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 1 } });
+      else if (cat === 'nego' || cat === 'oacc') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 1 } });
       else if (cat === 'daf') await api('/contacts/' + c.id, { method: 'PUT', body: { devis_a_faire: 0, etape: 'devis' } });
       else if (cat === 'dpret') { const d = await api('/contacts/' + c.id); for (const v of (d.devis || []).filter((x) => x.statut === 'brouillon')) await api('/devis/' + v.id, { method: 'PUT', body: { statut: 'envoye' } }); }
       else if (cat === 'devis') {
@@ -258,6 +259,7 @@
     const lieuOf = (x) => x.organisation || x.ville || [x.prenom, x.nom].filter(Boolean).join(' ') || 'Sans nom';
     const items = [];
     agOffres.filter(ok).filter((x) => x.statut === 'brouillon' || x.statut === 'envoyee').forEach((x) => items.push({ k: 'prop', c: '#a855f7', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.statut === 'brouillon' ? 'proposition à envoyer' : 'proposition envoyée' }));
+    agOffres.filter(ok).filter((x) => x.statut === 'acceptee' && x.contact_statut !== 'client').forEach((x) => items.push({ k: 'oacc', c: '#14b8a6', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: 'proposition acceptée' }));
     agDevis.filter(ok).filter((x) => x.statut === 'brouillon' || x.statut === 'envoye').forEach((x) => items.push({ k: 'devis', c: '#2f9bff', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.statut === 'brouillon' ? 'devis à envoyer' : 'devis envoyé' }));
     agDevis.filter(ok).filter((x) => x.statut === 'accepte').forEach((x) => items.push({ k: 'signe', c: '#22c55e', date: x.date_evenement || x.contact_date_evenement || '', lieu: lieuOf(x), sp: art(x), cid: x.contact_id, st: x.agenda_actu_id ? 'signé : dans l\'agenda SLP' : 'signé' }));
     return items;
@@ -279,7 +281,7 @@
     }
     const sans = items.filter((i) => !i.date && i.k !== 'signe').length;
     box.innerHTML = `<div class="ag"><div class="ag-h"><button type="button" class="period-btn" data-ag="-1">◀</button><b>${MOIS_AG[M - 1]} ${Y}</b><button type="button" class="period-btn" data-ag="1">▶</button><button type="button" class="period-btn" data-ag="0">Aujourd'hui</button>
-      <span class="ag-leg"><i style="background:#a855f7"></i>proposition <i style="background:#2f9bff"></i>devis <i style="background:#22c55e"></i>signé</span></div>
+      <span class="ag-leg"><i style="background:#a855f7"></i>proposition <i style="background:#14b8a6"></i>acceptée <i style="background:#2f9bff"></i>devis <i style="background:#22c55e"></i>signé</span></div>
       <div class="ag-g">${['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].map((x) => `<div class="ag-d">${x}</div>`).join('')}${cells}</div>
       <p class="vz-note">Propositions et devis placés à la date de l'événement. Quand le devis est signé, le spectacle passe dans l'agenda principal de SLP.${sans ? ` ${sans} sans date d'événement (à renseigner sur la fiche).` : ''}</p></div>`;
     box.querySelectorAll('[data-ag]').forEach((b) => (b.onclick = () => { const v = +b.dataset.ag; if (!v) agMonth = today().slice(0, 7); else { const dt = new Date(Date.UTC(Y, M - 1 + v, 1)); agMonth = dt.toISOString().slice(0, 7); } renderAgenda(); }));
@@ -294,11 +296,12 @@
     const n = (f) => pool.filter(f).length;
     const nLate = n((c) => c.statut !== 'perdu' && c.date_relance && c.date_relance <= today());
     const ca = pool.reduce((s, c) => s + (c.ca_accepte || 0), 0), enc = pool.reduce((s, c) => s + (c.devis_en_cours || 0), 0);
-    const offEnc = pool.reduce((s, c) => s + (c.offres_en_cours || 0), 0);
+    const offEnc = pool.reduce((s, c) => s + (c.offres_en_cours || 0), 0), offOk = pool.reduce((s, c) => s + (c.offres_acceptees || 0), 0);
     const kpi = (v, l, k) => `<div class="crm-kpi${k ? ' clk' : ''}"${k ? ` data-kpi="${k}" role="button" tabindex="0"` : ''}><b>${v}</b><span>${l}</span></div>`;
-    $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects') + kpi(n((c) => c.statut === 'client'), 'clients')
-      + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente', 'offres') + kpi(eur(enc) + ' <small>HT</small>', 'devis en attente', 'devis') + kpi(eur(ca) + ' <small>HT</small>', 'devis acceptés', 'acceptes');
-    $('crmStats').querySelectorAll('[data-kpi]').forEach((el) => { el.onclick = () => openKpi(el.dataset.kpi); el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openKpi(el.dataset.kpi); } }; });
+    $('crmStats').innerHTML = kpi(n((c) => c.statut === 'prospect' || c.statut === 'perdu'), 'prospects', 'v-prospect') + kpi(n((c) => c.statut === 'client'), 'clients', 'v-client')
+      + kpi(eur(offEnc) + ' <small>HT</small>', 'propositions en attente', 'offres') + kpi(eur(offOk) + ' <small>HT</small>', 'propositions acceptées', 'offres-ok')
+      + kpi(eur(enc) + ' <small>HT</small>', 'contrats en attente', 'devis') + kpi(eur(ca) + ' <small>HT</small>', 'contrats reçus signés', 'acceptes');
+    $('crmStats').querySelectorAll('[data-kpi]').forEach((el) => { const go = () => { const k = el.dataset.kpi; if (k.startsWith('v-')) { stage = 'tous'; vue = k.slice(2); filtreEtape = ''; render(); const l = $('crmSeg'); if (l && l.scrollIntoView) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else openKpi(k); }; el.onclick = go; el.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; });
     const segs = [['prospect', 'Prospects'], ['client', 'Clients'], ['relance', '⏰ À relancer (' + nLate + ')'], ['perdu', 'Perdus'], ['tous', 'Tous']];
     $('crmSeg').innerHTML = segs.map(([k, l]) => `<button type="button" class="period-btn${vue === k ? ' on' : ''}" data-v="${k}">${l}</button>`).join('');
     $('crmSeg').querySelectorAll('button').forEach((b) => (b.onclick = () => { vue = b.dataset.v; filtreEtape = ''; render(); }));
@@ -326,7 +329,7 @@
     });
     const TL = (t) => (TYPES_J.find((x) => x[0] === t) || [0, t])[1];
     const offLines = (c) => { let l = []; try { l = c.offres_json ? JSON.parse(c.offres_json) : []; } catch (e) { l = []; }
-      return l.filter((o) => o.s !== 'refusee').map((o) => `<span class="crm-badge prio money">${o.e ? ce(o.e) + ' · ' : ''}${o.m != null ? eur(o.m) + ' HT' : 'montant ?'}${o.s === 'brouillon' ? ' · prête à envoyer' : ''}</span>${o.c ? `<span class="crm-sub">${ce(plus(o.c))}</span>` : ''}`).join(''); };
+      return l.filter((o) => o.s !== 'refusee').map((o) => `<span class="crm-badge prio money">${o.e ? ce(o.e) + ' · ' : ''}${o.m != null ? eur(o.m) + ' HT' : 'montant ?'}${o.s === 'brouillon' ? ' · prête à envoyer' : ''}${o.s === 'acceptee' ? ' · ✅ acceptée' : ''}</span>${o.c ? `<span class="crm-sub">${ce(plus(o.c))}</span>` : ''}`).join(''); };
     const head = '<div class="crm-row head"><span>Contact</span><span>Étape</span><span>Premier / dernier contact</span><span>Montant</span><span></span></div>';
     const rowHtml = (c) => {
       const late = c.statut !== 'perdu' && c.date_relance && c.date_relance <= today();
@@ -336,7 +339,7 @@
       const sub = [ce(sousNom(c)), c.ville ? `<span class="vil">${ce(c.ville)}</span>` : '', ce(c.categorie)].filter(Boolean).join(' · ');
       return `<div class="crm-row${clsEtat(c)}" data-id="${c.id}">
         <div class="c-nom"><h4>${c.priorite ? '⭐ ' : ''}${ce(nomAff(c))}</h4><div class="crm-sub">${sub}</div>${c.prochaine_action ? `<div class="crm-sub">→ ${ce(c.prochaine_action)}</div>` : ''}</div>
-        <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut === 'client' ? '<span class="crm-badge signe">✅ Devis signé</span>' : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
+        <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut !== 'client' && c.statut !== 'perdu' && c.offres_acceptees > 0 ? '<span class="crm-badge signe">🤝 Offre acceptée</span>' : ''}${c.statut === 'client' ? '<span class="crm-badge signe">✅ Devis signé</span>' : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
           ${c.offre_envoyee_le ? `<span class="crm-sub">📨 offre envoyée le ${fmtD(c.offre_envoyee_le)}</span>` : ''}${late ? `<span class="crm-badge late">⏰ relance ${fmtD(c.date_relance)}</span>` : c.date_relance ? `<span class="crm-sub">relance ${fmtD(c.date_relance)}</span>` : ''}</div>
         <div class="c-last"><span class="crm-sub">📅 Premier contact : <b>${fmtD(origine(c).slice(0, 10))}</b></span>${d ? `<b>Dernier contact : ${fmtDT(q)}</b><span class="crm-sub">${ce(TL(d.t))}${ex ? ' · ' + ce(ex) : ''}</span>` : '<span class="crm-sub">Aucun échange noté</span>'}</div>
         <div class="c-money">${offLines(c)}${c.devis_en_cours ? `<span class="crm-badge prio money">Devis ${eur(c.devis_en_cours)} HT</span>` : ''}${c.devis_prets ? `<span class="crm-badge prio money">Devis ${c.devis_prets_ht ? eur(c.devis_prets_ht) + ' HT' : 'montant ?'} · prêt à envoyer</span>` : ''}</div>
@@ -351,8 +354,8 @@
         </div></div>`;
     };
     // affichage par catégories (sauf la vue « À relancer », triée par date de relance)
-    const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
-    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Refusés / perdus (restent prospects : nouvelles offres possibles)']];
+    const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_acceptees > 0 ? 'oacc' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
+    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['oacc', '🤝 Offres acceptées : devis à faire'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Refusés / perdus (restent prospects : nouvelles offres possibles)']];
     const shown = rows.slice(0, 300);
     let html;
     if (vue === 'relance' && !enEtape) html = shown.map(rowHtml).join('');
@@ -432,28 +435,62 @@
         html = head('Propositions en attente', `${groups.length} événement${groups.length > 1 ? 's' : ''} compté${groups.length > 1 ? 's' : ''} (propositions envoyées ou prêtes à envoyer). Quand plusieurs propositions concernent le même événement (propositions au choix), c'est leur moyenne qui est comptée.`)
           + (groups.map((g) => g.items.length === 1 ? rowsHtml(g.items, OST) : `<div class="kd-h" style="color:var(--amber)">${ce(lieu(g.items[0]))} · ${ce(g.items[0].evenement || '')} : moyenne de ${g.items.length} propositions = ${eur(g.avg)} HT</div>${rowsHtml(g.items, OST, ' off')}`).join('') || '<p class="vz-note">Aucune proposition en attente.</p>')
           + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
+      } else if (kind === 'offres-ok') {
+        const OST = { acceptee: ['Acceptée', '#22c55e'] };
+        const list = (await api('/offres-liste')).offres.filter((o) => (o.marque || 'slp') === marque && o.statut === 'acceptee').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
+        const total = list.reduce((s, o) => s + (o.montant_ht || 0), 0);
+        const ret = (o) => { try { return o.choix_ok ? JSON.parse(o.choix_ok) : []; } catch (e) { return []; } };
+        html = head('Propositions acceptées', `${list.length} proposition${list.length > 1 ? 's' : ''} acceptée${list.length > 1 ? 's' : ''}. Le tarif définitif se modifie ici si besoin.`)
+          + (list.map((o) => rowsHtml([o], OST) + `<div class="kd-h" data-nodrill="1" style="font-size:.92rem">${ret(o).length ? 'Retenus : ' + ret(o).map((x) => ce(x.n) + ' ' + eur(x.m) + ' HT').join(' · ') + ' — ' : ''}tarif définitif HT : <input class="kd-pr" data-oid="${o.id}" inputmode="decimal" value="${o.montant_ht != null ? o.montant_ht : ''}" style="width:110px;padding:4px 6px"> <button type="button" class="period-btn kd-sv" data-oid="${o.id}" style="padding:4px 10px;font-size:.8rem">Mettre à jour</button> <span class="kd-ok"></span></div>`).join('') || '<p class="vz-note">Aucune proposition acceptée.</p>')
+          + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
       } else if (kind === 'devis') {
         const DST = { brouillon: ['À envoyer', '#f59e0b'], envoye: ['Envoyé', '#2f9bff'] };
         const list = (await api('/devis-liste')).devis.filter((o) => (o.marque || 'slp') === marque && o.statut === 'envoye').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
         const total = list.reduce((s, o) => s + (o.montant_ht || 0), 0);
-        html = head('Devis en attente', `${list.length} devis envoyé${list.length > 1 ? 's' : ''}, en attente de réponse du client.`)
-          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun devis en attente.</p>')
+        html = head('Contrats en attente', `${list.length} devis envoyé${list.length > 1 ? 's' : ''}, en attente de signature du client.`)
+          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun contrat en attente.</p>')
           + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
       } else {
         const DST = { accepte: ['Accepté', '#22c55e'] };
         const list = (await api('/devis-liste')).devis.filter((o) => (o.marque || 'slp') === marque && o.statut === 'accepte').sort((a, b) => (b.montant_ht || 0) - (a.montant_ht || 0));
         const total = list.reduce((s, o) => s + (o.montant_ht || 0), 0);
-        html = head('Devis acceptés', `${list.length} devis accepté${list.length > 1 ? 's' : ''}.`)
-          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun devis accepté.</p>')
+        html = head('Contrats reçus signés', `${list.length} devis accepté${list.length > 1 ? 's' : ''}.`)
+          + (rowsHtml(list, DST) || '<p class="vz-note">Aucun contrat reçu signé.</p>')
           + `<div class="kd-tot"><span>Total</span><span>${eur(total)} HT</span></div>`;
       }
       modal(html);
       $('crmModal').querySelectorAll('.kd-r').forEach((r) => (r.onclick = () => { closeModal(); openDetail(+r.dataset.cid); }));
+      // tarif définitif d'une proposition acceptée : modifiable directement ici
+      $('crmModal').querySelectorAll('.kd-sv').forEach((b) => (b.onclick = async () => {
+        const inp = b.parentNode.querySelector('.kd-pr'), msg = b.parentNode.querySelector('.kd-ok');
+        try { await api('/offres/' + b.dataset.oid, { method: 'PUT', body: { montant_ht: inp.value } }); msg.textContent = '✓ mis à jour'; load(); setTimeout(() => openKpi('offres-ok'), 600); }
+        catch (e) { msg.textContent = e.message; }
+      }));
     } catch (e) { modal(`<div class="kd-t"><h3>Détail indisponible</h3><button type="button" class="period-btn" onclick="crmClose()">✕ Fermer</button></div><p class="vz-note">Erreur : ${ce(e.message)}</p>`); }
   }
 
+  // Les prix des PDF joints aux propositions alimentent les calculs : toute proposition en cours avec un PDF mais sans prix lu est lue automatiquement.
+  const pdfTried = new Set();
+  async function syncPdfMontants() {
+    try {
+      const todo = (await api('/offres-liste')).offres.filter((o) => (o.statut === 'brouillon' || o.statut === 'envoyee') && o.pdf_id && !o.ajuste && !pdfTried.has(o.id)
+        && !String(o.choix || '').split(/\r?\n/).some((l) => /:\s*\d/.test(l))).slice(0, 6);
+      let n = 0;
+      for (const o of todo) {
+        pdfTried.add(o.id);
+        try {
+          const rr = await fetch('/api/admin/crm/fichiers/' + o.pdf_id, { headers: { Authorization: 'Bearer ' + token } });
+          if (!rr.ok) continue;
+          const txt = await pdfChoix(await rr.arrayBuffer());
+          if (txt) { await api('/offres/' + o.id, { method: 'PUT', body: { choix: txt } }); n++; }
+        } catch (e) { /* PDF illisible : on garde le montant saisi */ }
+      }
+      if (n) { all = (await api('/contacts')).contacts; render(); }
+    } catch (e) { /* synchro facultative */ }
+  }
+
   async function load() {
-    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); if (window.loadCrmRelances) window.loadCrmRelances(); }
+    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); if (window.loadCrmRelances) window.loadCrmRelances(); syncPdfMontants(); }
     catch (e) { $('crmList').innerHTML = `<p class="vz-note">Erreur : ${ce(e.message)}</p>`; }
   }
 
@@ -525,7 +562,9 @@
     const files = (pid) => (d.fichiers || []).filter((f) => f.kind === kind && f.parent_id === pid);
     const line = (v) => `<div class="j" style="border-color:${col}"><b>${ce(v.ref || (kind === 'devis' ? 'Devis' : 'Proposition'))}</b> ${ce(v.objet || '')} — <b style="font-size:1.05rem">${v.montant_ht != null ? eur(v.montant_ht) + ' HT' : 'montant ?'}</b>${v.date_envoi ? ' · envoyé(e) le ' + fmtD(v.date_envoi) : ''}
         ${v.complement ? `<div style="font-size:.95rem;color:var(--amber)">${ce(plus(v.complement))}</div>` : ''}
-        <div class="crm-files">${files(v.id).map((f) => `<span class="crm-file"><a href="#" data-fv="${f.id}" data-fn="${ce(f.nom)}">📄 ${ce(f.nom)}</a> <small>${ko(f.taille)}</small> <a href="#" data-fd="${f.id}" style="color:var(--pink)" title="Retirer ce PDF">✕</a></span>`).join('') || '<span class="vz-note">Aucun PDF joint</span>'}</div>
+        ${v.ajuste ? (() => { const a = String(v.choix || '').split(/\n/).map((l) => parseFloat(l.slice(l.lastIndexOf(':') + 1).replace(/[\s\u00a0€]/g, '').replace(',', '.'))).filter(Number.isFinite); return `<div style="font-size:.9rem;color:var(--amber)">✏️ Prix final ajusté à la main${a.length ? ' (prix du PDF : ' + eur(Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100) + ' HT en moyenne)' : ''}</div>`; })() : ''}
+        ${v.choix_ok ? (() => { let r = []; try { r = JSON.parse(v.choix_ok); } catch (e) { /* ignoré */ } return `<div style="font-size:.95rem;margin:4px 0;color:#86efac">✅ Retenu${r.length > 1 ? 's' : ''} : ${r.map((x) => ce(x.n) + ' ' + eur(x.m) + ' HT').join(' · ')}<br><b>Tarif définitif : ${eur(v.montant_ht)} HT</b> <small>(modifiable via ✏️ modifier)</small></div>`; })() : v.choix ? `<div style="font-size:.9rem;margin:4px 0">${String(v.choix).split(/\n/).filter((l) => l.trim()).map((l) => '• ' + ce(l.trim())).join('<br>')}<br><b style="color:var(--amber)">Montant = moyenne des spectacles proposés (automatique)</b></div>` : ''}
+        <div class="crm-files">${files(v.id).map((f) => `<span class="crm-file"><a href="#" data-fv="${f.id}" data-fn="${ce(f.nom)}">📄 ${ce(f.nom)}</a> <small>${ko(f.taille)}</small> <a href="#" data-fd="${f.id}" style="color:var(--pink)" title="Retirer ce PDF">✕</a>${kind === 'offre' ? ` <a href="#" data-fx="${f.id}:${v.id}" style="font-size:.8rem" title="Lit le PDF : un spectacle et son prix HT par page, et remplit les spectacles au choix + le montant moyen">🔄 remplir les spectacles depuis ce PDF</a>` : ''}</span>`).join('') || '<span class="vz-note">Aucun PDF joint</span>'}</div>
         <div class="crm-bar" style="margin:4px 0 0"><button class="period-btn" type="button" data-view="${kind}:${v.id}" style="padding:6px 14px;font-size:.85rem;background:var(--blue);color:#06121f;font-weight:700;border-color:var(--blue)">👁 Voir ${kind === 'devis' ? 'le devis' : 'la proposition'}</button>
           <select data-st="${kind}:${v.id}" style="padding:6px 8px;font-size:14px">${opt(statuts, v.statut)}</select>
           <button class="period-btn" type="button" data-up="${kind}:${v.id}" style="padding:5px 12px;font-size:.78rem">📎 Joindre un PDF</button>
@@ -535,19 +574,23 @@
     if (kind === 'offre') {
       const groups = [];
       items.forEach((v) => { const k = (v.evenement || '').trim(); let g = groups.find((x) => x.k === k && k); if (!g) { g = { k, date: v.date_evenement, list: [] }; groups.push(g); } g.list.push(v); });
-      lines = groups.map((g) => (g.k ? `<div style="margin:12px 0 2px;font-size:1.02rem"><b>🎪 ${ce(g.k)}</b>${g.date ? ' · ' + fmtD(g.date) : ''}${g.list.length > 1 ? ` <span class="crm-badge prio">${g.list.length} propositions au choix</span>` : ''}</div>` : '') + g.list.map(line).join('')).join('');
+      lines = groups.map((g) => (g.k ? `<div style="margin:12px 0 2px;font-size:1.02rem"><b>🎪 ${ce(g.k)}</b>${g.date ? ' · ' + fmtD(g.date) : ''}${g.list.length > 1 ? ` <span class="crm-badge prio">${g.list.length} propositions au choix</span> <span class="crm-badge" style="background:var(--amber);color:#1a1200;font-weight:700">Moyenne comptée : ${eur(moyParEvt(g.list)[0].avg)} HT</span>` : ''}</div>` : '') + g.list.map(line).join('')).join('');
+      const stot = moyParEvt(items.filter((v) => v.statut === 'brouillon' || v.statut === 'envoyee')).reduce((x, g) => x + g.avg, 0);
+      if (stot > 0) lines += `<p class="vz-note" style="margin-top:10px"><b>Montant compté pour ce contact (propositions en attente) : ${eur(stot)} HT</b> — calculé automatiquement, 1 montant par événement (moyenne des propositions au choix).</p>`;
     } else lines = items.map(line).join('');
     const evts = kind === 'offre' ? [...new Set([d.contact.evenement].concat(items.map((v) => v.evenement)).filter(Boolean))] : [];
     return `<div class="crm-sec crm-doc ${kind}"><h4>${meta.h}</h4><p class="crm-sub">${meta.exp}</p>
         <div>${lines || `<p class="vz-note">Aucun${kind === 'devis' ? ' devis' : 'e proposition'}.</p>`}</div>
         <div class="crm-new" id="${p}NewT" data-def="＋ ${meta.nw}">＋ ${meta.nw}</div>
         <div class="row"><div><label>Réf.</label><input id="${p}Ref" placeholder="${refPh}"></div><div><label>Montant HT (€)</label><input id="${p}Mt" inputmode="decimal"></div></div>
+        ${kind === 'offre' ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="oAdj" style="width:auto"> J'ajuste le prix final <small>(coché : le montant HT saisi à la main est le bon ; sinon le prix du PDF est pris en compte)</small></label>` : ''}
         <div class="row"><div><label>Objet</label><input id="${p}Obj" placeholder="Soirée, mariage, fête du village…"></div><div><label>Statut</label><select id="${p}St">${opt(statuts, defSt)}</select></div></div>
         <div class="row"><div><label>Spectacle (pour l'agenda SLP)</label><select id="${p}Art">${artOpts('')}</select></div>${kind === 'devis' ? `<div><label>Date de l'événement</label><input id="vEvD" type="date"></div>` : '<div></div>'}</div>
         ${kind === 'devis' ? `<div class="row one"><div><label>Événement concerné</label><input id="vEvt" placeholder="ex. Foire de Sens"></div></div>` : ''}
         ${kind === 'offre' ? `<div class="row"><div><label>Événement concerné</label><input id="oEvt" list="oEvtL" placeholder="ex. Noël 2026, fête du village 2027">
           <datalist id="oEvtL">${evts.map((e) => `<option value="${ce(e)}">`).join('')}</datalist></div><div><label>Date de l'événement</label><input id="oEvD" type="date"></div></div>
           <div class="row one"><div><label>En plus du tarif / conditions</label><input id="oCpl" placeholder="ex. + VHR + SACD + technique, TVA 5,5 %"></div></div>
+          <div class="row one"><div><label>Spectacles proposés au choix (un par ligne : Nom : montant HT) — le montant HT ci-dessus devient leur moyenne, automatiquement</label><textarea id="oChx" rows="5" placeholder="Supernova : 5980&#10;Tribute Goldman : 6290&#10;Tribute Bee Gees : 6490"></textarea></div></div>
           <p class="vz-note">Même événement = propositions au choix (leur moyenne est comptée). Autre événement = autre ligne, même dans l'année.</p>` : ''}
         <div class="row one"><div><label>PDF à joindre (facultatif)</label><input id="${p}File" type="file" accept="application/pdf,.pdf"></div></div>
         <button class="period-btn" type="button" id="${p}Add" data-def="${meta.add}">${meta.add}</button> <button class="period-btn" type="button" id="${p}Cancel" style="display:none">Annuler la modification</button>
@@ -563,6 +606,47 @@
   }
 
   // Lecteur de PDF : récupère le fichier avec le mot de passe admin puis l'affiche dans la page.
+  // Lecture d'un PDF de proposition (un spectacle par page) : « Titre : montant HT » pour chaque page qui porte un prix HT
+  let pdfjsP;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return pdfjsP || (pdfjsP = new Promise((ok, ko) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
+      s.onerror = () => { pdfjsP = null; ko(new Error('lecteur PDF indisponible')); };
+      document.head.appendChild(s);
+    }));
+  }
+  async function pdfChoix(buf) {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: buf }).promise;
+    const out = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const tc = await (await doc.getPage(n)).getTextContent();
+      const its = tc.items.filter((i) => i.str && i.str.trim());
+      const all = its.map((i) => i.str).join(' ').replace(/\s+/g, ' ');
+      if (!/ HT( |$)/.test(all)) continue;
+      const pr = its.filter((i) => /^[\d \u00a0\u202f.,]+ ?€$/.test(i.str.trim())).sort((x, y) => (y.height || 0) - (x.height || 0))[0]; // le gros prix HT de la page (les TTC et TVA sont plus petits)
+      let price = pr ? parseFloat(pr.str.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')) : NaN;
+      if (!Number.isFinite(price)) { // prix et « HT » dans le même bloc de texte (ex. « 6 990 € HT ») : premier montant suivi de HT
+        const mm = all.match(/(\d{1,3}(?:[ \u00a0\u202f.]\d{3})*(?:,\d+)?)\s*€\s*HT/);
+        price = mm ? parseFloat(mm[1].replace(/[\s\u00a0\u202f.]/g, '').replace(',', '.')) : NaN;
+      }
+      const cand = its.filter((i) => !/€/.test(i.str));
+      const mx = Math.max(...cand.map((i) => i.height || 0));
+      const title = cand.filter((i) => Math.abs((i.height || 0) - mx) < 0.6).map((i) => i.str).join(' ').replace(/\s+/g, ' ').split(',')[0].trim();
+      if (Number.isFinite(price)) {
+        out.push((title || 'Spectacle ' + n) + ' : ' + price);
+        // le même PDF peut porter deux offres : prix de base et prix avec option (« Soit 3 990 € HT … avec l'option »)
+        const so = /option/i.test(all) && all.match(/Soit\s+(\d{1,3}(?:[ \u00a0\u202f.]\d{3})*(?:,\d+)?)\s*€\s*HT/i);
+        const p2 = so ? parseFloat(so[1].replace(/[\s\u00a0\u202f.]/g, '').replace(',', '.')) : NaN;
+        if (Number.isFinite(p2) && p2 > price) out.push((title || 'Spectacle ' + n) + ' avec option : ' + p2);
+      }
+    }
+    return out.join('\n');
+  }
+
   async function viewFile(fid, nom) {
     let url;
     try {
@@ -602,6 +686,35 @@
     $('rsOpen').onclick = () => openDetail(id);
   }
 
+  // Origine de la demande : provenance de la visite et mots clés Google probables (rapprochés par SuiviStats).
+  function motsHtml(k) {
+    const note = (t) => `<p class="vz-note" style="margin:4px 0">${t}</p>`;
+    if (!k || k.status === 'indisponible') return note('Mots clés Google indisponibles pour le moment.');
+    if (k.status === 'non_configure') return note('Mots clés Google : la connexion à la Search Console n\'est pas encore configurée.');
+    if (k.status === 'sans_propriete') return note('Mots clés Google : ' + ce(k.domain) + ' n\'est pas accessible dans la Search Console.');
+    if (k.status === 'aucun_clic') return note((k.ageDays >= 3
+      ? 'Mots clés Google : aucun clic de recherche Google enregistré par la Search Console pour cette page ce jour-là. La visite ne vient probablement pas d\'une recherche Google classique, ou la recherche est trop rare pour être communiquée.'
+      : 'Mots clés Google : aucun clic correspondant pour l\'instant. Les données peuvent mettre 1 à 3 jours à arriver, rouvre cette fiche plus tard.'));
+    if (k.status === 'masque') return note('Mots clés Google : ' + ce(k.totalClicks) + ' clic(s) retrouvé(s), mais Google masque la recherche (trop rare).');
+    if (k.status !== 'probable' && k.status !== 'candidats') return '';
+    return `<p style="margin:4px 0"><b>${k.status === 'probable' ? 'Recherche Google très probable' : 'Recherches Google possibles'}</b></p>` +
+      (k.queries || []).map((q) => `<div>« ${ce(q.query)} » <span class="vz-note">${ce(q.clicks)} clic(s)${q.position ? ' · position ' + String(q.position).replace('.', ',') : ''}</span></div>`).join('') +
+      note('Estimation : même jour, même page, même pays, même type d\'appareil.');
+  }
+  async function loadOrigine(id) {
+    try {
+      const d = await api('/contacts/' + id + '/origine');
+      if (!(d.demandes || []).length || !$('oriBox')) return;
+      $('oriBox').innerHTML = d.demandes.map((r) => {
+        const v = r.visite;
+        if (!v) return `<div class="j"><small>Demande du ${fmtDT(r.cree_le)}</small><span class="vz-note">Visite d'origine introuvable.</span></div>`;
+        const prov = r.google ? 'Google' : (v.referrer ? ce(v.referrer) : 'accès direct');
+        return `<div class="j"><small>Demande du ${fmtDT(r.cree_le)} · visite du ${fmtDT(v.visited_at)} · ${ce([v.city, v.device].filter(Boolean).join(' · '))}</small>Arrivé via <b>${prov}</b> sur « ${ce(v.page || 'accueil')} »${r.google ? motsHtml(r.mots) : ''}</div>`;
+      }).join('');
+      $('oriSec').style.display = '';
+    } catch (e) { /* bloc facultatif : la fiche reste utilisable sans lui */ }
+  }
+
   async function openDetail(id) {
     modal('<p class="vz-note">Chargement…</p>');
     let d;
@@ -621,6 +734,7 @@
       </div>
       <div class="crm-sec"><h4 style="margin:0 0 8px">Fiche</h4>${formHtml(c)}
         <div class="crm-bar"><button class="period-btn" style="background:var(--amber);color:#1b1300" id="dSave" type="button">Enregistrer</button><span id="dMsg" class="vz-note"></span></div></div>
+      <div class="crm-sec" id="oriSec" style="display:none"><h4 style="margin:0 0 8px">Origine de la demande</h4><div id="oriBox"></div></div>
       <div class="crm-sec"><h4 style="margin:0 0 8px">Suivi des échanges</h4>
         <div class="row"><div><label>Type d'échange</label><select id="jType">${opt(TYPES_J, 'appel')}</select></div><div><label>Date et heure de l'échange</label><input id="jWhen" type="datetime-local" value="${nowParis().replace(' ', 'T')}"></div></div>
         <div class="row one"><textarea id="jTxt" rows="7" placeholder="Ce qui s'est dit, ce qui est convenu…"></textarea></div>
@@ -632,6 +746,7 @@
       <input type="file" id="fileIn" accept="application/pdf,.pdf" style="display:none">
       <div class="crm-sec"><button class="period-btn" type="button" id="dDel" style="color:var(--pink)">🗑 Supprimer ce contact</button></div>
       <div class="crm-sticky"><button class="period-btn" style="background:var(--amber);color:#1b1300;font-weight:700;flex:1" id="dSave2" type="button">💾 Enregistrer les infos de la fiche</button><span id="dMsg2" class="vz-note"></span></div>`);
+    loadOrigine(id);
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
@@ -664,27 +779,51 @@
     $('jList').querySelectorAll('[data-jd]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); if (confirm('Supprimer cette ligne du suivi ?')) { await api('/journal/' + a.dataset.jd, { method: 'DELETE' }); refresh(); } }));
     const BASE = { offre: 'offres', devis: 'devis' };
     const editing = { offre: null, devis: null };
+    // spectacles au choix : le montant HT de la proposition = la moyenne des lignes « Nom : montant », recalculée à chaque frappe
+    const syncChx = () => {
+      const ta = $('oChx'), mt = $('oMt'); if (!ta || !mt) return;
+      const v = []; ta.value.split(/\r?\n/).forEach((l) => { const i = l.lastIndexOf(':'); if (i < 0) return; const m = parseFloat(l.slice(i + 1).replace(/[\s\u00a0€]/g, '').replace(',', '.')); if (Number.isFinite(m)) v.push(m); });
+      const adj = $('oAdj') && $('oAdj').checked;
+      if (v.length && !adj) { mt.value = String(Math.round(v.reduce((x, y) => x + y, 0) / v.length * 100) / 100); mt.readOnly = true; mt.title = 'Calculé automatiquement : moyenne des prix du PDF / des spectacles proposés'; }
+      else { mt.readOnly = false; mt.title = adj ? 'Prix final ajusté à la main' : ''; }
+    };
+    if ($('oChx')) $('oChx').oninput = syncChx;
+    if ($('oAdj')) $('oAdj').onchange = syncChx;
+    if ($('oFile')) $('oFile').onchange = async () => { // PDF choisi : on lit les spectacles et leurs prix, et on remplit le formulaire
+      const fl = $('oFile').files[0]; if (!fl) return;
+      try {
+        const txt = await pdfChoix(await fl.arrayBuffer());
+        if (txt && (!$('oChx').value.trim() || confirm('Remplacer les spectacles au choix par ceux du PDF ?\n\n' + txt))) { $('oChx').value = txt; syncChx(); }
+        if (!txt) alert("Aucun spectacle avec un prix HT n'a été trouvé dans ce PDF : renseigne-les à la main (un par ligne : Nom : montant).");
+      } catch (e) { alert('Lecture automatique du PDF impossible (' + e.message + ') : renseigne les spectacles à la main.'); }
+    };
     ['offre', 'devis'].forEach((kind) => {
       const p = kind === 'offre' ? 'o' : 'v';
       // le même formulaire sert à créer et à modifier : editing[kind] = id de l'élément en cours de modification
       const resetForm = () => {
         editing[kind] = null;
-        [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File', p + 'Art'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl'] : ['vEvt', 'vEvD']).forEach((x) => { $(x).value = ''; });
+        [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File', p + 'Art'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl', 'oChx'] : ['vEvt', 'vEvD']).forEach((x) => { $(x).value = ''; });
         $(p + 'St').value = kind === 'offre' ? 'envoyee' : 'envoye';
+        if (kind === 'offre') { $('oAdj').checked = false; syncChx(); }
         $(p + 'NewT').textContent = $(p + 'NewT').dataset.def; $(p + 'Add').textContent = $(p + 'Add').dataset.def; $(p + 'Cancel').style.display = 'none';
       };
       $(p + 'Cancel').onclick = resetForm;
       docSubmit[kind] = {
-        pending: () => !!editing[kind] || !!($(p + 'Mt').value.trim() || $(p + 'Ref').value.trim() || $(p + 'Obj').value.trim()),
+        pending: () => !!editing[kind] || !!($(p + 'Mt').value.trim() || (kind === 'offre' && $('oChx').value.trim()) || $(p + 'Ref').value.trim() || $(p + 'Obj').value.trim()),
         run: async () => {
-          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
+          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value, choix: $('oChx').value, ajuste: $('oAdj').checked ? 1 : 0 } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
           let rid, ag;
           if (editing[kind]) { ag = (await api('/' + BASE[kind] + '/' + editing[kind], { method: 'PUT', body: data })).agenda; rid = editing[kind]; }
           else { const r = await api('/contacts/' + id + '/' + BASE[kind], { method: 'POST', body: data }); rid = r.id; ag = r.agenda; }
           if (ag && ag.ajoute) alert("✅ Ajouté à l'agenda principal de SLP le " + fmtD(ag.date) + (ag.conflit ? ' (attention : date déjà occupée pour ce spectacle)' : ''));
           else if (ag && ag.manque) alert("Devis accepté, mais il manque le spectacle ou la date de l'événement pour l'ajouter à l'agenda SLP. Renseigne-les sur le devis.");
           const f = $(p + 'File').files[0];
-          if (f) await upload(kind, rid, f);
+          if (f) {
+            await upload(kind, rid, f);
+            if (kind === 'offre' && !$('oChx').value.trim()) { // les prix du PDF alimentent les calculs
+              try { const txt = await pdfChoix(await f.arrayBuffer()); if (txt) await api('/offres/' + rid, { method: 'PUT', body: { choix: txt } }); } catch (e) { /* lecture impossible : montant saisi à la main */ }
+            }
+          }
         },
       };
       $(p + 'Add').onclick = async () => {
@@ -693,7 +832,69 @@
       };
     });
     const root = $('crmModal');
-    root.querySelectorAll('select[data-st]').forEach((sel) => (sel.onchange = async () => { const [k, pid] = sel.dataset.st.split(':'); await api('/' + BASE[k] + '/' + pid, { method: 'PUT', body: { statut: sel.value } }); refresh(); }));
+    // Acceptation d'une proposition qui en contient plusieurs (spectacles au choix, ou plusieurs propositions pour le même événement) :
+    // on choisit celles qui sont acceptées et on peut ajuster le tarif définitif de chacune.
+    const num = (v) => { const m = parseFloat(String(v).replace(/[\s\u00a0€]/g, '').replace(',', '.')); return Number.isFinite(m) ? m : null; };
+    const parseShows = (t) => { const out = []; String(t || '').split(/\r?\n/).forEach((l) => { const i = l.lastIndexOf(':'); if (i < 0) return; const m = num(l.slice(i + 1)); if (m != null && l.slice(0, i).trim()) out.push({ n: l.slice(0, i).trim(), m }); }); return out; };
+    // Récap des offres (celles du PDF, ou les propositions du même événement) : on choisit l'offre retenue, on ajuste le prix si besoin, puis la proposition passe en « Acceptée ».
+    async function accepterOffre(o) {
+      let shows = parseShows(o.choix);
+      if (shows.length < 2) { // pas de liste enregistrée : on relit le PDF joint
+        const f = (d.fichiers || []).filter((x) => x.kind === 'offre' && x.parent_id === o.id).sort((a, b) => b.id - a.id)[0];
+        if (f) {
+          modal('<p class="vz-note">Lecture du PDF…</p>');
+          try { const rr = await fetch('/api/admin/crm/fichiers/' + f.id, { headers: { Authorization: 'Bearer ' + token } }); if (rr.ok) { const s2 = parseShows(await pdfChoix(await rr.arrayBuffer())); if (s2.length > shows.length) shows = s2; } } catch (e) { /* PDF illisible */ }
+        }
+      }
+      const evt = (o.evenement || '').trim();
+      const sibs = evt ? (d.offres || []).filter((x) => x.id !== o.id && (x.evenement || '').trim() === evt && (x.statut === 'brouillon' || x.statut === 'envoyee')) : [];
+      if (shows.length < 2 && !sibs.length) return false;
+      const cands = shows.length > 1 ? shows.map((x, i) => ({ key: 's' + i, label: x.n, m: x.m })) : [{ key: 'self', label: o.ref || o.objet || 'Cette proposition', m: o.montant_ht }];
+      sibs.forEach((x) => cands.push({ key: 'r' + x.id, label: [x.ref, x.objet, x.artiste].filter(Boolean).join(' · ') || 'Proposition', m: x.montant_ht, sib: x }));
+      const sel = {}, fin = {}; cands.forEach((c) => { fin[c.key] = c.m; });
+      let multi = false;
+      const draw = () => {
+        modal(`<div class="kd-t"><h3>Quelle offre est retenue ?</h3><button type="button" class="period-btn" id="acNo">✕ Annuler</button></div>
+          <p class="kd-s">${ce(evt || 'Proposition')} — ① choisis l'offre retenue (prix lus dans le PDF), ② ajuste le prix final si besoin, ③ valide : la proposition passe en « Acceptée ».${sibs.length ? ' Les autres propositions du même événement non retenues seront classées refusées.' : ''}</p>
+          ${cands.map((c) => { const ch = !!sel[c.key], diff = ch && num(fin[c.key]) !== c.m; return `<div class="ac-r" style="display:flex;gap:10px;align-items:center;margin:9px 0;font-size:1.02rem;padding:6px 8px;border-radius:10px;${ch ? 'background:rgba(34,197,94,.12)' : ''}">
+            <label style="display:flex;gap:10px;align-items:center;flex:1;cursor:pointer"><input type="${multi ? 'checkbox' : 'radio'}" name="acSel" data-ac="${c.key}" style="width:auto"${ch ? ' checked' : ''}><span>${ce(c.label)} <small style="color:var(--muted)">prix du PDF : ${c.m != null ? eur(c.m) + ' HT' : '?'}</small></span></label>
+            ${ch ? `<span><small>prix final</small> <input data-pr="${c.key}" inputmode="decimal" value="${fin[c.key] != null ? fin[c.key] : ''}" style="width:105px;padding:5px 7px"> <small>€ HT</small>${diff ? ' <small style="color:var(--amber)">✏️ ajusté</small>' : ''}</span>` : ''}</div>`; }).join('')}
+          <p class="vz-note"><a href="#" id="acMulti">${multi ? 'Une seule offre retenue' : 'Plusieurs offres retenues'}</a></p>
+          <div class="kd-tot"><span>Total accepté</span><span id="acTot"></span></div>
+          <div class="crm-bar" style="margin-top:12px"><button type="button" class="period-btn" id="acOk" style="background:var(--amber);color:#1b1300;font-weight:700">✅ Valider et passer en acceptée</button><span class="vz-note" id="acMsg"></span></div>`);
+        const box = $('crmModal');
+        const tot = () => { let t = 0; cands.forEach((c) => { if (sel[c.key]) t += num(fin[c.key]) || 0; }); $('acTot').textContent = eur(Math.round(t * 100) / 100) + ' HT'; };
+        tot();
+        box.querySelectorAll('[data-ac]').forEach((x) => (x.onchange = () => { if (!multi) Object.keys(sel).forEach((k) => delete sel[k]); sel[x.dataset.ac] = x.checked; if (multi && !x.checked) delete sel[x.dataset.ac]; draw(); }));
+        box.querySelectorAll('[data-pr]').forEach((x) => (x.oninput = () => { fin[x.dataset.pr] = x.value; tot(); }, x.onchange = () => draw()));
+        $('acMulti').onclick = (ev) => { ev.preventDefault(); multi = !multi; if (!multi) { const k = Object.keys(sel)[0]; Object.keys(sel).forEach((x) => delete sel[x]); if (k) sel[k] = true; } draw(); };
+        $('acNo').onclick = () => refresh();
+        $('acOk').onclick = async () => {
+          const chosen = cands.filter((c) => sel[c.key]);
+          if (!chosen.length) { $('acMsg').textContent = "Choisis l'offre retenue."; return; }
+          if (chosen.some((c) => num(fin[c.key]) == null)) { $('acMsg').textContent = 'Indique le prix final de chaque offre retenue.'; return; }
+          $('acOk').disabled = true;
+          try {
+            const mine = chosen.filter((c) => !c.sib);
+            const ajuste = mine.some((c) => num(fin[c.key]) !== c.m) ? 1 : 0;
+            if (shows.length > 1) {
+              if (mine.length) await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'acceptee', choix: shows.map((x) => x.n + ' : ' + x.m).join('\n'), ajuste, choix_ok: mine.map((c) => ({ n: c.label, m: num(fin[c.key]) })) } });
+              else await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'refusee' } });
+            } else if (mine.length) await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'acceptee', montant_ht: num(fin.self), ajuste } });
+            else await api('/offres/' + o.id, { method: 'PUT', body: { statut: 'refusee' } });
+            for (const c of cands.filter((x) => x.sib)) await api('/offres/' + c.sib.id, { method: 'PUT', body: sel[c.key] ? { statut: 'acceptee', montant_ht: num(fin[c.key]), ajuste: num(fin[c.key]) !== c.m ? 1 : 0 } : { statut: 'refusee' } });
+            refresh();
+          } catch (e) { $('acMsg').textContent = e.message; $('acOk').disabled = false; }
+        };
+      };
+      draw();
+      return true;
+    }
+    root.querySelectorAll('select[data-st]').forEach((sel) => (sel.onchange = async () => {
+      const [k, pid] = sel.dataset.st.split(':');
+      if (k === 'offre' && sel.value === 'acceptee') { const o = (d.offres || []).find((x) => String(x.id) === pid); if (o && await accepterOffre(o)) return; }
+      await api('/' + BASE[k] + '/' + pid, { method: 'PUT', body: { statut: sel.value } }); refresh();
+    }));
     root.querySelectorAll('[data-del]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); const [k, pid] = a.dataset.del.split(':'); if (confirm('Supprimer ' + (k === 'devis' ? 'ce devis' : 'cette proposition') + ' et ses PDF ?')) { await api('/' + BASE[k] + '/' + pid, { method: 'DELETE' }); refresh(); } }));
     // « modifier » : remet la proposition (ou le devis) dans le formulaire du bas, tous les champs sont modifiables
     root.querySelectorAll('[data-edit]').forEach((a) => (a.onclick = (ev) => {
@@ -702,11 +903,24 @@
       const o = ((k === 'offre' ? d.offres : d.devis) || []).find((x) => String(x.id) === eid); if (!o) return;
       $(p + 'Ref').value = o.ref || ''; $(p + 'Obj').value = o.objet || ''; $(p + 'Mt').value = o.montant_ht != null ? o.montant_ht : ''; $(p + 'St').value = o.statut;
       $(p + 'Art').value = o.artiste || '';
-      if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; }
+      if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; $('oChx').value = o.choix || ''; $('oAdj').checked = !!o.ajuste; syncChx(); if (o.choix_ok) { $('oMt').readOnly = false; $('oMt').title = 'Tarif définitif (modifiable)'; } }
       else { $('vEvt').value = o.evenement || ''; $('vEvD').value = o.date_evenement || ''; }
       editing[k] = o.id;
       $(p + 'NewT').textContent = '✏️ Modification : ' + (o.ref || (k === 'offre' ? 'proposition' : 'devis')); $(p + 'Add').textContent = '💾 Enregistrer les modifications'; $(p + 'Cancel').style.display = '';
       $(p + 'NewT').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }));
+    root.querySelectorAll('[data-fx]').forEach((a) => (a.onclick = async (ev) => {
+      ev.preventDefault();
+      const [fid, oid] = a.dataset.fx.split(':'); const old = a.textContent; a.textContent = '… lecture du PDF';
+      try {
+        const rr = await fetch('/api/admin/crm/fichiers/' + fid, { headers: { Authorization: 'Bearer ' + token } });
+        if (!rr.ok) throw new Error('Erreur ' + rr.status);
+        const txt = await pdfChoix(await rr.arrayBuffer());
+        if (!txt) { alert("Aucun spectacle avec un prix HT n'a été trouvé dans ce PDF."); a.textContent = old; return; }
+        if (!confirm('Spectacles trouvés dans le PDF :\n\n' + txt + '\n\nLes enregistrer dans la proposition ? Le montant HT deviendra leur moyenne.')) { a.textContent = old; return; }
+        await api('/offres/' + oid, { method: 'PUT', body: { choix: txt } });
+        refresh();
+      } catch (e) { alert('Lecture du PDF impossible : ' + e.message); a.textContent = old; }
     }));
     root.querySelectorAll('[data-fv]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); viewFile(a.dataset.fv, a.dataset.fn); }));
     root.querySelectorAll('[data-fd]').forEach((a) => (a.onclick = async (ev) => { ev.preventDefault(); if (confirm('Retirer ce PDF ?')) { await api('/fichiers/' + a.dataset.fd, { method: 'DELETE' }); refresh(); } }));

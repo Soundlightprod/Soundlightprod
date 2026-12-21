@@ -44,9 +44,11 @@
       SARL au capital de 2 500 €<br>
       RCS Paris 130 415 045<br>
       SIRET : 130 415 045 00017<br>
+      TVA intracommunautaire : FR12130415045<br>
       Licences d'entrepreneur de spectacles n° 2 et 3 : en cours d'attribution<br>
       Code APE : 9001Z<br>
       Siège social : 173 rue de Courcelles, 75017 Paris<br>
+      Directeur de la publication : le gérant de SLP<br>
       Email : <a href="mailto:contact@slpstore.fr" data-contact="mail">contact@slpstore.fr</a><br>
       Téléphone : 06 31 94 96 53
     </p>
@@ -61,11 +63,6 @@
   </section>
 
   <section>
-    <h2>Création du site</h2>
-    <p>Site conçu et réalisé par <a href="https://slpdigital.fr" target="_blank" rel="noopener">SLP Digital</a>, marque du groupe SLP.</p>
-  </section>
-
-  <section>
     <h2>Propriété intellectuelle</h2>
     <p>L'ensemble des contenus présents sur ce site (textes, images, logos, graphismes) est la propriété de SLP ou de ses partenaires, sauf mention contraire, et ne peut être reproduit sans autorisation préalable.</p>
   </section>
@@ -77,8 +74,9 @@
 
   <section>
     <h2>Cookies</h2>
-    <p>La boutique n'utilise aucun cookie publicitaire. Elle compte les visites de façon anonyme (pages vues, provenance, ville approximative déduite de l'adresse IP, type d'appareil), sans identifier les personnes ; l'adresse IP n'est pas conservée en clair. Si vous cliquez sur « Accepter » dans le bandeau, un identifiant aléatoire est enregistré dans votre navigateur (stockage local, sans cookie) pendant 13 mois maximum, pour reconnaître vos retours. Il n'est partagé avec aucun tiers. Vous pouvez refuser ou changer d'avis à tout moment avec le lien « Mesure d'audience » en bas de page ; votre choix est conservé 6 mois. Le panier d'achat utilise des cookies et un stockage techniques indispensables, et le chat garde un jeton technique pour reprendre une conversation en cours.</p>
+    <p>Sans votre accord, la boutique n'utilise aucun cookie publicitaire. Elle compte les visites de façon anonyme (pages vues, provenance, ville approximative déduite de l'adresse IP, type d'appareil), sans identifier les personnes ; l'adresse IP n'est pas conservée en clair. Si vous cliquez sur « Accepter » dans le bandeau, un identifiant aléatoire est enregistré dans votre navigateur (stockage local, sans cookie) pendant 13 mois maximum, pour reconnaître vos retours. Cet identifiant n'est partagé avec aucun tiers. Vous pouvez refuser ou changer d'avis à tout moment avec le lien « Mesure d'audience » en bas de page ; votre choix est conservé 6 mois. Le panier d'achat utilise des cookies et un stockage techniques indispensables, et le chat garde un jeton technique pour reprendre une conversation en cours. <strong>Publicité :</strong> si vous arrivez par l'une de nos publicités Facebook ou Instagram, le bandeau vous propose aussi le pixel de Meta. Uniquement si vous acceptez, Meta dépose des cookies et reçoit les pages vues, les ajouts au panier et les clics de contact, pour mesurer nos publicités et pouvoir vous les présenter à nouveau. Vous pouvez retirer votre accord avec le lien « Mesure d'audience » en bas de page.</p>
   </section>
+<p style="text-align:center;margin:18px 0"><a href="/retractation" style="display:inline-block;border:1px solid currentColor;border-radius:100px;padding:9px 18px;color:inherit;font-weight:700;text-decoration:none">Renoncer au contrat ici</a></p>
 </div>
 </body>
 <script>
@@ -90,7 +88,7 @@
   // Un même identifiant de session (par onglet) pour reconstituer le parcours de visite
   var sid = sessionStorage.getItem('slp_visit_sid');
   if (!sid){ sid = Date.now().toString(36) + Math.random().toString(36).slice(2); sessionStorage.setItem('slp_visit_sid', sid); }
-  (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("https://soundlightprod.fr/api/track-visit", {
+  (function(){try{if(/[?&]notrack=1/.test(location.search))localStorage.setItem("slp_notrack","1");if(/[?&]notrack=0/.test(location.search))localStorage.removeItem("slp_notrack");if(localStorage.getItem("slp_notrack"))return Promise.resolve();}catch(e){}return fetch.apply(window,arguments);})("/api/track-visit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ artist_slug: "mentions-legales-boutique", session_id: sid, ref:(function(){try{var q=new URLSearchParams(location.search),s=q.get("utm_source")||(q.get("utm_medium")==="email"?"email":"");if(s){var c=(q.get("utm_campaign")||"").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,50);return "https://emailing-"+s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")+(c?"."+c:"")+"/";}}catch(e){}return document.referrer;})() })
