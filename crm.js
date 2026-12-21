@@ -76,6 +76,8 @@ export async function ensureCrmSchema(env) {
   try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN choix TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   // spectacles retenus à l'acceptation (JSON [{n, m}] : nom + tarif définitif HT) ; le montant de la proposition devient leur total
   try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN choix_ok TEXT").run(); } catch (e) { /* colonne déjà présente */ }
+  // « J'ajuste le prix final » : cochée, le montant saisi à la main est le bon ; sinon c'est le prix lu dans le PDF (moyenne des offres du PDF)
+  try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN ajuste INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { /* colonne déjà présente */ }
   ready = true;
 }
 
@@ -140,8 +142,8 @@ async function applyChoix(env, oid, texte) {
   const t = clean(texte, 2000);
   await env.DB.prepare("UPDATE crm_offres SET choix = ? WHERE id = ?").bind(t, oid).run();
   const v = choixMontants(t);
-  const ok = await env.DB.prepare("SELECT choix_ok FROM crm_offres WHERE id = ?").bind(oid).first();
-  if (ok && ok.choix_ok) return; // tarif définitif déjà fixé à l'acceptation : on ne le remplace pas par la moyenne
+  const ok = await env.DB.prepare("SELECT choix_ok, ajuste FROM crm_offres WHERE id = ?").bind(oid).first();
+  if (ok && (ok.choix_ok || ok.ajuste)) return; // prix ajusté à la main ou définitif : // tarif définitif déjà fixé à l'acceptation : on ne le remplace pas par la moyenne
   if (v.length) await env.DB.prepare("UPDATE crm_offres SET montant_ht = ? WHERE id = ?").bind(Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100, oid).run();
 }
 
@@ -151,7 +153,7 @@ async function contactDetail(env, id) {
   const [j, d, o, f] = await Promise.all([
     env.DB.prepare("SELECT id, type, texte, cree_le, date_echange FROM crm_journal WHERE contact_id = ? ORDER BY id DESC LIMIT 200").bind(id).all(),
     env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, artiste, evenement, date_evenement, agenda_actu_id FROM crm_devis WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
-    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste, choix, choix_ok FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
+    env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste, choix, choix_ok, ajuste FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
     env.DB.prepare("SELECT id, kind, parent_id, nom, taille, cree_le FROM crm_fichiers WHERE contact_id = ? ORDER BY id").bind(id).all(),
   ]);
   return { contact: c, journal: j.results || [], devis: d.results || [], offres: o.results || [], fichiers: f.results || [] };
@@ -577,7 +579,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
   // GET /offres-liste : toutes les propositions commerciales (tous contacts) avec date d'événement, date d'envoi et PDF joint
   if (path === "/offres-liste" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste, o.choix, o.choix_ok,
+      `SELECT o.id, o.ref, o.objet, o.montant_ht, o.statut, o.date_envoi, o.cree_le, o.evenement, o.date_evenement, o.complement, o.artiste, o.choix, o.choix_ok, o.ajuste,
               c.id AS contact_id, c.organisation, c.prenom, c.nom, c.ville, c.code_postal, c.marque, c.statut AS contact_statut, c.date_evenement AS contact_date_evenement, c.evenement AS contact_evenement,
               (SELECT f.id FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_id,
               (SELECT f.nom FROM crm_fichiers f WHERE f.kind = 'offre' AND f.parent_id = o.id ORDER BY f.id DESC LIMIT 1) AS pdf_nom
@@ -604,6 +606,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const r = await env.DB.prepare("INSERT INTO crm_offres (contact_id, ref, objet, montant_ht, statut, date_envoi, evenement, date_evenement, complement) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(id, clean(b.ref, 60), clean(b.objet, 200), Number.isFinite(montant) ? montant : null, statut, clean(b.date_envoi, 10) || (statut === "envoyee" ? new Date().toISOString().slice(0, 10) : null), clean(b.evenement, 120), clean(b.date_evenement, 10), clean(b.complement, 300)).run();
     if (cleanSlug(b.artiste)) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), r.meta.last_row_id).run();
+    if (b.ajuste !== undefined) await env.DB.prepare("UPDATE crm_offres SET ajuste = ? WHERE id = ?").bind(b.ajuste ? 1 : 0, r.meta.last_row_id).run();
     await applyChoix(env, r.meta.last_row_id, b.choix);
     await afterOffre(env, id, statut, clean(b.ref, 60));
     return json({ id: r.meta.last_row_id }, 201, origin);
@@ -627,6 +630,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
         if (b[k] !== undefined) await env.DB.prepare("UPDATE crm_offres SET " + k + " = ? WHERE id = ?").bind(clean(b[k], max), oid).run();
       }
       if (b.artiste !== undefined) await env.DB.prepare("UPDATE crm_offres SET artiste = ? WHERE id = ?").bind(cleanSlug(b.artiste), oid).run();
+      if (b.ajuste !== undefined) await env.DB.prepare("UPDATE crm_offres SET ajuste = ? WHERE id = ?").bind(b.ajuste ? 1 : 0, oid).run();
       await applyChoix(env, oid, b.choix);
       // acceptation : spectacles retenus + tarif définitif de chacun ; le montant de la proposition = leur total
       let retenus = null;

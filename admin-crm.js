@@ -471,7 +471,7 @@
   const pdfTried = new Set();
   async function syncPdfMontants() {
     try {
-      const todo = (await api('/offres-liste')).offres.filter((o) => (o.statut === 'brouillon' || o.statut === 'envoyee') && o.pdf_id && !pdfTried.has(o.id)
+      const todo = (await api('/offres-liste')).offres.filter((o) => (o.statut === 'brouillon' || o.statut === 'envoyee') && o.pdf_id && !o.ajuste && !pdfTried.has(o.id)
         && !String(o.choix || '').split(/\r?\n/).some((l) => /:\s*\d/.test(l))).slice(0, 6);
       let n = 0;
       for (const o of todo) {
@@ -560,6 +560,7 @@
     const files = (pid) => (d.fichiers || []).filter((f) => f.kind === kind && f.parent_id === pid);
     const line = (v) => `<div class="j" style="border-color:${col}"><b>${ce(v.ref || (kind === 'devis' ? 'Devis' : 'Proposition'))}</b> ${ce(v.objet || '')} — <b style="font-size:1.05rem">${v.montant_ht != null ? eur(v.montant_ht) + ' HT' : 'montant ?'}</b>${v.date_envoi ? ' · envoyé(e) le ' + fmtD(v.date_envoi) : ''}
         ${v.complement ? `<div style="font-size:.95rem;color:var(--amber)">${ce(plus(v.complement))}</div>` : ''}
+        ${v.ajuste ? (() => { const a = String(v.choix || '').split(/\n/).map((l) => parseFloat(l.slice(l.lastIndexOf(':') + 1).replace(/[\s\u00a0€]/g, '').replace(',', '.'))).filter(Number.isFinite); return `<div style="font-size:.9rem;color:var(--amber)">✏️ Prix final ajusté à la main${a.length ? ' (prix du PDF : ' + eur(Math.round(a.reduce((x, y) => x + y, 0) / a.length * 100) / 100) + ' HT en moyenne)' : ''}</div>`; })() : ''}
         ${v.choix_ok ? (() => { let r = []; try { r = JSON.parse(v.choix_ok); } catch (e) { /* ignoré */ } return `<div style="font-size:.95rem;margin:4px 0;color:#86efac">✅ Retenu${r.length > 1 ? 's' : ''} : ${r.map((x) => ce(x.n) + ' ' + eur(x.m) + ' HT').join(' · ')}<br><b>Tarif définitif : ${eur(v.montant_ht)} HT</b> <small>(modifiable via ✏️ modifier)</small></div>`; })() : v.choix ? `<div style="font-size:.9rem;margin:4px 0">${String(v.choix).split(/\n/).filter((l) => l.trim()).map((l) => '• ' + ce(l.trim())).join('<br>')}<br><b style="color:var(--amber)">Montant = moyenne des spectacles proposés (automatique)</b></div>` : ''}
         <div class="crm-files">${files(v.id).map((f) => `<span class="crm-file"><a href="#" data-fv="${f.id}" data-fn="${ce(f.nom)}">📄 ${ce(f.nom)}</a> <small>${ko(f.taille)}</small> <a href="#" data-fd="${f.id}" style="color:var(--pink)" title="Retirer ce PDF">✕</a>${kind === 'offre' ? ` <a href="#" data-fx="${f.id}:${v.id}" style="font-size:.8rem" title="Lit le PDF : un spectacle et son prix HT par page, et remplit les spectacles au choix + le montant moyen">🔄 remplir les spectacles depuis ce PDF</a>` : ''}</span>`).join('') || '<span class="vz-note">Aucun PDF joint</span>'}</div>
         <div class="crm-bar" style="margin:4px 0 0"><button class="period-btn" type="button" data-view="${kind}:${v.id}" style="padding:6px 14px;font-size:.85rem;background:var(--blue);color:#06121f;font-weight:700;border-color:var(--blue)">👁 Voir ${kind === 'devis' ? 'le devis' : 'la proposition'}</button>
@@ -580,6 +581,7 @@
         <div>${lines || `<p class="vz-note">Aucun${kind === 'devis' ? ' devis' : 'e proposition'}.</p>`}</div>
         <div class="crm-new" id="${p}NewT" data-def="＋ ${meta.nw}">＋ ${meta.nw}</div>
         <div class="row"><div><label>Réf.</label><input id="${p}Ref" placeholder="${refPh}"></div><div><label>Montant HT (€)</label><input id="${p}Mt" inputmode="decimal"></div></div>
+        ${kind === 'offre' ? `<label style="display:block;margin:6px 0"><input type="checkbox" id="oAdj" style="width:auto"> J'ajuste le prix final <small>(coché : le montant HT saisi à la main est le bon ; sinon le prix du PDF est pris en compte)</small></label>` : ''}
         <div class="row"><div><label>Objet</label><input id="${p}Obj" placeholder="Soirée, mariage, fête du village…"></div><div><label>Statut</label><select id="${p}St">${opt(statuts, defSt)}</select></div></div>
         <div class="row"><div><label>Spectacle (pour l'agenda SLP)</label><select id="${p}Art">${artOpts('')}</select></div>${kind === 'devis' ? `<div><label>Date de l'événement</label><input id="vEvD" type="date"></div>` : '<div></div>'}</div>
         ${kind === 'devis' ? `<div class="row one"><div><label>Événement concerné</label><input id="vEvt" placeholder="ex. Foire de Sens"></div></div>` : ''}
@@ -632,7 +634,13 @@
       const cand = its.filter((i) => !/€/.test(i.str));
       const mx = Math.max(...cand.map((i) => i.height || 0));
       const title = cand.filter((i) => Math.abs((i.height || 0) - mx) < 0.6).map((i) => i.str).join(' ').replace(/\s+/g, ' ').split(',')[0].trim();
-      if (Number.isFinite(price)) out.push((title || 'Spectacle ' + n) + ' : ' + price);
+      if (Number.isFinite(price)) {
+        out.push((title || 'Spectacle ' + n) + ' : ' + price);
+        // le même PDF peut porter deux offres : prix de base et prix avec option (« Soit 3 990 € HT … avec l'option »)
+        const so = /option/i.test(all) && all.match(/Soit\s+(\d{1,3}(?:[ \u00a0\u202f.]\d{3})*(?:,\d+)?)\s*€\s*HT/i);
+        const p2 = so ? parseFloat(so[1].replace(/[\s\u00a0\u202f.]/g, '').replace(',', '.')) : NaN;
+        if (Number.isFinite(p2) && p2 > price) out.push((title || 'Spectacle ' + n) + ' avec option : ' + p2);
+      }
     }
     return out.join('\n');
   }
@@ -742,10 +750,12 @@
     const syncChx = () => {
       const ta = $('oChx'), mt = $('oMt'); if (!ta || !mt) return;
       const v = []; ta.value.split(/\r?\n/).forEach((l) => { const i = l.lastIndexOf(':'); if (i < 0) return; const m = parseFloat(l.slice(i + 1).replace(/[\s\u00a0€]/g, '').replace(',', '.')); if (Number.isFinite(m)) v.push(m); });
-      if (v.length) { mt.value = String(Math.round(v.reduce((x, y) => x + y, 0) / v.length * 100) / 100); mt.readOnly = true; mt.title = 'Calculé automatiquement : moyenne des spectacles proposés'; }
-      else { mt.readOnly = false; mt.title = ''; }
+      const adj = $('oAdj') && $('oAdj').checked;
+      if (v.length && !adj) { mt.value = String(Math.round(v.reduce((x, y) => x + y, 0) / v.length * 100) / 100); mt.readOnly = true; mt.title = 'Calculé automatiquement : moyenne des prix du PDF / des spectacles proposés'; }
+      else { mt.readOnly = false; mt.title = adj ? 'Prix final ajusté à la main' : ''; }
     };
     if ($('oChx')) $('oChx').oninput = syncChx;
+    if ($('oAdj')) $('oAdj').onchange = syncChx;
     if ($('oFile')) $('oFile').onchange = async () => { // PDF choisi : on lit les spectacles et leurs prix, et on remplit le formulaire
       const fl = $('oFile').files[0]; if (!fl) return;
       try {
@@ -761,14 +771,14 @@
         editing[kind] = null;
         [p + 'Ref', p + 'Mt', p + 'Obj', p + 'File', p + 'Art'].concat(kind === 'offre' ? ['oEvt', 'oEvD', 'oCpl', 'oChx'] : ['vEvt', 'vEvD']).forEach((x) => { $(x).value = ''; });
         $(p + 'St').value = kind === 'offre' ? 'envoyee' : 'envoye';
-        if (kind === 'offre') syncChx();
+        if (kind === 'offre') { $('oAdj').checked = false; syncChx(); }
         $(p + 'NewT').textContent = $(p + 'NewT').dataset.def; $(p + 'Add').textContent = $(p + 'Add').dataset.def; $(p + 'Cancel').style.display = 'none';
       };
       $(p + 'Cancel').onclick = resetForm;
       docSubmit[kind] = {
         pending: () => !!editing[kind] || !!($(p + 'Mt').value.trim() || (kind === 'offre' && $('oChx').value.trim()) || $(p + 'Ref').value.trim() || $(p + 'Obj').value.trim()),
         run: async () => {
-          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value, choix: $('oChx').value } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
+          const data = Object.assign({ ref: $(p + 'Ref').value, objet: $(p + 'Obj').value, montant_ht: $(p + 'Mt').value, statut: $(p + 'St').value, artiste: $(p + 'Art').value }, kind === 'offre' ? { evenement: $('oEvt').value, date_evenement: $('oEvD').value, complement: $('oCpl').value, choix: $('oChx').value, ajuste: $('oAdj').checked ? 1 : 0 } : { evenement: $('vEvt').value, date_evenement: $('vEvD').value });
           let rid, ag;
           if (editing[kind]) { ag = (await api('/' + BASE[kind] + '/' + editing[kind], { method: 'PUT', body: data })).agenda; rid = editing[kind]; }
           else { const r = await api('/contacts/' + id + '/' + BASE[kind], { method: 'POST', body: data }); rid = r.id; ag = r.agenda; }
@@ -837,7 +847,7 @@
       const o = ((k === 'offre' ? d.offres : d.devis) || []).find((x) => String(x.id) === eid); if (!o) return;
       $(p + 'Ref').value = o.ref || ''; $(p + 'Obj').value = o.objet || ''; $(p + 'Mt').value = o.montant_ht != null ? o.montant_ht : ''; $(p + 'St').value = o.statut;
       $(p + 'Art').value = o.artiste || '';
-      if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; $('oChx').value = o.choix || ''; syncChx(); if (o.choix_ok) { $('oMt').readOnly = false; $('oMt').title = 'Tarif définitif (modifiable)'; } }
+      if (k === 'offre') { $('oEvt').value = o.evenement || ''; $('oEvD').value = o.date_evenement || ''; $('oCpl').value = o.complement || ''; $('oChx').value = o.choix || ''; $('oAdj').checked = !!o.ajuste; syncChx(); if (o.choix_ok) { $('oMt').readOnly = false; $('oMt').title = 'Tarif définitif (modifiable)'; } }
       else { $('vEvt').value = o.evenement || ''; $('vEvD').value = o.date_evenement || ''; }
       editing[k] = o.id;
       $(p + 'NewT').textContent = '✏️ Modification : ' + (o.ref || (k === 'offre' ? 'proposition' : 'devis')); $(p + 'Add').textContent = '💾 Enregistrer les modifications'; $(p + 'Cancel').style.display = '';
