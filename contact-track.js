@@ -28,6 +28,17 @@
     try { fetch('/api/contact-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: data, keepalive: true }).catch(function () {}); } catch (e) {}
   }
   window.slpTrack = send;
+  // Clics vers un autre site (réseaux, vidéos, SLP Digital, boutique…) : page de départ et adresse visée, sans paramètres.
+  function lien(e) {
+    if (e.type === 'auxclick' && e.button !== 1) return;
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || !/^https?:$/.test(a.protocol) || a.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, '')) return;
+    var sid = ''; try { sid = sessionStorage.getItem('slp_visit_sid') || ''; } catch (x) {}
+    var data = JSON.stringify({ action: 'lien', page: slug, destination: a.hostname.replace(/^www\./, '') + a.pathname, session_id: sid });
+    try { fetch('/api/contact-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: data, keepalive: true }).catch(function () {}); } catch (x) {}
+  }
+  document.addEventListener('click', lien, true);
+  document.addEventListener('auxclick', lien, true);
   var CONTACT = /^(https?:\/\/(www\.)?soundlightprod\.(fr|com))?(\/(en|es|it))?\/?\.?\/?contact(\.html)?([?#].*)?$/i;
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('[data-contact], a[href]');
