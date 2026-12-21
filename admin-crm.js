@@ -467,8 +467,28 @@
     } catch (e) { modal(`<div class="kd-t"><h3>Détail indisponible</h3><button type="button" class="period-btn" onclick="crmClose()">✕ Fermer</button></div><p class="vz-note">Erreur : ${ce(e.message)}</p>`); }
   }
 
+  // Les prix des PDF joints aux propositions alimentent les calculs : toute proposition en cours avec un PDF mais sans prix lu est lue automatiquement.
+  const pdfTried = new Set();
+  async function syncPdfMontants() {
+    try {
+      const todo = (await api('/offres-liste')).offres.filter((o) => (o.statut === 'brouillon' || o.statut === 'envoyee') && o.pdf_id && !pdfTried.has(o.id)
+        && !String(o.choix || '').split(/\r?\n/).some((l) => /:\s*\d/.test(l))).slice(0, 6);
+      let n = 0;
+      for (const o of todo) {
+        pdfTried.add(o.id);
+        try {
+          const rr = await fetch('/api/admin/crm/fichiers/' + o.pdf_id, { headers: { Authorization: 'Bearer ' + token } });
+          if (!rr.ok) continue;
+          const txt = await pdfChoix(await rr.arrayBuffer());
+          if (txt) { await api('/offres/' + o.id, { method: 'PUT', body: { choix: txt } }); n++; }
+        } catch (e) { /* PDF illisible : on garde le montant saisi */ }
+      }
+      if (n) { all = (await api('/contacts')).contacts; render(); }
+    } catch (e) { /* synchro facultative */ }
+  }
+
   async function load() {
-    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); if (window.loadCrmRelances) window.loadCrmRelances(); }
+    try { all = (await api('/contacts')).contacts; render(); loadAgenda(); if (window.loadCrmRelances) window.loadCrmRelances(); syncPdfMontants(); }
     catch (e) { $('crmList').innerHTML = `<p class="vz-note">Erreur : ${ce(e.message)}</p>`; }
   }
 
@@ -604,8 +624,11 @@
       const all = its.map((i) => i.str).join(' ').replace(/\s+/g, ' ');
       if (!/ HT( |$)/.test(all)) continue;
       const pr = its.filter((i) => /^[\d \u00a0\u202f.,]+ ?€$/.test(i.str.trim())).sort((x, y) => (y.height || 0) - (x.height || 0))[0]; // le gros prix HT de la page (les TTC et TVA sont plus petits)
-      if (!pr) continue;
-      const price = parseFloat(pr.str.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.'));
+      let price = pr ? parseFloat(pr.str.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')) : NaN;
+      if (!Number.isFinite(price)) { // prix et « HT » dans le même bloc de texte (ex. « 6 990 € HT ») : premier montant suivi de HT
+        const mm = all.match(/(\d{1,3}(?:[ \u00a0\u202f.]\d{3})*(?:,\d+)?)\s*€\s*HT/);
+        price = mm ? parseFloat(mm[1].replace(/[\s\u00a0\u202f.]/g, '').replace(',', '.')) : NaN;
+      }
       const cand = its.filter((i) => !/€/.test(i.str));
       const mx = Math.max(...cand.map((i) => i.height || 0));
       const title = cand.filter((i) => Math.abs((i.height || 0) - mx) < 0.6).map((i) => i.str).join(' ').replace(/\s+/g, ' ').split(',')[0].trim();
@@ -728,7 +751,8 @@
       try {
         const txt = await pdfChoix(await fl.arrayBuffer());
         if (txt && (!$('oChx').value.trim() || confirm('Remplacer les spectacles au choix par ceux du PDF ?\n\n' + txt))) { $('oChx').value = txt; syncChx(); }
-      } catch (e) { /* lecture impossible : on laisse le formulaire tel quel */ }
+        if (!txt) alert("Aucun spectacle avec un prix HT n'a été trouvé dans ce PDF : renseigne-les à la main (un par ligne : Nom : montant).");
+      } catch (e) { alert('Lecture automatique du PDF impossible (' + e.message + ') : renseigne les spectacles à la main.'); }
     };
     ['offre', 'devis'].forEach((kind) => {
       const p = kind === 'offre' ? 'o' : 'v';
@@ -751,7 +775,12 @@
           if (ag && ag.ajoute) alert("✅ Ajouté à l'agenda principal de SLP le " + fmtD(ag.date) + (ag.conflit ? ' (attention : date déjà occupée pour ce spectacle)' : ''));
           else if (ag && ag.manque) alert("Devis accepté, mais il manque le spectacle ou la date de l'événement pour l'ajouter à l'agenda SLP. Renseigne-les sur le devis.");
           const f = $(p + 'File').files[0];
-          if (f) await upload(kind, rid, f);
+          if (f) {
+            await upload(kind, rid, f);
+            if (kind === 'offre' && !$('oChx').value.trim()) { // les prix du PDF alimentent les calculs
+              try { const txt = await pdfChoix(await f.arrayBuffer()); if (txt) await api('/offres/' + rid, { method: 'PUT', body: { choix: txt } }); } catch (e) { /* lecture impossible : montant saisi à la main */ }
+            }
+          }
         },
       };
       $(p + 'Add').onclick = async () => {
