@@ -10,6 +10,18 @@ const OFFRE_STATUTS = ["brouillon", "envoyee", "acceptee", "refusee"];
 const MAX_FICHIER = 15 * 1024 * 1024;
 const DEVIS_STATUTS = ["brouillon", "envoye", "accepte", "refuse"];
 
+// Proposition refusée ou supprimée : ses options encore « option » disparaissent des agendas (planning général et agenda des groupes).
+// Une date déjà passée en « validée » n'est jamais touchée.
+async function retirerOptions(env, offreIds) {
+  const ids = (offreIds || []).map(Number).filter(Boolean);
+  if (!ids.length) return;
+  const ph = ids.map(() => "?").join(",");
+  try {
+    await env.DB.prepare(`DELETE FROM artist_agenda WHERE status = 'option' AND source_actu_id IN (SELECT id FROM actualites WHERE offre_id IN (${ph}))`).bind(...ids).run();
+    await env.DB.prepare(`DELETE FROM actualites WHERE offre_id IN (${ph}) AND id NOT IN (SELECT source_actu_id FROM artist_agenda WHERE source_actu_id IS NOT NULL)`).bind(...ids).run();
+  } catch (e) { /* colonne offre_id pas encore créée : rien à retirer */ }
+}
+
 let ready = false;
 export async function ensureCrmSchema(env) {
   if (ready) return;
@@ -67,6 +79,8 @@ export async function ensureCrmSchema(env) {
     try { await env.DB.prepare("ALTER TABLE crm_devis ADD COLUMN " + col + " TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   }
   try { await env.DB.prepare("ALTER TABLE crm_devis ADD COLUMN agenda_actu_id INTEGER").run(); } catch (e) { /* colonne déjà présente */ }
+  // options de l'agenda (actualites) créées à partir d'une proposition commerciale : liées pour être retirées si la proposition est refusée
+  try { await env.DB.prepare("ALTER TABLE actualites ADD COLUMN offre_id INTEGER").run(); } catch (e) { /* colonne déjà présente */ }
   // marque : « slp » (Sound Light Prod, Book My Band…) ou « digital » (SLP Digital) ; les deux ne se mélangent pas dans l'admin
   try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN marque TEXT NOT NULL DEFAULT 'slp'").run(); } catch (e) { /* colonne déjà présente */ }
   // case « Devis à faire » : le contact remonte en tête de liste, en rouge
@@ -516,6 +530,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     }
     if (method === "DELETE") {
       await removeFiles(env, "contact_id = ?", id);
+      await retirerOptions(env, ((await env.DB.prepare("SELECT id FROM crm_offres WHERE contact_id = ?").bind(id).all()).results || []).map((o) => o.id));
       await env.DB.batch([
         env.DB.prepare("DELETE FROM crm_journal WHERE contact_id = ?").bind(id),
         env.DB.prepare("DELETE FROM crm_devis WHERE contact_id = ?").bind(id),
@@ -538,6 +553,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       await env.DB.prepare("UPDATE crm_contacts SET statut = 'perdu', perdu_raison = ?, date_relance = NULL, maj_le = datetime('now') WHERE id = ?").bind(clean(b.raison, 200), id).run();
       await logEvent(env, id, "statut", "Classé perdu" + (b.raison ? ` : ${clean(b.raison, 200)}` : ""));
       // Offre perdue : les propositions et devis encore ouverts sortent du planning (ils passent en « refusé »)
+      const offresOuvertes = (await env.DB.prepare("SELECT id FROM crm_offres WHERE contact_id = ? AND statut IN ('brouillon','envoyee')").bind(id).all()).results || [];
+      await retirerOptions(env, offresOuvertes.map((o) => o.id));
       await env.DB.prepare("UPDATE crm_offres SET statut = 'refusee' WHERE contact_id = ? AND statut IN ('brouillon','envoyee')").bind(id).run();
       const ouverts = (await env.DB.prepare("SELECT id FROM crm_devis WHERE contact_id = ? AND statut IN ('brouillon','envoye')").bind(id).all()).results || [];
       for (const d of ouverts) { await env.DB.prepare("UPDATE crm_devis SET statut = 'refuse' WHERE id = ?").bind(d.id).run(); await syncAgenda(env, hooks, d.id); }
@@ -645,7 +662,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
   }
   if ((m = path.match(/^\/offres\/(\d+)$/))) {
     const oid = +m[1];
-    if (method === "DELETE") { await removeFiles(env, "kind = 'offre' AND parent_id = ?", oid); await env.DB.prepare("DELETE FROM crm_offres WHERE id = ?").bind(oid).run(); return json({ ok: true }, 200, origin); }
+    if (method === "DELETE") { await removeFiles(env, "kind = 'offre' AND parent_id = ?", oid); await retirerOptions(env, [oid]); await env.DB.prepare("DELETE FROM crm_offres WHERE id = ?").bind(oid).run(); return json({ ok: true }, 200, origin); }
     if (method === "PUT") {
       const b = await body();
       const cur = await env.DB.prepare("SELECT contact_id, ref, statut FROM crm_offres WHERE id = ?").bind(oid).first();
@@ -676,6 +693,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
         const v = choixMontants(r && r.choix);
         if (v.length) await env.DB.prepare("UPDATE crm_offres SET montant_ht = ? WHERE id = ?").bind(Math.round(v.reduce((a, x) => a + x, 0) / v.length * 100) / 100, oid).run();
       }
+      if (statut === "refusee" && cur.statut !== "refusee") await retirerOptions(env, [oid]);
       if (statut !== cur.statut) await afterOffre(env, cur.contact_id, statut, cur.ref, retenus && retenus.length ? retenus.map((x) => x.n).join(", ") : "");
       return json({ ok: true }, 200, origin);
     }
