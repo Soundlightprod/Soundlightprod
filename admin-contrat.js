@@ -61,7 +61,7 @@ function contrat(d){
  p('**2.4 Droits voisins.** Les droits voisins éventuels liés au spectacle sont à la charge du Producteur.');
  h('Article 3 – Obligations de l\'Organisateur');
  p('**3.1 Lieu.** L\'Organisateur fournit un lieu en ordre de marche, conforme aux règles de sécurité et à la fiche technique, avec une alimentation électrique adaptée. Il obtient toutes les autorisations administratives requises.');
- p('**3.2 Personnel et sécurité.** Il assure l\'accueil du public, la billetterie éventuelle, la sécurité des personnes et le gardiennage du matériel, de l\'arrivée de l\'équipe jusqu\'à son départ. Il fournit, rémunère et déclare le personnel d\'aide au déchargement et au rechargement prévu par la fiche technique.');
+ p('**3.2 Personnel et sécurité.** Il assure l\'accueil du public, '+(d.entree=='payant'?'la billetterie, ':'')+'la sécurité des personnes et le gardiennage du matériel, de l\'arrivée de l\'équipe jusqu\'à son départ. Il fournit, rémunère et déclare le personnel d\'aide au déchargement et au rechargement prévu par la fiche technique.');
  p('**3.3 Accueil de l\'équipe.** Il met à disposition des loges propres, chauffées, fermant à clé et proches de la scène, avec sanitaires et eau. Il prévoit un stationnement gratuit pour les véhicules de l\'équipe.');
  let k=4;if(d.cadre=='air')p(`**3.${k++} Plein air.** Il fournit une scène stable et couverte, protégeant artistes et matériel de la pluie. Il prévoit, si possible, un lieu de repli.`);
  p(`**3.${k++} Niveau sonore.** Il informe le Producteur, avant la signature, de tout limiteur ou de toute restriction sonore applicable au lieu.`);
