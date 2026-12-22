@@ -743,11 +743,13 @@
         <div id="jList">${parDate(d.journal).map((j) => `<div class="j"><small>${fmtDT(quand(j))} · ${ce((TYPES_J.find((t) => t[0] === j.type) || [0, j.type])[1])} <a href="#" data-jd="${j.id}" style="color:var(--pink)">suppr.</a></small>${ce(j.texte)}</div>`).join('') || '<p class="vz-note">Aucun échange noté.</p>'}</div></div>
       ${docSection(d, 'offre', 'Propositions commerciales', d.offres || [], OFFRE_ST, 'envoyee', 'ex. P-2026-007', "Proposition « Envoyée » → le prospect passe à l'étape Proposition envoyée. « Prête à envoyer » : tu peux l'enregistrer avant l'envoi ; elle apparaît dans la section « prêtes à être envoyées » et son montant est compté dans « propositions en attente ».")}
       ${docSection(d, 'devis', 'Devis', d.devis, DEVIS_ST, 'envoye', 'ex. D-2026-014', "Devis « Envoyé » → le prospect passe à l'étape Devis. Devis « Accepté » → il devient client.")}
+      <div id="ctrBloc"></div>
       <input type="file" id="fileIn" accept="application/pdf,.pdf" style="display:none">
       <div class="crm-sec"><button class="period-btn" type="button" id="dDel" style="color:var(--pink)">🗑 Supprimer ce contact</button></div>
       <div class="crm-sticky"><button class="period-btn" style="background:var(--amber);color:#1b1300;font-weight:700;flex:1" id="dSave2" type="button">💾 Enregistrer les infos de la fiche</button><span id="dMsg2" class="vz-note"></span></div>`);
     loadOrigine(id);
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
+    if (window.slpContratBloc) slpContratBloc($('ctrBloc'), d, () => { refresh(); if (typeof loadActus === 'function') loadActus(); }, viewFile); // contrats de cession (admin-contrat.js)
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
       const set = (t) => { $('dMsg').textContent = t; $('dMsg2').textContent = t; };
