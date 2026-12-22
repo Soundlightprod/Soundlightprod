@@ -4,7 +4,7 @@
 const STATUTS = ["brouillon", "envoye", "signe"];
 const CLES = ["num", "spectacle", "artiste", "ht", "tva", "acompte", "type", "client", "adresse", "siret", "immat", "rep", "qualite", "decision", "tel", "email", "licorg",
   "date", "heure", "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "duree", "acces", "balances", "demontage", "artistes", "techs",
-  "voyages", "hotel", "nhotel", "repas", "nrepas", "technique", "backline", "cnm", "a1", "a2", "a3", "csur", "ctel", "cslp", "ctslp", "fait", "fdate", "plus"];
+  "voyages", "hotel", "nhotel", "repas", "nrepas", "technique", "backline", "a1", "a2", "a3", "csur", "ctel", "cslp", "ctslp", "fait", "fdate", "plus"];
 
 let pret = false;
 export async function ensureContrats(env) {
