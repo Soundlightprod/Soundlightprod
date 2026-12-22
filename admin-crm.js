@@ -510,8 +510,10 @@
     const t = (x, cp) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px"><b>${x}</b>${cp ? `<button type="button" class="period-btn" style="padding:4px 12px;font-size:.78rem" onclick="crmCopie('${cp[0]}')">${cp[1]}</button>` : ''}</div>`;
     const manque = CI_OBL.filter((k) => !(i[k] || (k === 'siret' && i.immat))).length;
     return `<details style="margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px 14px"${!quick && (c.statut === 'client' || Object.values(i).some(Boolean)) ? ' open' : ''}>
-      <summary style="cursor:pointer;font-weight:700;padding:4px 0">📝 Infos pour le contrat <span class="crm-sub">${manque ? manque + ' à compléter' : 'complètes'}</span></summary>
+      <summary style="cursor:pointer;font-weight:700;padding:4px 0">📝 Infos pour le contrat <span class="crm-sub" id="ciTitre">${manque ? manque + ' à compléter' : 'complètes'}</span></summary>
       ${t('Siège')}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px"><button type="button" class="period-btn" onclick="crmMairie()">🔎 Chercher la mairie</button><span class="crm-sub">Remplit l'adresse, le SIRET et le maire.</span></div>
+      <div id="ciMairie" class="crm-sub" role="status" style="margin:0 0 8px"></div>
       <div class="row one">${f('siege_adr', 'Adresse du siège (n° et rue)')}</div>
       <div class="row">${f('siege_cp', 'Code postal')}${f('siege_ville', 'Ville')}</div>
       <div class="row">${f('siret', 'SIRET')}${f('immat', 'RCS ou RNA (si concerné)')}</div>
@@ -534,6 +536,70 @@
     if (q === 'sign') met({ sign_prenom: v('cf_prenom'), sign_nom: v('cf_nom'), sign_qualite: v('cf_fonction') });
     if (q === 'lieu') met({ lieu_adr: v('ci_siege_adr'), lieu_cp: v('ci_siege_cp') || v('cf_code_postal'), lieu_ville: v('ci_siege_ville') || v('cf_ville') });
     if (q === 'jour') met({ j_nom: [v('cf_prenom'), v('cf_nom')].filter(Boolean).join(' '), j_tel: v('cf_telephone') });
+  };
+
+  // Mairies : SIRET, adresse et maire en exercice, lus dans l'annuaire officiel (recherche-entreprises.api.gouv.fr).
+  // Appel direct depuis le navigateur : gratuit, sans clé, et aucune donnée du CRM n'est envoyée à part le nom de la commune.
+  const sansAcc = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim().replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte');
+  const PREF = /^(?:mairie|ville|commune|municipalite)\b(?: (?:de|d|du|des)\b)?\s*/;
+  const cleVille = (t) => sansAcc(t).replace(PREF, '').replace(/^(?:le|la|les|l) /, '');
+  const estMairie = (cat, org) => cat === 'Mairie' || (!cat && /^(?:mairie|municipalite|(?:ville|commune) (?:de|d|du|des)) /.test(sansAcc(org) + ' '));
+  const ABR = { rte: 'route', pl: 'place', av: 'avenue', bd: 'boulevard', che: 'chemin', all: 'allée', imp: 'impasse', sq: 'square', r: 'rue', hotel: 'hôtel', eglise: 'église', chateau: 'château', republique: 'république', liberation: 'libération', resistance: 'résistance', general: 'général', marechal: 'maréchal', ecole: 'école', ecoles: 'écoles', liberte: 'liberté', europe: 'Europe' };
+  const casse = (t) => String(t || '').toLowerCase().split(/([\s'-]+)/).map((m, i) => { m = ABR[m] || m; return i && /^(?:de|du|des|d|la|le|les|l|et|en|sur|sous|au|aux|lès|lez)$/.test(m) ? m : m.charAt(0).toUpperCase() + m.slice(1); }).join('');
+  async function annuaire(p) {
+    const u = 'https://recherche-entreprises.api.gouv.fr/search?' + new URLSearchParams({ nature_juridique: '7210,7229', per_page: '25', page: '1', minimal: 'true', include: 'siege,complements', ...p });
+    for (let i = 0; ; i++) {
+      try { const r = await fetch(u); if (r.ok) return (await r.json()).results || []; if (r.status === 400) return []; throw new Error(); }
+      catch (e) { if (i === 2) throw new Error("L'annuaire ne répond pas pour le moment. Réessaie dans une minute."); await new Promise((f) => setTimeout(f, 900 * (i + 1))); }
+    }
+  }
+  async function chercheMairie(nom, cp) {
+    const cle = cleVille(nom), q = sansAcc(nom).replace(PREF, '') || cle;
+    if (cle.length < 2) return { l: [] };
+    const dep = /^\d{5}$/.test(cp) ? (/^9[78]/.test(cp) ? cp.slice(0, 3) : cp.slice(0, 2)) : '';
+    // code postal exact, puis département (codes CEDEX), puis toute la France
+    for (const p of [dep && { q, code_postal: cp }, dep && dep !== '20' && { q, departement: dep }, { q }].filter(Boolean)) {
+      const vus = {}; let l = (await annuaire(p)).filter((r) => r.siege && r.siege.etat_administratif === 'A' && [r.nom_complet.replace(/\(.*$/, ''), r.siege.libelle_commune].some((x) => cleVille(x) === cle) && !vus[r.siren] && (vus[r.siren] = 1));
+      const exact = l.filter((r) => cleVille(r.nom_complet.replace(/\(.*$/, '')) === cle); if (exact.length) l = exact;
+      if (l.length) return { l: l.map(mairie), sur: l.length === 1 && (!dep || !!(p.code_postal || p.departement)) };
+    }
+    return { l: [] };
+  }
+  function mairie(r) {
+    const s = r.siege, m = (((r.complements || {}).collectivite_territoriale || {}).elus || []).find((e) => e.fonction === 'Maire');
+    return { siege_adr: casse(String(s.adresse || '').replace(/\s*\b\d{5}\s+\D+(?:\d{1,2})?$/, '')), siege_cp: s.code_postal || '', siege_ville: casse(String(s.libelle_commune || '').replace(/ \d{1,2}$/, '')), siret: String(s.siret || '').replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4'),
+      forme: 'public', sign_prenom: m ? m.prenoms || '' : '', sign_nom: m ? m.nom || '' : '', sign_qualite: m ? 'Maire' : '' };
+  }
+  const G_MAIRIE = [['siege_adr', 'siege_cp', 'siege_ville'], ['siret'], ['forme'], ['sign_prenom', 'sign_nom', 'sign_qualite']];
+  const egal = (a, b) => a.replace(/\W+/g, '').toLowerCase() === b.replace(/\W+/g, '').toLowerCase();
+  // Remplit par groupes entiers, pour ne jamais mélanger deux adresses ou deux signataires
+  function metMairie(x, tout) {
+    const z = $('ciMairie'), diff = [];
+    for (const g of G_MAIRIE) {
+      if (!g.some((k) => x[k])) continue;
+      if (tout || !g.some((k) => $('ci_' + k).value.trim())) g.forEach((k) => { $('ci_' + k).value = x[k]; });
+      else if (g.some((k) => !egal($('ci_' + k).value, x[k]))) diff.push(g.map((k) => (k === 'forme' ? 'type Mairie, collectivité' : x[k])).filter(Boolean).join(' '));
+    }
+    [['cf_ville', x.siege_ville], ['cf_code_postal', x.siege_cp]].forEach(([id, v]) => { if ($(id) && !$(id).value.trim()) $(id).value = v; });
+    z.innerHTML = `✅ Mairie trouvée dans l'annuaire de l'État : ${ce(x.siege_ville)} (${ce(x.siege_cp)}). ${x.sign_nom ? 'Vérifie que le maire est bien le signataire' : "Le maire n'y figure pas : saisis le signataire"}, puis enregistre la fiche.${diff.length ? `<br>Tes cases déjà remplies sont conservées. L'annuaire indique : ${diff.map(ce).join(' ; ')}. <button type="button" class="period-btn" style="padding:4px 12px;font-size:.78rem">Prendre l'annuaire</button>` : ''}`;
+    const b = z.querySelector('button'); if (b) b.onclick = () => metMairie(x, true);
+    $('ciTitre').textContent = 'mairie trouvée, à vérifier';
+  }
+  window.crmMairie = async (auto) => {
+    const z = $('ciMairie'); if (!z) return;
+    const v = (id) => ($(id) ? $(id).value.trim() : ''), org = v('cf_organisation'), ville = v('ci_siege_ville') || v('cf_ville');
+    const noms = [PREF.test(sansAcc(org)) && cleVille(org) ? org : '', ville, estMairie(v('cf_categorie'), org) ? org : ''].filter((n, i, t) => n && t.findIndex((o) => cleVille(o) === cleVille(n)) === i);
+    if (!noms.length) { if (!auto) z.textContent = 'Indique d\'abord la ville, ou « Mairie de… » dans Organisation.'; return; }
+    z.textContent = 'Recherche dans l\'annuaire officiel…';
+    try {
+      let r = { l: [] };
+      for (const n of noms) { r = await chercheMairie(n, v('ci_siege_cp') || v('cf_code_postal')); if (r.l.length) break; }
+      if ($('ciMairie') !== z) return; // la fiche a été fermée entre-temps
+      if (r.sur) return metMairie(r.l[0]);
+      if (!r.l.length) { z.textContent = 'Aucune mairie trouvée à ce nom. Vérifie la ville et le code postal.'; return; }
+      z.innerHTML = 'Plusieurs communes portent ce nom. Si la tienne n\'est pas proposée, indique son code postal puis relance.<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div>';
+      r.l.sort((a, b) => a.siege_cp.localeCompare(b.siege_cp)).forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'period-btn'; b.textContent = x.siege_ville + ' (' + x.siege_cp + ')'; b.onclick = () => metMairie(x); z.lastElementChild.append(b); });
+    } catch (e) { if ($('ciMairie') === z) z.textContent = e.message; }
   };
 
   function formHtml(c, quick) {
@@ -787,6 +853,7 @@
       <div class="crm-sticky"><button class="period-btn" style="background:var(--amber);color:#1b1300;font-weight:700;flex:1" id="dSave2" type="button">💾 Enregistrer les infos de la fiche</button><span id="dMsg2" class="vz-note"></span></div>`);
     loadOrigine(id);
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
+    if ($('ciMairie') && estMairie(d.contact.categorie, d.contact.organisation) && !(d.contact.infos || {}).siret) crmMairie(true); // mairie sans SIRET : recherche dès l'ouverture
     if (window.slpContratBloc) slpContratBloc($('ctrBloc'), d, () => { refresh(); if (typeof loadActus === 'function') loadActus(); }, viewFile, () => api('/contacts/' + id, { method: 'PUT', body: readForm() })); // contrats de cession (admin-contrat.js)
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
