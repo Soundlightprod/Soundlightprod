@@ -108,6 +108,22 @@ export async function contratsDuContact(env, contactId) {
   return ((await env.DB.prepare(`SELECT ${COLS} FROM crm_contrats k WHERE k.contact_id = ? ORDER BY k.id DESC`).bind(contactId).all()).results || []).map(sort);
 }
 
+// Ce qui est saisi dans le contrat complète la fiche client, uniquement là où elle est vide
+async function completeFiche(env, contactId, d) {
+  const c = await env.DB.prepare("SELECT infos FROM crm_contacts WHERE id = ?").bind(contactId).first();
+  if (!c) return;
+  const i = lire(c.infos), avant = JSON.stringify(i), met = (k, v) => { if (v && !i[k]) i[k] = String(v).slice(0, 200); };
+  if (!i.siege_adr && !i.siege_cp && !i.siege_ville) {
+    const m = d.adresse.match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/);
+    if (m && m[1]) { met("siege_adr", m[1].trim()); met("siege_cp", m[2]); met("siege_ville", m[3].trim()); }
+  }
+  if (!i.sign_nom && !i.sign_prenom && d.rep) { const p = d.rep.split(/\s+/); if (p.length === 2) { met("sign_prenom", p[0]); met("sign_nom", p[1]); } else met("sign_nom", d.rep); }
+  met("sign_qualite", d.qualite); met("j_nom", d.csur); met("j_tel", d.ctel); met("forme", d.type);
+  for (const k of ["siret", "immat", "licorg", "decision", "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "heure", "acces"]) met(k, d[k]);
+  const apres = JSON.stringify(i);
+  if (apres !== avant) await env.DB.prepare("UPDATE crm_contacts SET infos = ? WHERE id = ?").bind(apres, contactId).run();
+}
+
 export async function handleContrats({ env, path, query, method, body, rep, crm }) {
   if (!/^\/contrats(\/|$|-)/.test(path) && !/^\/contacts\/\d+\/contrats$/.test(path)) return null;
   await ensureContrats(env);
@@ -143,6 +159,7 @@ export async function handleContrats({ env, path, query, method, body, rep, crm 
     const r = await env.DB.prepare("INSERT INTO crm_contrats (contact_id, devis_id, offre_id, num, data) VALUES (?, ?, ?, ?, ?)").bind(cid, await lien("crm_devis", b.devis_id), await lien("crm_offres", b.offre_id), d.num, JSON.stringify(d)).run();
     const id = r.meta.last_row_id;
     await crm.logEvent(env, cid, "note", `Contrat ${d.num} préparé`);
+    await completeFiche(env, cid, d);
     return rep({ id, num: d.num, statut: "brouillon", route: await majRoute(env, id) }, 201);
   }
   if ((m = path.match(/^\/contrats\/(\d+)$/))) {
@@ -160,6 +177,7 @@ export async function handleContrats({ env, path, query, method, body, rep, crm 
       const signe = st === "signe" && cur.statut !== "signe", ht = nombre(d.ht);
       if (signe && (ht === null || !d.date)) return rep({ error: "Pour passer le contrat en signé, il faut le tarif et la date." }, 400);
       await env.DB.prepare("UPDATE crm_contrats SET data = ?, num = ?, statut = ?, maj_le = datetime('now') WHERE id = ?").bind(JSON.stringify(d), d.num, st, id).run();
+      if (b.data) await completeFiche(env, cur.contact_id, d);
       let agenda = null;
       if (signe) {
         // Le contrat signé vaut devis accepté : même suivi (client, montant signé, agenda SLP)

@@ -501,6 +501,41 @@
   const opt = (list, v) => list.map((x) => { const [k, l] = Array.isArray(x) ? x : [x, x]; return `<option value="${ce(k)}"${k === v ? ' selected' : ''}>${ce(l)}</option>`; }).join('');
   const fld = (id, lab, v, type) => `<div><label>${lab}</label><input id="cf_${id}" type="${type || 'text'}" value="${ce(v)}"></div>`;
 
+  // Bloc « Infos pour le contrat » : tout ce que le contrat de cession reprend de la fiche
+  const CI_OBL = ['siege_adr', 'siege_cp', 'siege_ville', 'siret', 'sign_nom', 'sign_prenom', 'sign_qualite', 'lieu_nom', 'lieu_adr', 'lieu_cp', 'lieu_ville', 'heure'];
+  function infosHtml(c, quick) {
+    const i = c.infos || {};
+    const f = (k, l, t, ph) => `<div><label>${l}</label><input id="ci_${k}" type="${t || 'text'}" value="${ce(i[k])}"${ph ? ` placeholder="${ce(ph)}"` : ''}></div>`;
+    const s = (k, l, o) => `<div><label>${l}</label><select id="ci_${k}"><option value="">À préciser</option>${opt(o, i[k])}</select></div>`;
+    const t = (x, cp) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px"><b>${x}</b>${cp ? `<button type="button" class="period-btn" style="padding:4px 12px;font-size:.78rem" onclick="crmCopie('${cp[0]}')">${cp[1]}</button>` : ''}</div>`;
+    const manque = CI_OBL.filter((k) => !(i[k] || (k === 'siret' && i.immat))).length;
+    return `<details style="margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px 14px"${!quick && (c.statut === 'client' || Object.values(i).some(Boolean)) ? ' open' : ''}>
+      <summary style="cursor:pointer;font-weight:700;padding:4px 0">📝 Infos pour le contrat <span class="crm-sub">${manque ? manque + ' à compléter' : 'complètes'}</span></summary>
+      ${t('Siège')}
+      <div class="row one">${f('siege_adr', 'Adresse du siège (n° et rue)')}</div>
+      <div class="row">${f('siege_cp', 'Code postal')}${f('siege_ville', 'Ville')}</div>
+      <div class="row">${f('siret', 'SIRET')}${f('immat', 'RCS ou RNA (si concerné)')}</div>
+      <div class="row">${s('forme', 'Type de structure', [['public', 'Mairie, collectivité'], ['prive', 'Association, entreprise']])}${f('licorg', 'Licence de spectacles', '', 'vide si non soumis')}</div>
+      ${t('Signataire du contrat', ['sign', 'Reprendre le contact'])}
+      <div class="row">${f('sign_prenom', 'Prénom')}${f('sign_nom', 'Nom')}</div>
+      <div class="row">${f('sign_qualite', 'Qualité', '', 'Maire, président…')}${f('decision', 'Délibération ou décision du', '', 'facultatif')}</div>
+      ${t('Lieu de la prestation', ['lieu', "Reprendre l'adresse du siège"])}
+      <div class="row one">${f('lieu_nom', 'Nom du lieu', '', 'Salle des fêtes, place…')}</div>
+      <div class="row one">${f('lieu_adr', 'Adresse du lieu (n° et rue)')}</div>
+      <div class="row">${f('lieu_cp', 'Code postal')}${f('lieu_ville', 'Ville')}</div>
+      <div class="row">${s('cadre', 'Salle ou plein air', [['salle', 'Salle'], ['air', 'Plein air']])}${f('jauge', 'Jauge (personnes)')}</div>
+      <div class="row">${s('entree', 'Entrée du public', [['gratuit', 'Gratuite'], ['payant', 'Payante']])}${f('places', 'Prix des places (si payant)')}</div>
+      <div class="row">${f('heure', 'Heure du spectacle', 'time')}${f('acces', 'Accès au lieu dès', 'time')}</div>
+      ${t('Contact sur place le jour J', ['jour', 'Reprendre le contact'])}
+      <div class="row">${f('j_nom', 'Nom')}${f('j_tel', 'Téléphone', 'tel')}</div></details>`;
+  }
+  window.crmCopie = (q) => {
+    const v = (id) => ($(id) ? $(id).value.trim() : ''), met = (o) => Object.entries(o).forEach(([k, x]) => { if (x) $('ci_' + k).value = x; });
+    if (q === 'sign') met({ sign_prenom: v('cf_prenom'), sign_nom: v('cf_nom'), sign_qualite: v('cf_fonction') });
+    if (q === 'lieu') met({ lieu_adr: v('ci_siege_adr'), lieu_cp: v('ci_siege_cp') || v('cf_code_postal'), lieu_ville: v('ci_siege_ville') || v('cf_ville') });
+    if (q === 'jour') met({ j_nom: [v('cf_prenom'), v('cf_nom')].filter(Boolean).join(' '), j_tel: v('cf_telephone') });
+  };
+
   function formHtml(c, quick) {
     c = c || { statut: 'prospect', etape: 'nouveau' };
     const adv = `
@@ -521,7 +556,8 @@
       <label style="display:block;margin:6px 0;color:#ff6b6b;font-weight:700"><input type="checkbox" id="cf_devis_a_faire" style="width:auto"${c.devis_a_faire ? ' checked' : ''}> 🔴 Devis à faire</label>
       <label style="display:block;margin:6px 0;color:#ff6b6b;font-weight:700"><input type="checkbox" id="cf_offre_a_faire" style="width:auto"${c.offre_a_faire ? ' checked' : ''}> 🔴 Offre commerciale à faire</label>
       <div class="row one"><div><label>Notes</label><textarea id="cf_notes" rows="5">${ce(c.notes)}</textarea></div></div>
-      ${quick ? `<details style="margin:6px 0"><summary class="vz-note" style="cursor:pointer;padding:6px 0">Plus de champs (ville, catégorie, budget…)</summary>${adv}</details>` : adv}`;
+      ${quick ? `<details style="margin:6px 0"><summary class="vz-note" style="cursor:pointer;padding:6px 0">Plus de champs (ville, catégorie, budget…)</summary>${adv}</details>` : adv}
+      ${(c.marque || marque) === 'digital' ? '' : infosHtml(c, quick)}`;
   }
 
   function readForm() {
@@ -529,6 +565,8 @@
     const o = {};
     ['organisation', 'categorie', 'prenom', 'nom', 'fonction', 'telephone', 'email', 'ville', 'code_postal', 'evenement', 'date_evenement', 'budget', 'source', 'prochaine_action', 'offre_envoyee_le', 'date_relance', 'notes', 'etape', 'marque'].forEach((k) => { const v = g(k); if (v !== undefined) o[k] = v; });
     if (!o.marque) o.marque = marque;
+    const ci = document.querySelectorAll('#crmModal [id^="ci_"]');
+    if (ci.length) { o.infos = {}; ci.forEach((el) => { o.infos[el.id.slice(3)] = el.value.trim(); }); }
     o.devis_a_faire = $('cf_devis_a_faire').checked ? 1 : 0;
     o.offre_a_faire = $('cf_offre_a_faire').checked ? 1 : 0;
     o.priorite = $('cf_priorite').checked ? 1 : 0;
@@ -749,7 +787,7 @@
       <div class="crm-sticky"><button class="period-btn" style="background:var(--amber);color:#1b1300;font-weight:700;flex:1" id="dSave2" type="button">💾 Enregistrer les infos de la fiche</button><span id="dMsg2" class="vz-note"></span></div>`);
     loadOrigine(id);
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
-    if (window.slpContratBloc) slpContratBloc($('ctrBloc'), d, () => { refresh(); if (typeof loadActus === 'function') loadActus(); }, viewFile); // contrats de cession (admin-contrat.js)
+    if (window.slpContratBloc) slpContratBloc($('ctrBloc'), d, () => { refresh(); if (typeof loadActus === 'function') loadActus(); }, viewFile, () => api('/contacts/' + id, { method: 'PUT', body: readForm() })); // contrats de cession (admin-contrat.js)
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
       const set = (t) => { $('dMsg').textContent = t; $('dMsg2').textContent = t; };
