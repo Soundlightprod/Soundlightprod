@@ -85,7 +85,8 @@ function contrat(d){
  k=2;if(d.cadre=='air'){p(`**10.${k++} Intempéries.** Les intempéries ne sont en aucun cas considérées comme un cas de force majeure. Si elles empêchent la représentation alors que l'équipe est sur place et en état de jouer, le prix reste dû. Le Producteur peut interrompre ou refuser la représentation si la sécurité des personnes ou du matériel est menacée.`);
   p('Si une autorité administrative interdit la représentation (alerte météo ou canicule, par exemple), les parties s\'entendent sur l\'une des deux solutions suivantes :');
   ul(['le maintien du spectacle dans un lieu couvert et adapté, fourni par l\'Organisateur ;','un report dans les 60 jours, selon les disponibilités des artistes.']);
-  p('En cas de report, les frais engagés par le Producteur pour la date initialement prévue sont facturés à l\'Organisateur, sur justificatifs, en plus du prix de cession.')}
+  p('En cas de report, les frais engagés par le Producteur pour la date initialement prévue sont facturés à l\'Organisateur, sur justificatifs, en plus du prix de cession.');
+  p('À défaut d\'accord, le contrat prend fin. Le Producteur conserve sur l\'acompte le montant des frais engagés et restitue le solde.')}
  const ka=k++,kb=k;p(`**10.${ka} Annulation par l'Organisateur.** Hors force majeure, l'Organisateur verse au Producteur une indemnité calculée sur le prix de cession HT. Les acomptes versés s'imputent sur cette somme.`);
  t([65,35],['Annulation reçue par écrit','Indemnité due'],[['Plus de 90 jours avant la représentation',pc(d.a1)],['De 90 à 31 jours avant',pc(d.a2)],['30 jours avant ou moins',pc(d.a3)]]);
  p(`**10.${kb} Annulation par le Producteur.** Hors force majeure et hors cas prévu à l'article 9, le Producteur restitue les acomptes. Il rembourse aussi à l'Organisateur les frais engagés pour la représentation, sur justificatifs et dans la limite du prix de cession HT.`);
