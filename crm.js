@@ -1,6 +1,8 @@
 // CRM SLP : base unique prospects + clients, suivi des échanges et des devis, export CSV pour Brevo.
 // Toutes les routes sont sous /api/admin/crm/* et protégées par le mot de passe admin (vérifié dans worker.js).
 
+import { ensureContrats, contratsDuContact, handleContrats, majRouteDevis } from "./contrats.js";
+
 const COLS = ["statut", "etape", "organisation", "categorie", "prenom", "nom", "fonction", "email", "telephone", "ville", "code_postal",
   "departement", "source", "evenement", "date_evenement", "budget", "priorite", "notes", "prochaine_action", "date_relance",
   "no_mailing", "perdu_raison", "devis_a_faire", "offre_a_faire", "offre_envoyee_le"];
@@ -170,7 +172,7 @@ async function contactDetail(env, id) {
     env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, evenement, date_evenement, complement, artiste, choix, choix_ok, ajuste FROM crm_offres WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
     env.DB.prepare("SELECT id, kind, parent_id, nom, taille, cree_le FROM crm_fichiers WHERE contact_id = ? ORDER BY id").bind(id).all(),
   ]);
-  return { contact: c, journal: j.results || [], devis: d.results || [], offres: o.results || [], fichiers: f.results || [] };
+  return { contact: c, journal: j.results || [], devis: d.results || [], offres: o.results || [], fichiers: f.results || [], contrats: await contratsDuContact(env, id) };
 }
 
 // Supprime les fichiers (stockage + lignes) d'un contact, ou d'un devis / d'une proposition.
@@ -529,12 +531,14 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       return json({ ok: true }, 200, origin);
     }
     if (method === "DELETE") {
+      await ensureContrats(env);
       await removeFiles(env, "contact_id = ?", id);
       await retirerOptions(env, ((await env.DB.prepare("SELECT id FROM crm_offres WHERE contact_id = ?").bind(id).all()).results || []).map((o) => o.id));
       await env.DB.batch([
         env.DB.prepare("DELETE FROM crm_journal WHERE contact_id = ?").bind(id),
         env.DB.prepare("DELETE FROM crm_devis WHERE contact_id = ?").bind(id),
         env.DB.prepare("DELETE FROM crm_offres WHERE contact_id = ?").bind(id),
+        env.DB.prepare("DELETE FROM crm_contrats WHERE contact_id = ?").bind(id),
         env.DB.prepare("DELETE FROM crm_contacts WHERE id = ?").bind(id),
       ]);
       return json({ ok: true }, 200, origin);
@@ -705,9 +709,9 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     if (!env.CRM_FILES) return json({ error: "Le stockage des pièces jointes n'est pas encore activé sur le serveur" }, 500, origin);
     const kind = url.searchParams.get("kind");
     const parent = parseInt(url.searchParams.get("parent"), 10);
-    if (!["devis", "offre"].includes(kind) || !(parent > 0)) return json({ error: "Paramètres invalides" }, 400, origin);
-    const row = await env.DB.prepare(`SELECT contact_id FROM ${kind === "devis" ? "crm_devis" : "crm_offres"} WHERE id = ?`).bind(parent).first();
-    if (!row) return json({ error: "Devis ou proposition introuvable" }, 404, origin);
+    if (!["devis", "offre", "contrat"].includes(kind) || !(parent > 0)) return json({ error: "Paramètres invalides" }, 400, origin);
+    const row = await env.DB.prepare(`SELECT contact_id FROM ${{ devis: "crm_devis", offre: "crm_offres", contrat: "crm_contrats" }[kind]} WHERE id = ?`).bind(parent).first();
+    if (!row) return json({ error: "Document introuvable" }, 404, origin);
     const buf = await request.arrayBuffer();
     if (!buf.byteLength) return json({ error: "Fichier vide" }, 400, origin);
     if (buf.byteLength > MAX_FICHIER) return json({ error: "Fichier trop lourd (15 Mo maximum)" }, 413, origin);
@@ -719,7 +723,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const cle = `crm/${row.contact_id}/${kind}-${parent}/${Date.now()}-${nom.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
     await env.CRM_FILES.put(cle, buf, { httpMetadata: { contentType: "application/pdf" } });
     const r = await env.DB.prepare("INSERT INTO crm_fichiers (contact_id, kind, parent_id, nom, cle, taille) VALUES (?, ?, ?, ?, ?, ?)").bind(row.contact_id, kind, parent, nom, cle, buf.byteLength).run();
-    await logEvent(env, row.contact_id, kind === "devis" ? "devis" : "note", `PDF joint (${kind === "devis" ? "devis" : "proposition"}) : ${nom}`);
+    await logEvent(env, row.contact_id, kind === "devis" ? "devis" : "note", `PDF joint (${kind === "offre" ? "proposition" : kind}) : ${nom}`);
     await touch(env, row.contact_id);
     return json({ id: r.meta.last_row_id, nom, taille: buf.byteLength }, 201, origin);
   }
@@ -739,6 +743,10 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       return json({ ok: true }, 200, origin);
     }
   }
+
+  // Contrats de cession (contrats.js)
+  const ctr = await handleContrats({ env, path, query: url.searchParams, method, body, rep: (o, st) => json(o, st || 200, origin), crm: { logEvent, removeFiles, afterDevis, syncAgenda: (e, id2) => syncAgenda(e, hooks, id2) } });
+  if (ctr) return ctr;
 
   return json({ error: "Route inconnue" }, 404, origin);
 }
@@ -771,11 +779,12 @@ async function syncAgenda(env, hooks, devisId) {
   if (!hooks || !hooks.addEvent) return null;
   const d = await env.DB.prepare("SELECT d.id, d.contact_id, d.objet, d.statut, d.artiste, d.date_evenement, d.agenda_actu_id, c.organisation, c.ville, c.prenom, c.nom, c.date_evenement AS c_date FROM crm_devis d JOIN crm_contacts c ON c.id = d.contact_id WHERE d.id = ?").bind(devisId).first();
   if (!d) return null;
-  if (d.agenda_actu_id) {
+  const retirer = async () => {
+    if (!d.agenda_actu_id) return;
     await hooks.removeEvent(env, d.agenda_actu_id);
     await env.DB.prepare("UPDATE crm_devis SET agenda_actu_id = NULL WHERE id = ?").bind(devisId).run();
-  }
-  if (d.statut !== "accepte") return null;
+  };
+  if (d.statut !== "accepte") { await retirer(); return null; }
   let artiste = d.artiste || null, date = d.date_evenement || null;
   if (!artiste || !date) {
     const offs = (await env.DB.prepare("SELECT artiste, date_evenement FROM crm_offres WHERE contact_id = ? AND artiste IS NOT NULL AND artiste != '' ORDER BY (statut = 'acceptee') DESC, (statut = 'envoyee') DESC, id DESC").bind(d.contact_id).all()).results || [];
@@ -783,15 +792,31 @@ async function syncAgenda(env, hooks, devisId) {
     if (o) { artiste = artiste || o.artiste; date = date || o.date_evenement || null; }
   }
   date = date || d.c_date || null;
+  // Même spectacle, même date : l'événement déjà créé est gardé tel quel, avec sa feuille de route
+  if (d.agenda_actu_id && artiste && date) {
+    const ev = await env.DB.prepare("SELECT artist_slug, event_date FROM actualites WHERE id = ?").bind(d.agenda_actu_id).first();
+    if (ev && ev.artist_slug === artiste && ev.event_date === date) { await majRouteDevis(env, devisId); return { inchange: true, date, artiste }; }
+  }
+  await retirer();
   if (!artiste || !date) {
     await logEvent(env, d.contact_id, "note", "Devis accepté : à ajouter à l'agenda SLP à la main (spectacle ou date de l'événement non renseignés sur le devis)");
     return { manque: true };
   }
   const lieu = d.organisation || d.ville || [d.prenom, d.nom].filter(Boolean).join(" ") || "Client";
   const label = lieu + (d.ville && d.organisation ? " (" + d.ville + ")" : "") + (d.objet ? " · " + d.objet : "");
+  // La date était déjà dans l'agenda pour une proposition de ce client (option) : elle passe en validée, sans créer de doublon
+  const deja = await env.DB.prepare("SELECT a.source_actu_id AS id FROM artist_agenda a JOIN actualites u ON u.id = a.source_actu_id JOIN crm_offres o ON o.id = u.offre_id WHERE a.artist_slug = ? AND a.date = ? AND o.contact_id = ? LIMIT 1").bind(artiste, date, d.contact_id).first();
+  if (deja) {
+    await env.DB.prepare("UPDATE artist_agenda SET status = 'validee' WHERE source_actu_id = ?").bind(deja.id).run();
+    await env.DB.prepare("UPDATE crm_devis SET agenda_actu_id = ? WHERE id = ?").bind(deja.id, devisId).run();
+    await majRouteDevis(env, devisId);
+    await logEvent(env, d.contact_id, "note", `Agenda SLP : ${artiste} le ${date}, option passée en validée`);
+    return { ajoute: true, date, artiste, conflit: false };
+  }
   const r = await hooks.addEvent(env, { artist_slug: artiste, label, date });
   await env.DB.prepare("UPDATE crm_devis SET agenda_actu_id = ? WHERE id = ?").bind(r.id, devisId).run();
   const conflit = (r.conflicts || []).length > 0;
+  await majRouteDevis(env, devisId); // les contrats liés remplissent la feuille de route
   await logEvent(env, d.contact_id, "note", conflit ? `Ajouté à l'agenda SLP le ${date}, mais la date était déjà occupée pour ce spectacle` : `Ajouté à l'agenda SLP : ${artiste} le ${date}`);
   return { ajoute: true, date, artiste, conflit };
 }

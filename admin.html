@@ -494,6 +494,7 @@
     <button class="tab-btn" id="tabBtn-heritage" onclick="switchTab('heritage')">17. 🎤 Héritage Balavoine</button>
     <button class="tab-btn" id="tabBtn-crm" onclick="switchTab('crm')">13. 👥 Liste des contacts</button>
     <button class="tab-btn" id="tabBtn-crmprop" onclick="switchTab('crmprop')">📨 Propositions &amp; dates</button>
+    <button class="tab-btn" id="tabBtn-crmcontrats" onclick="switchTab('crmcontrats')">📝 Contrats</button>
     <button class="tab-btn" id="tabBtn-famille" onclick="switchTab('famille')">14. 👨‍👩‍👧 PERSO-Famille</button>
   </div>
 
@@ -1264,6 +1265,7 @@
   <!-- ============ ONGLET 13 : PROSPECTS & CLIENTS (CRM) ============ -->
   <div class="tab-content" id="tab-crm"></div>
   <div class="tab-content" id="tab-crmprop"></div>
+  <div class="tab-content" id="tab-crmcontrats"></div>
 
   <div class="tab-content" id="tab-supernova">
     <h2>Supernova</h2>
@@ -2169,7 +2171,7 @@
   const NAV_GROUPS = [
     { id:'planning', sec:'Activité',         ico:'📅', nom:'Planning & agenda',   c:'var(--violet)', tabs:['planning','events','agenda','history'] },
     { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino','bonneidee','heritage'] },
-    { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop','chat'] },
+    { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop','crmcontrats','chat'] },
     { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes',    c:'var(--pink)',   tabs:['orders'] },
     { id:'stats',    sec:'Suivi',            ico:'📊', nom:'Stats & visites',     c:'var(--amber)',  tabs:['visits'] },
     { id:'famille',  sec:'Perso & réglages', ico:'👨‍👩‍👧', nom:'PERSO-Famille',       c:'var(--pink)',   tabs:['famille'] },
@@ -2232,6 +2234,7 @@
     if (name === 'groupview') renderGroupView();
     if (name === 'crm' && window.crmOpen) crmOpen();
     if (name === 'crmprop' && window.crmPropOpen) crmPropOpen();
+    if (name === 'crmcontrats' && window.slpContratsListe) slpContratsListe();
     if (name === 'supernova') { snEmbed(); snLoad(); }
     if (name === 'bambino') bbEmbed();
     if (name === 'bonneidee') biEmbed();
@@ -4658,7 +4661,8 @@
     navigator.serviceWorker.register('admin-sw.js').catch(() => {});
   }
 </script>
-<script src="admin-crm.js?v=38"></script>
+<script src="admin-contrat.js?v=1"></script>
+<script src="admin-crm.js?v=39"></script>
 
 </body>
 </html>
