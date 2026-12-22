@@ -6,7 +6,7 @@ const CLES = ["num", "spectacle", "artiste", "ht", "tva", "acompte", "type", "cl
   "date", "heure", "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "duree", "acces", "balances", "demontage", "artistes", "techs",
   "voyages", "hotel", "nhotel", "repas", "nrepas", "technique", "backline", "a1", "a2", "a3", "csur", "ctel", "cslp", "ctslp", "fait", "fdate", "plus"];
 
-const FACT = ["ac_num", "ac_date", "ac_paye", "so_num", "so_date", "so_paye", "service", "engagement"];
+const FACT = ["ac_num", "ac_date", "ac_paye", "ac_ttc", "so_num", "so_date", "so_paye", "service", "engagement"];
 
 let pret = false;
 export async function ensureContrats(env) {
@@ -183,9 +183,9 @@ export async function handleContrats({ env, path, query, method, body, rep, crm 
   if ((m = path.match(/^\/contrats\/(\d+)$/))) {
     const id = +m[1], cur = await env.DB.prepare("SELECT * FROM crm_contrats WHERE id = ?").bind(id).first();
     if (!cur) return rep({ error: "Contrat introuvable" }, 404);
-    if (method === "GET") return rep(sort(cur));
+    if (method === "GET") return rep({ ...sort(cur), fichiers: (await env.DB.prepare("SELECT id, kind, nom FROM crm_fichiers WHERE kind IN ('acompte', 'solde') AND parent_id = ? ORDER BY id").bind(id).all()).results || [] });
     if (method === "DELETE") {
-      await crm.removeFiles(env, "kind = 'contrat' AND parent_id = ?", id);
+      await crm.removeFiles(env, "kind IN ('contrat', 'acompte', 'solde') AND parent_id = ?", id);
       await env.DB.prepare("DELETE FROM crm_contrats WHERE id = ?").bind(id).run();
       return rep({ ok: true });
     }

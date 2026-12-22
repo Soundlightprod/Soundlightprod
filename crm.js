@@ -717,8 +717,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     if (!env.CRM_FILES) return json({ error: "Le stockage des pièces jointes n'est pas encore activé sur le serveur" }, 500, origin);
     const kind = url.searchParams.get("kind");
     const parent = parseInt(url.searchParams.get("parent"), 10);
-    if (!["devis", "offre", "contrat"].includes(kind) || !(parent > 0)) return json({ error: "Paramètres invalides" }, 400, origin);
-    const row = await env.DB.prepare(`SELECT contact_id FROM ${{ devis: "crm_devis", offre: "crm_offres", contrat: "crm_contrats" }[kind]} WHERE id = ?`).bind(parent).first();
+    if (!["devis", "offre", "contrat", "acompte", "solde"].includes(kind) || !(parent > 0)) return json({ error: "Paramètres invalides" }, 400, origin);
+    const row = await env.DB.prepare(`SELECT contact_id FROM ${{ devis: "crm_devis", offre: "crm_offres", contrat: "crm_contrats", acompte: "crm_contrats", solde: "crm_contrats" }[kind]} WHERE id = ?`).bind(parent).first();
     if (!row) return json({ error: "Document introuvable" }, 404, origin);
     const buf = await request.arrayBuffer();
     if (!buf.byteLength) return json({ error: "Fichier vide" }, 400, origin);
@@ -731,7 +731,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const cle = `crm/${row.contact_id}/${kind}-${parent}/${Date.now()}-${nom.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
     await env.CRM_FILES.put(cle, buf, { httpMetadata: { contentType: "application/pdf" } });
     const r = await env.DB.prepare("INSERT INTO crm_fichiers (contact_id, kind, parent_id, nom, cle, taille) VALUES (?, ?, ?, ?, ?, ?)").bind(row.contact_id, kind, parent, nom, cle, buf.byteLength).run();
-    await logEvent(env, row.contact_id, kind === "devis" ? "devis" : "note", `PDF joint (${kind === "offre" ? "proposition" : kind}) : ${nom}`);
+    await logEvent(env, row.contact_id, kind === "devis" ? "devis" : "note", `PDF joint (${{ offre: "proposition", acompte: "facture d'acompte", solde: "facture de solde" }[kind] || kind}) : ${nom}`);
     await touch(env, row.contact_id);
     return json({ id: r.meta.last_row_id, nom, taille: buf.byteLength }, 201, origin);
   }
