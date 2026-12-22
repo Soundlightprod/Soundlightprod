@@ -1,4 +1,5 @@
 import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
+import { releveMeta, reprendAbonnes, preparePubCouts } from "./meta-stats.js";
 import { handleRetractation, retryRetractations } from "./retractation.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
@@ -702,10 +703,7 @@ function requireAdmin(request, env) {
 
 
 // --- Statistiques des comptes sociaux (SLP) : abonnés / portée / vues -----------------------
-// Secrets Worker attendus pour la collecte automatique Meta (wrangler secret put ...) :
-//   META_ACCESS_TOKEN  jeton longue durée de la Page Facebook SLP
-//   META_PAGE_ID       identifiant de la Page Facebook
-//   META_IG_ID         identifiant du compte Instagram professionnel lié
+// Facebook, Instagram et publicités : relevé automatique dans meta-stats.js (secret META_ACCESS_TOKEN).
 // TikTok : saisie manuelle depuis l'admin (POST /api/admin/social-stats).
 let socialTableReady = false;
 async function ensureSocialTable(env) {
@@ -726,47 +724,9 @@ async function saveSocialStat(env, day, platform, { followers = null, reach = nu
   ).bind(day, platform, followers, reach, views, likes, shares, source, note).run();
 }
 
-async function metaGet(env, path, params = {}) {
-  const qs = new URLSearchParams({ ...params, access_token: env.META_ACCESS_TOKEN });
-  const r = await fetch("https://graph.facebook.com/v21.0/" + path + "?" + qs);
-  const j = await r.json();
-  if (j.error) throw new Error(j.error.message || "Erreur API Meta");
-  return j;
-}
-
-function lastInsightValue(j) {
-  const v = j && j.data && j.data[0] && j.data[0].values;
-  if (!v || !v.length) return null;
-  return v[v.length - 1].value;
-}
-
 async function collectMetaStats(env) {
-  if (!env.META_ACCESS_TOKEN) return { skipped: "META_ACCESS_TOKEN absent" };
-  const day = new Date().toISOString().slice(0, 10);
-  const out = {};
-  if (env.META_PAGE_ID) {
-    try {
-      const p = await metaGet(env, env.META_PAGE_ID, { fields: "followers_count,fan_count" });
-      let views = null, note = null;
-      try { views = lastInsightValue(await metaGet(env, env.META_PAGE_ID + "/insights", { metric: "page_media_view", period: "day" })); }
-      catch (e) { note = "vues: " + e.message; }
-      await saveSocialStat(env, day, "facebook", { followers: p.followers_count ?? p.fan_count ?? null, views, note });
-      out.facebook = "ok";
-    } catch (e) { out.facebook = e.message; await saveSocialStat(env, day, "facebook", { note: e.message }); }
-  }
-  if (env.META_IG_ID) {
-    try {
-      const p = await metaGet(env, env.META_IG_ID, { fields: "followers_count" });
-      let reach = null, views = null, note = null;
-      try { reach = lastInsightValue(await metaGet(env, env.META_IG_ID + "/insights", { metric: "reach", period: "day" })); }
-      catch (e) { note = "portée: " + e.message; }
-      try { views = lastInsightValue(await metaGet(env, env.META_IG_ID + "/insights", { metric: "views", period: "day", metric_type: "total_value" })); }
-      catch (e) { /* métrique indisponible selon le compte */ }
-      await saveSocialStat(env, day, "instagram", { followers: p.followers_count ?? null, reach, views, note });
-      out.instagram = "ok";
-    } catch (e) { out.instagram = e.message; await saveSocialStat(env, day, "instagram", { note: e.message }); }
-  }
-  return out;
+  await ensureSocialTable(env);
+  return releveMeta(env, saveSocialStat);
 }
 
 // --- Stripe REST helpers (pas de SDK, appel direct à l'API) ---
@@ -2586,7 +2546,8 @@ export default {
       // GET /api/admin/pubs — publicités Meta : coûts (table pub_couts) rapprochés des visites et contacts du site
       if (url.pathname === "/api/admin/pubs" && request.method === "GET") {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
-        const couts = (await env.DB.prepare("SELECT campagne, SUM(depense) AS depense, SUM(impressions) AS impressions, SUM(clics) AS clics, MAX(maj_le) AS maj FROM pub_couts GROUP BY campagne").all()).results;
+        await preparePubCouts(env);
+        const couts = (await env.DB.prepare("SELECT campagne, MAX(nom) AS nom, SUM(depense) AS depense, SUM(impressions) AS impressions, SUM(clics) AS clics, MAX(maj_le) AS maj FROM pub_couts GROUP BY campagne").all()).results;
         const visites = (await env.DB.prepare("SELECT referrer, COUNT(DISTINCT COALESCE(session_id, id)) AS visiteurs FROM page_visits WHERE is_bot = 0 AND referrer LIKE 'emailing-meta.%' GROUP BY referrer").all()).results;
         const contacts = (await env.DB.prepare("SELECT v.referrer, COUNT(DISTINCT c.id) AS contacts FROM contact_events c JOIN (SELECT DISTINCT session_id, referrer FROM page_visits WHERE referrer LIKE 'emailing-meta.%' AND session_id IS NOT NULL AND session_id != '') v ON v.session_id = c.session_id WHERE c.is_bot = 0 AND c.action IN ('appel','whatsapp','mail','devis','envoi') GROUP BY v.referrer").all()).results;
         return json({ couts, visites, contacts }, 200, origin);
@@ -3042,8 +3003,11 @@ export default {
       if (url.pathname === "/api/admin/social-stats" && request.method === "GET") {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
         await ensureSocialTable(env);
-        const { results } = await env.DB.prepare("SELECT * FROM social_stats ORDER BY day DESC LIMIT 400").all();
-        return json({ rows: results || [], meta_configured: !!env.META_ACCESS_TOKEN }, 200, origin);
+        try { await reprendAbonnes(env); } catch (e) { console.error("stats: abonnés", e && e.message); }
+        const { results } = await env.DB.prepare("SELECT * FROM social_stats WHERE platform != 'etat' ORDER BY day DESC LIMIT 1500").all();
+        const st = await env.DB.prepare("SELECT note FROM social_stats WHERE platform = 'etat'").first();
+        let etat = null; try { etat = st && JSON.parse(st.note); } catch (e) { /* illisible */ }
+        return json({ rows: results || [], meta_configured: !!env.META_ACCESS_TOKEN, etat }, 200, origin);
       }
       // POST /api/admin/social-stats — saisie manuelle (ex. TikTok) {platform, followers?, reach?, views?, day?}
       if (url.pathname === "/api/admin/social-stats" && request.method === "POST") {
@@ -3167,7 +3131,7 @@ export default {
       ctx.waitUntil(crmAnalyseChatsRecents(env).catch((e) => console.error("crm: analyse chats", e && e.message)));
       return;
     }
-    ctx.waitUntil(collectMetaStats(env));
+    ctx.waitUntil(collectMetaStats(env).catch((e) => console.error("stats: meta", e && e.message)));
     ctx.waitUntil(retryFailedContactMails(env, { minAgeMin: 5, limit: 50 }).catch((e) => console.error("contact: reprise cron", e && e.message)));
   },
 };

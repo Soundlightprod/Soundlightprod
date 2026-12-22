@@ -10,7 +10,8 @@
     { "binding": "SUPERNOVA_DB", "database_name": "supernova-db", "database_id": "095af135-021d-4c3a-8cae-d55ddf61d2f5" },
     { "binding": "BAMBINO_DB", "database_name": "bambino-db", "database_id": "86f6d936-d6e4-45cf-9eb2-6453a1818b22" },
     { "binding": "BONNEIDEE_DB", "database_name": "bonneidee-db", "database_id": "b16e1ed1-202b-469a-911b-c40fcaa9811a" },
-    { "binding": "BALAVOINE_DB", "database_name": "heritagebalavoine-db", "database_id": "99900aae-8471-4594-a6a6-c1328cfb3cf2" }
+    { "binding": "BALAVOINE_DB", "database_name": "heritagebalavoine-db", "database_id": "99900aae-8471-4594-a6a6-c1328cfb3cf2" },
+    { "binding": "SOCIAL_DB", "database_name": "slp-social-planner-db", "database_id": "0fc5ff7e-b1c3-4807-b7d9-37c1ee546c74" }
   ],
   "services": [
     { "binding": "SLP_STATS", "service": "slp-stats" }
