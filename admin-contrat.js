@@ -56,7 +56,8 @@ function contrat(d){
  p('**2.1 Spectacle.** Le Producteur fournit le spectacle entièrement monté et en assume la responsabilité artistique. Il fournit les costumes, décors et accessoires nécessaires.');
  p('**2.2 Personnel.** Le Producteur garantit que les artistes et techniciens attachés au spectacle sont régulièrement déclarés et rémunérés, charges sociales comprises. L\'employeur est le Producteur lui-même ou, si le plateau artistique relève d\'une autre structure, celle avec laquelle il a contracté. Il obtient, s\'il y a lieu, les autorisations d\'emploi de mineurs ou d\'artistes étrangers.');
  p('**2.3 Documents.** Le Producteur remet à l\'Organisateur :');
- ul(['la fiche technique du spectacle ;','les visuels et textes nécessaires à la promotion ;','la liste des œuvres interprétées, pour la déclaration à la SACEM ;','son attestation d\'assurance de responsabilité civile professionnelle'+(!c||c.ht>=5000?' ;':'.')].concat(!c||c.ht>=5000?['les documents prévus à l\'article D. 8222-5 du Code du travail, dont l\'attestation de vigilance URSSAF.']:[]));
+ ul(['la fiche technique du spectacle ;','les visuels et textes nécessaires à la promotion ;','la liste des œuvres interprétées, pour la déclaration à la SACEM.']);
+ p('Sur demande de l\'Organisateur, il lui remet aussi son attestation d\'assurance de responsabilité civile professionnelle'+(!c||c.ht>=5000?' et les documents prévus à l\'article D. 8222-5 du Code du travail, dont l\'attestation de vigilance URSSAF.':'.'));
  p('**2.4 Droits voisins.** Les droits voisins éventuels liés au spectacle sont à la charge du Producteur.');
  h('Article 3 – Obligations de l\'Organisateur');
  p('**3.1 Lieu.** L\'Organisateur fournit un lieu en ordre de marche, conforme aux règles de sécurité et à la fiche technique, avec une alimentation électrique adaptée. Il obtient toutes les autorisations administratives requises.');
