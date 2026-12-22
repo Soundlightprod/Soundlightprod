@@ -1177,12 +1177,20 @@ function routeDomain(request, url) {
 
 
 // Accès admin : mot de passe du site, ou à défaut vérification auprès de l'API admin (slp-api)
+// Une réponse positive de slp-api est gardée 5 min en mémoire (empreinte du jeton, jamais le jeton lui-même) : sans cela, chaque
+// appel de l'admin (chat toutes les 6 s, widget SuiviStats) relisait toute la table products. Un refus n'est jamais gardé.
+const ADMIN_OK_MS = 5 * 60 * 1000;
+const adminOk = new Map(); // empreinte SHA-256 → heure d'expiration
 async function isAdminForMeteo(request, env) {
   if (requireAdmin(request, env)) return true;
   const auth = request.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ") || auth.length < 9) return false;
   try {
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(auth)));
+    const key = Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
+    if ((adminOk.get(key) || 0) > Date.now()) return true;
     const r = await fetch("https://slp-api.raspy-silence-d4c7.workers.dev/api/admin/products", { headers: { Authorization: auth } });
+    if (r.ok) { if (adminOk.size > 50) adminOk.clear(); adminOk.set(key, Date.now() + ADMIN_OK_MS); } else adminOk.delete(key);
     return r.ok;
   } catch (e) {
     return false;
@@ -1301,11 +1309,11 @@ async function dashboardData(env, siteParam, daysParam, offParam, scopeParam) {
     q(`WITH ${vS} SELECT COUNT(DISTINCT session_id) AS visiteurs, COUNT(*) AS pages FROM v WHERE jour BETWEEN ${pStart} AND ${pEnd}`),
     q(`WITH ${vS}, s AS (SELECT session_id, MIN(jour) AS jour, COUNT(*) AS n FROM v WHERE jour >= ${pStart} AND jour <= ${today} GROUP BY session_id) SELECT jour, COUNT(*) AS sessions, SUM(CASE WHEN n = 1 THEN 1 ELSE 0 END) AS rebonds FROM s GROUP BY jour ORDER BY jour`),
     q(`WITH ${vS} SELECT h, COUNT(DISTINCT session_id) AS n, COUNT(*) AS pages FROM v WHERE ${cur} GROUP BY h ORDER BY h`),
-    q(`WITH ${vS}, w AS (SELECT * FROM v WHERE ${cur}), s AS (SELECT session_id, COUNT(*) AS n FROM w GROUP BY session_id), f AS (SELECT session_id, page, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY visited_at) AS rn FROM w)
-       SELECT COALESCE(w.page, '') AS page, COUNT(DISTINCT w.session_id) AS visiteurs, COUNT(*) AS vues,
-         (SELECT COUNT(*) FROM f WHERE COALESCE(f.page, '') = COALESCE(w.page, '') AND f.rn = 1) AS entrees,
-         (SELECT COUNT(*) FROM f JOIN s ON s.session_id = f.session_id WHERE COALESCE(f.page, '') = COALESCE(w.page, '') AND f.rn = 1 AND s.n = 1) AS rebonds
-       FROM w GROUP BY COALESCE(w.page, '') ORDER BY vues DESC LIMIT 12`),
+    // Pages les plus vues : une seule lecture des visites (avant : relecture complète pour chaque page affichée)
+    q(`WITH ${vS}, f AS (SELECT session_id, page, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY visited_at) AS rn, COUNT(*) OVER (PARTITION BY session_id) AS n FROM v WHERE ${cur})
+       SELECT COALESCE(f.page, '') AS page, COUNT(DISTINCT f.session_id) AS visiteurs, COUNT(*) AS vues,
+         SUM(f.rn = 1) AS entrees, SUM(f.rn = 1 AND f.n = 1 AND f.session_id IS NOT NULL) AS rebonds
+       FROM f GROUP BY COALESCE(f.page, '') ORDER BY vues DESC LIMIT 12`),
     q(`WITH ${vS}, f AS (SELECT page, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY visited_at) AS rn FROM v WHERE ${cur}) SELECT COALESCE(page, '') AS label, COUNT(*) AS total FROM f WHERE rn = 1 GROUP BY COALESCE(page, '') ORDER BY total DESC LIMIT 8`),
     q(`WITH ${vS}, f AS (SELECT page, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY visited_at DESC) AS rn FROM v WHERE ${cur}) SELECT COALESCE(page, '') AS label, COUNT(*) AS total FROM f WHERE rn = 1 GROUP BY COALESCE(page, '') ORDER BY total DESC LIMIT 8`),
     q(`WITH ${vS} SELECT COALESCE(device, 'Inconnu') AS label, COUNT(DISTINCT session_id) AS total FROM v WHERE ${cur} GROUP BY label ORDER BY total DESC`),
@@ -2612,7 +2620,8 @@ export default {
         // enregistrées sont reclassées aussi. Un vrai visiteur ne produit jamais ça (0 cas en un mois de données).
         if (!vp.isBot) {
           try {
-            const b = await env.DB.prepare("SELECT COUNT(DISTINCT session_id) AS n FROM page_visits WHERE visited_at >= datetime('now', '-2 seconds') AND is_bot IN (0, 2)").first();
+            // « + » devant session_id : force l'index sur la date (sinon SQLite parcourt tout l'historique)
+            const b = await env.DB.prepare("SELECT COUNT(DISTINCT +session_id) AS n FROM page_visits WHERE visited_at >= datetime('now', '-2 seconds') AND is_bot IN (0, 2)").first();
             if (b && b.n >= 6) await env.DB.prepare("UPDATE page_visits SET is_bot = 2 WHERE is_bot = 0 AND visited_at >= datetime('now', '-3 seconds')").run();
           } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
         }
@@ -2641,7 +2650,7 @@ export default {
         // Marquées is_bot = 2, avant l'alerte « nouvelle visite ». Les visites avec provenance (Google, mailing, réseaux) ne sont jamais touchées.
         if (!vp.isBot && !vp.referrer && !visitorId && vp.device === "Ordinateur" && session_id) {
           try {
-            const grappe = "SELECT session_id FROM page_visits WHERE referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND session_id IS NOT NULL AND is_bot IN (0, 2) AND visited_at >= datetime('now', '-5 minutes') GROUP BY session_id HAVING COUNT(*) <= 2";
+            const grappe = "SELECT session_id FROM page_visits WHERE referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND session_id IS NOT NULL AND is_bot IN (0, 2) AND visited_at >= datetime('now', '-5 minutes') GROUP BY +session_id HAVING COUNT(*) <= 2";
             const g = await env.DB.prepare("SELECT COUNT(*) AS n FROM (" + grappe + ")").first();
             if (g && g.n >= 6) await env.DB.prepare("UPDATE page_visits SET is_bot = 2 WHERE is_bot = 0 AND referrer IS NULL AND visitor_id IS NULL AND device = 'Ordinateur' AND visited_at >= datetime('now', '-10 minutes') AND session_id IN (" + grappe + ")").run();
           } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
@@ -2904,7 +2913,7 @@ export default {
           by_network: (await env.DB.prepare(`SELECT COALESCE(network, 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY network ORDER BY total DESC LIMIT 50`).bind(cutoff, cutoff).all()).results,
           by_device: (await env.DB.prepare(`SELECT COALESCE(device, 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY device ORDER BY total DESC`).bind(cutoff, cutoff).all()).results,
           by_lang: (await env.DB.prepare(`SELECT COALESCE(lang, 'inconnu') as label, COUNT(*) as total, COUNT(DISTINCT session_id) as visiteurs FROM page_visits WHERE lang IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY COALESCE(lang, 'inconnu') ORDER BY total DESC`).bind(cutoff, cutoff).all()).results,
-          store_redirects: await (async () => { try { return await env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END), 0) AS humains, MAX(visited_at) AS derniere, MAX(CASE WHEN is_bot = 0 THEN visited_at END) AS derniere_humain FROM store_redirects WHERE (? IS NULL OR visited_at >= ?)").bind(cutoff, cutoff).first(); } catch (e) { return null; } })(),
+          store_redirects: await (async () => { try { return await env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END), 0) AS humains, MAX(visited_at) AS derniere, MAX(CASE WHEN is_bot = 0 THEN visited_at END) AS derniere_humain FROM store_redirects WHERE visited_at >= ?").bind(cutoff || "").first(); } catch (e) { return null; } })(),
           by_domain: (await env.DB.prepare(`SELECT COALESCE(domaine, 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE domaine IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY domaine ORDER BY total DESC LIMIT 20`).bind(cutoff, cutoff).all()).results,
           by_lang_place: (await env.DB.prepare(`SELECT COALESCE(lang, 'inconnu') as lang, COALESCE(domaine, 'inconnu') as domaine, COALESCE(country, 'Inconnu') as country, COALESCE(city, 'Inconnu') as city, COUNT(*) as total, COUNT(DISTINCT session_id) as visiteurs FROM page_visits WHERE lang IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY COALESCE(lang, 'inconnu'), domaine, country, city ORDER BY total DESC LIMIT 60`).bind(cutoff, cutoff).all()).results,
           by_referrer: (await env.DB.prepare(`SELECT COALESCE(referrer, 'Accès direct / inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY referrer ORDER BY total DESC LIMIT 30`).bind(cutoff, cutoff).all()).results,
