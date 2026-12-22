@@ -1231,14 +1231,15 @@
 
     <div class="vp-pane" id="vp-social">
     <div class="vz-card">
-      <div class="vz-card-h"><h3>Publicités Meta</h3><button class="btn-outline vz-xs" onclick="loadPubs()">↻ Actualiser</button></div>
+      <div class="vz-card-h"><h3>Publicités Meta</h3><button class="btn-outline vz-xs" onclick="refreshSocialStats()">↻ Actualiser</button></div>
       <div id="pubsNote" class="vz-note" style="margin:0 0 8px;"></div>
       <div style="overflow-x:auto"><table class="vz-bt" id="pubsTable"><thead><tr><th>Campagne / visuel</th><th>Dépensé</th><th>Affichages</th><th>Clics Meta</th><th>Visiteurs site</th><th>Contacts</th></tr></thead><tbody></tbody></table></div>
     </div>
     <div class="vz-card" id="socialStatsCard">
-      <div class="vz-card-h"><h3>Comptes sociaux (SLP)</h3><button class="btn-outline vz-xs" onclick="refreshSocialStats()">↻ Actualiser</button></div>
+      <div class="vz-card-h"><h3>Comptes sociaux</h3><button class="btn-outline vz-xs" onclick="refreshSocialStats()">↻ Actualiser</button></div>
       <div id="socialStatsNote" class="vz-note" style="margin:0 0 8px;"></div>
-      <table class="vz-bt" id="socialStatsTable"><thead><tr><th>Réseau</th><th>Abonnés</th><th>Évolution</th><th>Portée (jour)</th><th>Vues (jour)</th><th>J'aime</th><th>Partages</th><th>Date</th></tr></thead><tbody></tbody></table>
+      <style>#socialStatsTable th,#socialStatsTable td{padding-left:0;padding-right:14px;white-space:nowrap;text-align:left}#socialStatsTable{min-width:640px}</style>
+      <div style="overflow-x:auto"><table class="vz-bt" id="socialStatsTable"><thead><tr><th>Réseau</th><th>Abonnés</th><th>Évolution</th><th>Portée</th><th>Vues</th><th>J'aime</th><th>Partages</th><th>Date</th></tr></thead><tbody></tbody></table></div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; align-items:center;">
         <b style="font-size:.85rem;">Saisie manuelle</b>
         <select id="ssPlatform"><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option></select>
@@ -2592,6 +2593,7 @@
       const d = await res.json();
       const cle = r => String(r).replace(/^emailing-meta\./, '');
       let html = '', maj = '';
+      d.couts.forEach(x => { if (!noms[x.campagne]) noms[x.campagne] = snEsc(x.nom || x.campagne); }); // nouvelles campagnes
       Object.keys(noms).forEach(c => {
         const k = d.couts.find(x => x.campagne === c);
         if (k && k.maj > maj) maj = k.maj;
@@ -4082,27 +4084,30 @@
   async function loadSocialStats(){
     try {
       const res = await fetch('/api/admin/social-stats', { headers:{ Authorization:`Bearer ${token}` } });
-      const data = await res.json();
-      const rows = data.rows || [];
-      const tb = document.querySelector('#socialStatsTable tbody');
-      const n = v => (v == null ? '—' : v);
-      tb.innerHTML = Object.keys(SOC_NAMES).map(p => {
-        const mine = rows.filter(r => r.platform === p && r.followers != null);
-        const last = rows.find(r => r.platform === p);
-        const lf = mine[0], prev = mine.find(r => r.day <= new Date(Date.now()-7*864e5).toISOString().slice(0,10)) || mine[mine.length-1];
-        const delta = (lf && prev && lf !== prev) ? (lf.followers - prev.followers) : null;
-        const d = delta == null ? '—' : (delta > 0 ? '+' : '') + delta + ' (' + prev.day.slice(5) + ')';
-        return `<tr><td>${SOC_NAMES[p]}</td><td>${n(lf ? lf.followers : null)}</td><td>${d}</td><td>${n(last ? last.reach : null)}</td><td>${n(last ? last.views : null)}</td><td>${n((rows.find(r => r.platform === p && r.likes != null) || {}).likes)}</td><td>${n((rows.find(r => r.platform === p && r.shares != null) || {}).shares)}</td><td>${last ? last.day : '—'}${last && last.source === 'manuel' ? ' ✎' : ''}</td></tr>`;
+      const data = await res.json(); if (!res.ok) throw new Error(data.error || res.status);
+      const rows = data.rows || [], n = v => (v == null ? '—' : Number(v).toLocaleString('fr-FR')), jr = d => d.split('-').reverse().slice(0, 2).join('/');
+      const ligne = (p, nom) => {
+        const mine = rows.filter(r => r.platform === p); if (!mine.length) return '';
+        const abo = mine.filter(r => r.followers != null), lf = abo[0], prev = lf && (abo.find(r => r.day <= new Date(new Date(lf.day) - 7 * 864e5).toISOString().slice(0, 10)) || abo[abo.length - 1]);
+        const delta = lf && prev && lf !== prev ? (lf.followers - prev.followers) : null, d = delta == null ? '—' : (delta > 0 ? '+' : '') + delta + ' depuis le ' + jr(prev.day);
+        const v = mine.find(r => r.views != null || r.reach != null) || {}, dv = v.day && lf && v.day !== lf.day ? ' <small>(' + jr(v.day) + ')</small>' : '';
+        return `<tr${v.note ? ` title="${snEsc(v.note)}"` : ''}><td>${nom}</td><td>${n(lf ? lf.followers : null)}</td><td>${d}</td><td>${n(v.reach)}${v.reach != null ? dv : ''}</td><td>${n(v.views)}${v.views != null ? dv : ''}</td><td>${n(v.likes)}</td><td>${n(v.shares)}</td><td>${jr(mine[0].day)}${mine[0].source === 'manuel' ? ' ✎' : ''}</td></tr>`;
+      };
+      document.querySelector('#socialStatsTable tbody').innerHTML = [['', 'SLP'], ['store-', 'SLP Store'], ['digital-', 'SLP Digital']].map(([pre, m]) => {
+        const l = Object.keys(SOC_NAMES).map(p => ligne(pre + p, SOC_NAMES[p])).join('');
+        return l && `<tr><td colspan="8" style="font-weight:700;padding-top:12px;text-align:left">${m}</td></tr>` + l;
       }).join('');
-      const errs = rows.filter(r => r.note).slice(0,2).map(r => `${r.platform}: ${r.note}`);
-      document.getElementById('socialStatsNote').innerHTML = data.meta_configured
-        ? 'Facebook et Instagram : relevé automatique chaque matin. TikTok : saisie manuelle ci-dessous.' + (errs.length ? '<br>⚠ ' + errs.join(' · ') : '')
-        : 'Facebook et Instagram : connexion Meta non configurée (jeton à ajouter côté Cloudflare). Saisie manuelle possible ci-dessous.';
-    } catch(e){ /* silencieux */ }
+      const e = data.etat, err = (e && e.erreurs) || [];
+      document.getElementById('socialStatsNote').innerHTML = (data.meta_configured
+        ? 'Facebook et Instagram : relevé automatique chaque matin, portée et vues sur 28 jours.' + (e && e.cle ? ' Dernier relevé : ' + new Date(e.le).toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short' }) + '.' : ' Appuie sur « Actualiser » pour le premier relevé.')
+        : 'Abonnés Facebook et Instagram : repris de ton appli de publications. Portée, vues et publicités : la clé Meta reste à ajouter.')
+        + ' TikTok : saisie manuelle ci-dessous (✎).' + (err.length ? '<br>⚠ ' + err.map(x => snEsc(x)).join('<br>⚠ ') : '');
+    } catch(e){ const z = document.getElementById('socialStatsNote'); if (z) z.textContent = 'Chargement impossible, réessaie avec « Actualiser ».'; }
   }
   async function refreshSocialStats(){
+    const z = document.getElementById('socialStatsNote'); if (z) z.textContent = 'Relevé en cours…';
     try { await fetch('/api/admin/social-stats/refresh', { method:'POST', headers:{ Authorization:`Bearer ${token}` } }); } catch(e){}
-    loadSocialStats();
+    await loadSocialStats(); loadPubs();
   }
   async function saveSocialManual(){
     const body = { platform: document.getElementById('ssPlatform').value, followers: document.getElementById('ssFollowers').value, reach: document.getElementById('ssReach').value, views: document.getElementById('ssViews').value, likes: document.getElementById('ssLikes').value, shares: document.getElementById('ssShares').value };
