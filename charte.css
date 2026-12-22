@@ -164,8 +164,9 @@ footer::before{content:''; position:absolute; left:0; right:0; top:0; height:4px
 @media (min-width:1011px) and (max-width:1179px){ nav ul{gap:18px !important;} nav a{font-size:.8rem !important;} }
 
 /* Accroche d'en-tête, entre le logo et le menu */
-.brand::after{content:'Nos objectifs :\A – Vous simplifier l’évènementiel\A – Faire vibrer votre public'; display:none; margin-left:6px;  font-family:'Caveat','Segoe Script','Bradley Hand',cursive; font-style:normal; font-weight:600; font-size:1.6rem; line-height:1.05; font-weight:700; color:#fff; white-space:pre; transform:rotate(-2deg);}
-html[lang^="en"] .brand::after{content:'Our goals:\A – Simplifying event planning for you\A – Thrilling your audience';}
-html[lang^="es"] .brand::after{content:'Nuestros objetivos:\A – Simplificarle la organización de eventos\A – Hacer vibrar a su público';}
-html[lang^="it"] .brand::after{content:'I nostri obiettivi:\A – Semplificarvi l’organizzazione di eventi\A – Far vibrare il vostro pubblico';}
+.brand::after{content:'L’émotion du live.\A La passion du spectacle.'; display:none; margin-left:6px;  font-family:'Caveat','Segoe Script','Bradley Hand',cursive; font-style:normal; font-weight:600; font-size:1.5rem; line-height:1.1; font-weight:700; color:#fff; white-space:pre; transform:rotate(-2deg);}
+html[lang^="en"] .brand::after{content:'The emotion of live.\A The passion of the show.';}
+html[lang^="es"] .brand::after{content:'La emoción del directo.\A La pasión del espectáculo.';}
+html[lang^="it"] .brand::after{content:'L’emozione del live.\A La passione per lo spettacolo.';}
 @media (min-width:1360px){ .brand::after{display:block;} }
+@media (min-width:1600px){ .brand::after{font-size:1.95rem;} }
