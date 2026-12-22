@@ -6,6 +6,8 @@ const CLES = ["num", "spectacle", "artiste", "ht", "tva", "acompte", "type", "cl
   "date", "heure", "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "duree", "acces", "balances", "demontage", "artistes", "techs",
   "voyages", "hotel", "nhotel", "repas", "nrepas", "technique", "backline", "a1", "a2", "a3", "csur", "ctel", "cslp", "ctslp", "fait", "fdate", "plus"];
 
+const FACT = ["ac_num", "ac_date", "ac_paye", "ac_ttc", "so_num", "so_date", "so_paye", "service", "engagement"];
+
 let pret = false;
 export async function ensureContrats(env) {
   if (pret) return;
@@ -17,6 +19,8 @@ export async function ensureContrats(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS crm_contrats_contact ON crm_contrats(contact_id)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS crm_reglages (k TEXT PRIMARY KEY, v TEXT)"),
   ]);
+  // Suivi des factures éditées dans Indy (numéros, dates, règlements)
+  try { await env.DB.prepare("ALTER TABLE crm_contrats ADD COLUMN fact TEXT").run(); } catch (e) { /* colonne déjà là */ }
   pret = true;
 }
 
@@ -101,11 +105,27 @@ export async function majRouteDevis(env, devisId) {
   for (const c of (await env.DB.prepare("SELECT id FROM crm_contrats WHERE devis_id = ?").bind(devisId).all()).results || []) await majRoute(env, c.id);
 }
 
-const COLS = "k.id, k.contact_id, k.devis_id, k.offre_id, k.num, k.statut, k.data, k.actu_id, k.cree_le, k.maj_le";
-const sort = (r) => ({ ...r, data: lire(r.data) });
+const COLS = "k.id, k.contact_id, k.devis_id, k.offre_id, k.num, k.statut, k.data, k.actu_id, k.fact, k.cree_le, k.maj_le";
+const sort = (r) => ({ ...r, data: lire(r.data), fact: lire(r.fact) });
 export async function contratsDuContact(env, contactId) {
   await ensureContrats(env);
   return ((await env.DB.prepare(`SELECT ${COLS} FROM crm_contrats k WHERE k.contact_id = ? ORDER BY k.id DESC`).bind(contactId).all()).results || []).map(sort);
+}
+
+// Ce qui est saisi dans le contrat complète la fiche client, uniquement là où elle est vide
+async function completeFiche(env, contactId, d) {
+  const c = await env.DB.prepare("SELECT infos FROM crm_contacts WHERE id = ?").bind(contactId).first();
+  if (!c) return;
+  const i = lire(c.infos), avant = JSON.stringify(i), met = (k, v) => { if (v && !i[k]) i[k] = String(v).slice(0, 200); };
+  if (!i.siege_adr && !i.siege_cp && !i.siege_ville) {
+    const m = d.adresse.match(/^(.*?)[,\s]*\b(\d{5})\s+(.+)$/);
+    if (m && m[1]) { met("siege_adr", m[1].trim()); met("siege_cp", m[2]); met("siege_ville", m[3].trim()); }
+  }
+  if (!i.sign_nom && !i.sign_prenom && d.rep) { const p = d.rep.split(/\s+/); if (p.length === 2) { met("sign_prenom", p[0]); met("sign_nom", p[1]); } else met("sign_nom", d.rep); }
+  met("sign_qualite", d.qualite); met("j_nom", d.csur); met("j_tel", d.ctel); met("forme", d.type);
+  for (const k of ["siret", "immat", "licorg", "decision", "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "heure", "acces"]) met(k, d[k]);
+  const apres = JSON.stringify(i);
+  if (apres !== avant) await env.DB.prepare("UPDATE crm_contacts SET infos = ? WHERE id = ?").bind(apres, contactId).run();
 }
 
 export async function handleContrats({ env, path, query, method, body, rep, crm }) {
@@ -143,14 +163,29 @@ export async function handleContrats({ env, path, query, method, body, rep, crm 
     const r = await env.DB.prepare("INSERT INTO crm_contrats (contact_id, devis_id, offre_id, num, data) VALUES (?, ?, ?, ?, ?)").bind(cid, await lien("crm_devis", b.devis_id), await lien("crm_offres", b.offre_id), d.num, JSON.stringify(d)).run();
     const id = r.meta.last_row_id;
     await crm.logEvent(env, cid, "note", `Contrat ${d.num} préparé`);
+    await completeFiche(env, cid, d);
     return rep({ id, num: d.num, statut: "brouillon", route: await majRoute(env, id) }, 201);
+  }
+  if ((m = path.match(/^\/contrats\/(\d+)\/facture$/)) && method === "PUT") {
+    const id = +m[1], cur = await env.DB.prepare("SELECT contact_id, num, fact FROM crm_contrats WHERE id = ?").bind(id).first();
+    if (!cur) return rep({ error: "Contrat introuvable" }, 404);
+    const b = await body(), av = lire(cur.fact), f = { ...av };
+    for (const k of FACT) if (b[k] !== undefined) f[k] = String(b[k] || "").trim().slice(0, 80);
+    for (const k of ["ac_date", "ac_paye", "so_date", "so_paye"]) if (f[k] && !/^\d{4}-\d{2}-\d{2}$/.test(f[k])) f[k] = "";
+    await env.DB.prepare("UPDATE crm_contrats SET fact = ? WHERE id = ?").bind(JSON.stringify(f), id).run();
+    const fr = (d) => d.split("-").reverse().join("/");
+    for (const [k, nom] of [["ac", "Facture d'acompte"], ["so", "Facture de solde"]]) {
+      if (f[k + "_num"] && f[k + "_num"] !== av[k + "_num"]) await crm.logEvent(env, cur.contact_id, "note", `${nom} ${f[k + "_num"]} éditée dans Indy (contrat ${cur.num})`);
+      if (f[k + "_paye"] && !av[k + "_paye"]) await crm.logEvent(env, cur.contact_id, "note", `${nom} ${f[k + "_num"] || ""} réglée le ${fr(f[k + "_paye"])} (contrat ${cur.num})`.replace("  ", " "));
+    }
+    return rep({ ok: true, fact: f });
   }
   if ((m = path.match(/^\/contrats\/(\d+)$/))) {
     const id = +m[1], cur = await env.DB.prepare("SELECT * FROM crm_contrats WHERE id = ?").bind(id).first();
     if (!cur) return rep({ error: "Contrat introuvable" }, 404);
-    if (method === "GET") return rep(sort(cur));
+    if (method === "GET") return rep({ ...sort(cur), fichiers: (await env.DB.prepare("SELECT id, kind, nom FROM crm_fichiers WHERE kind IN ('acompte', 'solde') AND parent_id = ? ORDER BY id").bind(id).all()).results || [] });
     if (method === "DELETE") {
-      await crm.removeFiles(env, "kind = 'contrat' AND parent_id = ?", id);
+      await crm.removeFiles(env, "kind IN ('contrat', 'acompte', 'solde') AND parent_id = ?", id);
       await env.DB.prepare("DELETE FROM crm_contrats WHERE id = ?").bind(id).run();
       return rep({ ok: true });
     }
@@ -160,6 +195,7 @@ export async function handleContrats({ env, path, query, method, body, rep, crm 
       const signe = st === "signe" && cur.statut !== "signe", ht = nombre(d.ht);
       if (signe && (ht === null || !d.date)) return rep({ error: "Pour passer le contrat en signé, il faut le tarif et la date." }, 400);
       await env.DB.prepare("UPDATE crm_contrats SET data = ?, num = ?, statut = ?, maj_le = datetime('now') WHERE id = ?").bind(JSON.stringify(d), d.num, st, id).run();
+      if (b.data) await completeFiche(env, cur.contact_id, d);
       let agenda = null;
       if (signe) {
         // Le contrat signé vaut devis accepté : même suivi (client, montant signé, agenda SLP)

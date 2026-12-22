@@ -6,6 +6,10 @@ import { ensureContrats, contratsDuContact, handleContrats, majRouteDevis } from
 const COLS = ["statut", "etape", "organisation", "categorie", "prenom", "nom", "fonction", "email", "telephone", "ville", "code_postal",
   "departement", "source", "evenement", "date_evenement", "budget", "priorite", "notes", "prochaine_action", "date_relance",
   "no_mailing", "perdu_raison", "devis_a_faire", "offre_a_faire", "offre_envoyee_le"];
+// Infos propres au contrat de cession (siège, signataire, lieu…), gardées ensemble en JSON dans la colonne « infos »
+export const INFOS = ["forme", "siege_adr", "siege_cp", "siege_ville", "siret", "immat", "licorg", "sign_prenom", "sign_nom", "sign_qualite", "decision",
+  "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "heure", "acces", "j_nom", "j_tel"];
+const lireInfos = (t) => { try { const o = JSON.parse(t); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
 const STATUTS = ["prospect", "client", "perdu"];
 const ETAPES = ["nouveau", "contacte", "echange", "proposition", "devis", "negociation"];
 const OFFRE_STATUTS = ["brouillon", "envoyee", "acceptee", "refusee"];
@@ -94,6 +98,7 @@ export async function ensureCrmSchema(env) {
   try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN choix_ok TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   // « J'ajuste le prix final » : cochée, le montant saisi à la main est le bon ; sinon c'est le prix lu dans le PDF (moyenne des offres du PDF)
   try { await env.DB.prepare("ALTER TABLE crm_offres ADD COLUMN ajuste INTEGER NOT NULL DEFAULT 0").run(); } catch (e) { /* colonne déjà présente */ }
+  try { await env.DB.prepare("ALTER TABLE crm_contacts ADD COLUMN infos TEXT").run(); } catch (e) { /* colonne déjà présente */ }
   ready = true;
 }
 
@@ -143,6 +148,7 @@ function sanitize(b, partial) {
   put("devis_a_faire", b.devis_a_faire ? 1 : 0);
   put("offre_a_faire", b.offre_a_faire ? 1 : 0);
   put("marque", b.marque === "digital" ? "digital" : "slp");
+  if (b.infos && typeof b.infos === "object") { const i = {}; for (const k of INFOS) if (b.infos[k] !== undefined) i[k] = clean(b.infos[k], 200) || ""; o.infos = JSON.stringify(i); }
   if (partial) for (const k of Object.keys(o)) if (b[k] === undefined) delete o[k];
   return o;
 }
@@ -166,6 +172,7 @@ async function applyChoix(env, oid, texte) {
 async function contactDetail(env, id) {
   const c = await env.DB.prepare("SELECT * FROM crm_contacts WHERE id = ?").bind(id).first();
   if (!c) return null;
+  c.infos = lireInfos(c.infos);
   const [j, d, o, f] = await Promise.all([
     env.DB.prepare("SELECT id, type, texte, cree_le, date_echange FROM crm_journal WHERE contact_id = ? ORDER BY id DESC LIMIT 200").bind(id).all(),
     env.DB.prepare("SELECT id, ref, objet, montant_ht, statut, date_envoi, cree_le, artiste, evenement, date_evenement, agenda_actu_id FROM crm_devis WHERE contact_id = ? ORDER BY id DESC").bind(id).all(),
@@ -527,6 +534,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
         const ex = await env.DB.prepare("SELECT id FROM crm_contacts WHERE email = ? AND id != ?").bind(data.email, id).first();
         if (ex) return json({ error: "Cet email existe déjà sur une autre fiche", id: ex.id }, 409, origin);
       }
+      if (data.infos) { const av = await env.DB.prepare("SELECT infos FROM crm_contacts WHERE id = ?").bind(id).first(); data.infos = JSON.stringify({ ...lireInfos(av && av.infos), ...lireInfos(data.infos) }); }
       await env.DB.prepare(`UPDATE crm_contacts SET ${keys.map((k) => `${k} = ?`).join(", ")}, maj_le = datetime('now') WHERE id = ?`).bind(...keys.map((k) => data[k]), id).run();
       return json({ ok: true }, 200, origin);
     }
@@ -709,8 +717,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     if (!env.CRM_FILES) return json({ error: "Le stockage des pièces jointes n'est pas encore activé sur le serveur" }, 500, origin);
     const kind = url.searchParams.get("kind");
     const parent = parseInt(url.searchParams.get("parent"), 10);
-    if (!["devis", "offre", "contrat"].includes(kind) || !(parent > 0)) return json({ error: "Paramètres invalides" }, 400, origin);
-    const row = await env.DB.prepare(`SELECT contact_id FROM ${{ devis: "crm_devis", offre: "crm_offres", contrat: "crm_contrats" }[kind]} WHERE id = ?`).bind(parent).first();
+    if (!["devis", "offre", "contrat", "acompte", "solde"].includes(kind) || !(parent > 0)) return json({ error: "Paramètres invalides" }, 400, origin);
+    const row = await env.DB.prepare(`SELECT contact_id FROM ${{ devis: "crm_devis", offre: "crm_offres", contrat: "crm_contrats", acompte: "crm_contrats", solde: "crm_contrats" }[kind]} WHERE id = ?`).bind(parent).first();
     if (!row) return json({ error: "Document introuvable" }, 404, origin);
     const buf = await request.arrayBuffer();
     if (!buf.byteLength) return json({ error: "Fichier vide" }, 400, origin);
@@ -723,7 +731,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
     const cle = `crm/${row.contact_id}/${kind}-${parent}/${Date.now()}-${nom.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
     await env.CRM_FILES.put(cle, buf, { httpMetadata: { contentType: "application/pdf" } });
     const r = await env.DB.prepare("INSERT INTO crm_fichiers (contact_id, kind, parent_id, nom, cle, taille) VALUES (?, ?, ?, ?, ?, ?)").bind(row.contact_id, kind, parent, nom, cle, buf.byteLength).run();
-    await logEvent(env, row.contact_id, kind === "devis" ? "devis" : "note", `PDF joint (${kind === "offre" ? "proposition" : kind}) : ${nom}`);
+    await logEvent(env, row.contact_id, kind === "devis" ? "devis" : "note", `PDF joint (${{ offre: "proposition", acompte: "facture d'acompte", solde: "facture de solde" }[kind] || kind}) : ${nom}`);
     await touch(env, row.contact_id);
     return json({ id: r.meta.last_row_id, nom, taille: buf.byteLength }, 201, origin);
   }
