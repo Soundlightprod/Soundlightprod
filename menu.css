@@ -32,3 +32,9 @@ header nav .sub-h{display:block;padding:12px 18px 4px;font:400 .68rem/1 'DM Mono
   header.menu-open nav .sub-h{padding:10px 2px 2px}
   header nav li.current:not(.nav-cta-li)>a:not(.nav-cta){box-shadow:none;padding-bottom:14px}
 }
+
+/* 8 entrées depuis le retour de l'Agenda : le menu tient sur une ligne à toutes les largeurs d'ordinateur */
+@media (min-width:961px){header nav li.has-sub>button.sub-toggle{white-space:nowrap}}
+@media (min-width:961px) and (max-width:1010px){header nav li.has-sub>button.sub-toggle{font-size:.7rem}}
+@media (min-width:961px) and (max-width:1179px){header nav>ul{gap:10px !important}header nav>ul>li>a,header nav>ul>li>button.sub-toggle{font-size:.72rem !important}header nav a.nav-cta{padding:8px 12px !important}.lang-switch a{padding:4px 5px !important}}
+@media (min-width:1180px) and (max-width:1599px){header nav>ul{gap:18px !important}header nav>ul>li>a,header nav>ul>li>button.sub-toggle{font-size:.82rem !important}}
