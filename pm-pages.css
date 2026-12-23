@@ -202,6 +202,9 @@ body:has(.fiche-hero) .fiche-body .bio-text p{max-width:none}
   body:has(.fiche-hero) .fiche-body .trib-seo{column-count:2;column-gap:44px}
   body:has(.fiche-hero) .fiche-body .trib-seo p{break-inside:avoid-column}
   body:has(.fiche-hero) .fiche-body .video16x9{border-radius:14px}
+  /* atouts centrés en hauteur par rapport à la fenêtre vidéo */
+  body:has(.fiche-hero) .fiche-body>section:has(.video16x9)+section.extra-sec,
+  body:has(.fiche-hero) .fiche-body>section:has(.video16x9)+section#actus-section+section.extra-sec{align-self:center;padding-top:30px}
   body:has(.fiche-hero) .fiche-body ~ section:not(.cta-band) .wrap{max-width:1280px;padding-left:32px;padding-right:32px}
   body:has(.fiche-hero) .fiche-body ~ section .show-card{aspect-ratio:16/10}
 }
