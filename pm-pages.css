@@ -203,8 +203,10 @@ body:has(.fiche-hero) .fiche-body .bio-text p{max-width:none}
   body:has(.fiche-hero) .fiche-body .trib-seo p{break-inside:avoid-column}
   body:has(.fiche-hero) .fiche-body .video16x9{border-radius:14px}
   /* atouts centrés en hauteur par rapport à la fenêtre vidéo */
-  body:has(.fiche-hero) .fiche-body>section:has(.video16x9)+section.extra-sec,
-  body:has(.fiche-hero) .fiche-body>section:has(.video16x9)+section#actus-section+section.extra-sec{align-self:center;padding-top:30px}
+  /* = premier bloc à puces qui suit la vidéo, même si d'autres sections s'intercalent dans le code */
+  body:has(.fiche-hero) .fiche-body>section:has(.video16x9)~section:has(.info-grid):not(.half):not(.full):not(section:has(.info-grid)~section){align-self:center;padding-top:30px}
+  /* boutons de choix de vidéo sous la fenêtre : on compense leur hauteur */
+  body:has(.fiche-hero) .fiche-body>section:has(.video16x9):has(.video-tabs button)~section:has(.info-grid):not(.half):not(.full):not(section:has(.info-grid)~section){padding-bottom:46px}
   body:has(.fiche-hero) .fiche-body ~ section:not(.cta-band) .wrap{max-width:1280px;padding-left:32px;padding-right:32px}
   body:has(.fiche-hero) .fiche-body ~ section .show-card{aspect-ratio:16/10}
 }
