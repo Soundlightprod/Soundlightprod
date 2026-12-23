@@ -3,10 +3,10 @@
 (function () {
   var LANG = (document.documentElement.lang || 'fr').slice(0, 2);
   var TXT = {
-    fr: { loc: 'fr-FR', date: 'Date', heure: 'Horaire', duree: 'Durée', lieu: 'Lieu', tarif: 'Tarif', book: 'Réserver mes places', free: 'Entrée gratuite', soon: 'Infos et réservations à venir', page: 'Découvrir le spectacle', close: 'Fermer', plan: 'Voir sur le plan', poster: 'Affiche', to: 'au', tab: 'nouvel onglet' },
-    en: { loc: 'en-GB', date: 'Date', heure: 'Time', duree: 'Duration', lieu: 'Venue', tarif: 'Price', book: 'Book tickets', free: 'Free entry', soon: 'Details and booking coming soon', page: 'Discover the show', close: 'Close', plan: 'View on map', poster: 'Poster', to: 'to', tab: 'new tab' },
-    es: { loc: 'es-ES', date: 'Fecha', heure: 'Hora', duree: 'Duración', lieu: 'Lugar', tarif: 'Precio', book: 'Reservar entradas', free: 'Entrada gratuita', soon: 'Información y reservas próximamente', page: 'Descubrir el espectáculo', close: 'Cerrar', plan: 'Ver en el mapa', poster: 'Cartel', to: 'al', tab: 'nueva pestaña' },
-    it: { loc: 'it-IT', date: 'Data', heure: 'Orario', duree: 'Durata', lieu: 'Luogo', tarif: 'Prezzo', book: 'Prenota i biglietti', free: 'Ingresso gratuito', soon: 'Info e prenotazioni in arrivo', page: 'Scopri lo spettacolo', close: 'Chiudi', plan: 'Vedi sulla mappa', poster: 'Locandina', to: 'al', tab: 'nuova scheda' }
+    fr: { loc: 'fr-FR', date: 'Date', heure: 'Horaire', duree: 'Durée', lieu: 'Lieu', tarif: 'Tarif', book: 'Réserver mes places', free: 'Entrée gratuite', soon: 'Infos et réservations à venir', open: 'Ouverture de la billetterie', page: 'Découvrir le spectacle', close: 'Fermer', plan: 'Voir sur le plan', poster: 'Affiche', to: 'au', tab: 'nouvel onglet' },
+    en: { loc: 'en-GB', date: 'Date', heure: 'Time', duree: 'Duration', lieu: 'Venue', tarif: 'Price', book: 'Book tickets', free: 'Free entry', soon: 'Details and booking coming soon', open: 'Booking opens', page: 'Discover the show', close: 'Close', plan: 'View on map', poster: 'Poster', to: 'to', tab: 'new tab' },
+    es: { loc: 'es-ES', date: 'Fecha', heure: 'Hora', duree: 'Duración', lieu: 'Lugar', tarif: 'Precio', book: 'Reservar entradas', free: 'Entrada gratuita', soon: 'Información y reservas próximamente', open: 'Apertura de la taquilla:', page: 'Descubrir el espectáculo', close: 'Cerrar', plan: 'Ver en el mapa', poster: 'Cartel', to: 'al', tab: 'nueva pestaña' },
+    it: { loc: 'it-IT', date: 'Data', heure: 'Orario', duree: 'Durata', lieu: 'Luogo', tarif: 'Prezzo', book: 'Prenota i biglietti', free: 'Ingresso gratuito', soon: 'Info e prenotazioni in arrivo', open: 'Apertura della biglietteria:', page: 'Scopri lo spettacolo', close: 'Chiudi', plan: 'Vedi sulla mappa', poster: 'Locandina', to: 'al', tab: 'nuova scheda' }
   };
   var T = TXT[LANG] || TXT.fr;
 
@@ -38,6 +38,18 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function jour(iso) { var s = new Date(iso + 'T12:00:00').toLocaleDateString(T.loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return s.charAt(0).toUpperCase() + s.slice(1); }
   function gratuit(p) { return /gratuit|entr[ée]e libre|free entry|^\s*0([.,]0+)?\s*(€|euros?)?\s*$/i.test(p || '') && !/\d/.test(String(p).replace(/^\s*0([.,]0+)?/, '')); }
+
+  // « début janvier 2027 » est saisi en français dans l'admin : traduit ici pour les autres langues
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var QUAND = { en: { d: 'in early', m: 'in mid-', f: 'in late', '': 'in' }, es: { d: 'principios de', m: 'mediados de', f: 'finales de', '': '' }, it: { d: 'inizio', m: 'metà', f: 'fine', '': '' } };
+  function ouverture(txt) {
+    var m = String(txt).trim().toLowerCase().match(/^(?:en\s+)?(?:(début|mi|fin)[\s-]+)?([a-zéû]+)\s+(\d{4})$/);
+    var i = m ? MOIS.indexOf(m[2]) : -1;
+    if (LANG === 'fr' || i < 0 || !QUAND[LANG]) return T.open + ' ' + txt;
+    var mois = new Date(2027, i, 15).toLocaleDateString(T.loc, { month: 'long' });
+    var q = QUAND[LANG][m[1] ? m[1].charAt(0) : ''];
+    return (T.open + ' ' + q + (/-$/.test(q) ? '' : ' ') + mois + (LANG === 'es' ? ' de ' : ' ') + m[3]).replace(/\s+/g, ' ');
+  }
 
   var dlg, dates = [], opt = {}, origin = null;
   function creer() {
@@ -73,7 +85,7 @@
     dlg.innerHTML = '<button type="button" class="agd-close" aria-label="' + T.close + '">×</button><div class="agd-in">' +
       (e.photo_url ? '<div class="agd-poster"><img src="' + esc(e.photo_url) + '" alt="' + esc(T.poster + ' : ' + opt.nom(e) + ', ' + opt.titre(e)) + '"></div>' : '') +
       '<div class="agd-body"><p class="agd-artist">' + esc(opt.nom(e)) + '</p><h2 id="agdTitre">' + esc(opt.titre(e)) + '</h2><dl>' + infos + '</dl><div class="agd-cta">' +
-      (free ? '<span class="agd-free">' + T.free + '</span>' : lien ? '<a class="agd-book" href="' + esc(lien) + '" target="_blank" rel="noopener" aria-label="' + T.book + ' (' + T.tab + ')">' + T.book + '</a>' : bientot ? '<span class="agd-soon">' + T.soon + '</span>' : '') +
+      (free ? '<span class="agd-free">' + T.free + '</span>' : e.ticket_open ? '<span class="agd-soon">' + esc(ouverture(e.ticket_open)) + '</span>' : lien ? '<a class="agd-book" href="' + esc(lien) + '" target="_blank" rel="noopener" aria-label="' + T.book + ' (' + T.tab + ')">' + T.book + '</a>' : bientot ? '<span class="agd-soon">' + T.soon + '</span>' : '') +
       (page ? '<a class="agd-page" href="' + esc(page) + '">' + T.page + '</a>' : '') + '</div></div></div>';
     document.documentElement.style.overflow = 'hidden';
     if (!dlg.open) dlg.showModal();

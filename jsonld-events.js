@@ -84,6 +84,7 @@
   }
 
   function offerOf(e) {
+    if (e.ticket_open) return null; // billetterie pas encore ouverte
     var url = /^https?:\/\//i.test(e.ticket_url || '') ? e.ticket_url : null;
     var price = priceOf(e.ticket_price);
     if (!url && price === null) return null;

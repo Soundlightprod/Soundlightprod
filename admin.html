@@ -570,6 +570,10 @@
         <label>Tarif d'entrée (optionnel)</label>
         <input type="text" id="rmTicketPrice" placeholder="ex: 12 €">
       </div>
+      <div class="field-group" style="flex:1; min-width:200px;" id="rmTicketOpenGroup">
+        <label>Billetterie pas encore ouverte ? Ouverture…</label>
+        <input type="text" id="rmTicketOpen" placeholder="ex: début janvier 2027" title="Tant que ce champ est rempli, le site affiche « Ouverture de la billetterie … » à la place du bouton de réservation. Vide-le le jour de l'ouverture.">
+      </div>
     </div>
 
     <div class="form-row" id="evtPhotoRow">
@@ -3023,6 +3027,7 @@
     const show_type = showTypeSel === 'autre' ? document.getElementById('rmShowTypeOther').value.trim() : showTypeSel;
     return {
       ticket_url: document.getElementById('rmFree').checked ? '' : document.getElementById('rmTicketUrl').value.trim(),
+      ticket_open: document.getElementById('rmFree').checked ? '' : document.getElementById('rmTicketOpen').value.trim(),
       ticket_price: document.getElementById('rmFree').checked ? 'Gratuit' : document.getElementById('rmTicketPrice').value.trim(),
       venue_name: document.getElementById('rmVenueName').value.trim(),
       venue_address: document.getElementById('rmVenueAddress').value.trim(),
@@ -3057,12 +3062,14 @@
     const free = document.getElementById('rmFree').checked;
     document.getElementById('rmTicketUrlGroup').style.display = free ? 'none' : '';
     document.getElementById('rmTicketPriceGroup').style.display = free ? 'none' : '';
+    document.getElementById('rmTicketOpenGroup').style.display = free ? 'none' : '';
   }
 
   function setRoadmapFields(a){
     const free = /^(gratuit|entrée gratuite|entrée libre)$/i.test(a.ticket_price || '');
     document.getElementById('rmFree').checked = free;
     document.getElementById('rmTicketUrl').value = a.ticket_url || '';
+    document.getElementById('rmTicketOpen').value = a.ticket_open || '';
     document.getElementById('rmTicketPrice').value = free ? '' : (a.ticket_price || '');
     onFreeChange();
     document.getElementById('rmVenueName').value = a.venue_name || '';
