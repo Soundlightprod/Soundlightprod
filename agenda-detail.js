@@ -29,7 +29,7 @@
     '.agd-book{display:inline-block;background:linear-gradient(90deg,#ff0953,#fc8024,#fbc608);color:#0c0a14;font-weight:700;text-decoration:none;padding:13px 24px;border-radius:999px}' +
     '.agd-free{display:inline-block;border:1px solid #4ade80;color:#86efac;font-weight:700;padding:11px 22px;border-radius:999px}' +
     '.agd-page{color:var(--paper,#f8f7f2);font-weight:600;text-underline-offset:4px}' +
-    '.agd-close{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:#0c0a14;color:#fff;font-size:1.4rem;line-height:1;cursor:pointer;z-index:2}' +
+    '.agd-close{display:block;position:sticky;top:14px;margin:14px 14px -58px auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:#0c0a14;color:#fff;font-size:1.4rem;line-height:1;cursor:pointer;z-index:2}' +
     '.agd a:focus-visible,.agd button:focus-visible{outline:2px solid #fbc608;outline-offset:3px}' +
     '@media(max-width:720px){.agd.has-poster .agd-in{grid-template-columns:1fr}.agd-poster{padding:18px 18px 0}.agd-poster img{width:auto;max-width:100%;max-height:52vh;margin:0 auto}.agd-body{padding:26px 22px}.agd-poster+.agd-body .agd-artist,.agd-poster+.agd-body h2{margin-right:0}}';
   document.head.appendChild(css);
