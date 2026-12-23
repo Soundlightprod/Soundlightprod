@@ -84,9 +84,6 @@
   .social-icon svg{width:18px; height:18px;}
   .social-icon:hover{background:var(--gold); color:var(--ink); transform:translateY(-2px);}
   .legal{max-width:none; margin:44px auto 0; padding-top:26px; border-top:1px solid var(--line); color:var(--muted); font-size:0.76rem; font-family:'DM Mono', monospace; text-align:center; letter-spacing:0.02em;}
-  .lightbox-overlay{display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:300; align-items:center; justify-content:center; padding:24px; cursor:zoom-out;}
-  .lightbox-overlay.open{display:flex;}
-  .lightbox-overlay img{max-width:100%; max-height:100%; border-radius:10px; box-shadow:0 20px 60px rgba(0,0,0,0.6);}
   .event-card img, .actu-item img{cursor:zoom-in;}
 
   /* Menu mobile (burger) */
@@ -201,9 +198,9 @@
   <p class="legal">Sound Light Prod is a brand of SLP · 173 rue de Courcelles, 75017 Paris · SIRET 130 415 045 00017 · Live entertainment operator licences (categories 2 and 3): being issued — © 2026 · <a href="mentions-legales" style="color:inherit;">Legal notice</a> · Website by: <a href="https://slpdigital.fr" target="_blank" rel="noopener" style="color:inherit;">SLP Digital</a></p>
 </footer>
 
+<script src="/agenda-detail.js?v=1"></script>
 <script>
 (function(){
-  const API_BASE = "https://slp-api.raspy-silence-d4c7.workers.dev";
   const ARTIST_LABELS = { 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', 'hip-hop-rnb-live':"Hip-Hop R'n'B Classics Live", 'boyband-legends':'Boyband Legends', 'supernova':'Supernova', 'tekila-the-band':'Tékila The Band', 'switch':'Switch', 'alchimie':'Alchimie', 'cache-candy':'Cache Candy', 'the-fine-allies':'The Fine Allies', 'noon-coverband':'NooN Coverband', 'panache':'Panache', 'bim-bam-boom':'Bim Bam Boom', 'voice-of-freedom':'Voice of Freedom', 'the-best-abba-tribute':'Tribute ABBA', 'calo2-0':'Tribute Calogero', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion', 'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'tribute-bee-gees':'Tribute Bee Gees', 'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'tribute-police':'The Police Tribute', 'tribute-santana':'Santana Tribute', 'tribute-claude-francois':'Santana Tribute', 'tribute-france-gall':'Santana Tribute', 'animation':'Entertainment' };
   const ARTIST_PAGES = { 'karaoke-live':'karaoke-live.html', 'show-disco':'show-disco.html', 'hip-hop-rnb-live':'hip-hop-rnb-live.html', 'boyband-legends':'boyband-legends.html', 'supernova':'supernova.html', 'tekila-the-band':'tekila-the-band.html', 'switch':'switch.html', 'alchimie':'alchimie.html', 'cache-candy':'cache-candy.html', 'the-fine-allies':'the-fine-allies.html', 'noon-coverband':'noon-coverband.html', 'panache':'panache.html', 'bim-bam-boom':'bim-bam-boom.html', 'voice-of-freedom':'voice-of-freedom.html', 'the-best-abba-tribute':'tribute-abba.html', 'calo2-0':'tribute-calogero.html', 'tribute-matmatah':'tribute-matmatah.html', 'tribute-celine-dion':'tribute-celine-dion.html', 'tribute-kool-and-the-gang':'tribute-kool-and-the-gang.html', 'tribute-bee-gees':'tribute-bee-gees.html', 'tribute-phil-collins':'tribute-phil-collins.html', 'tribute-balavoine':'tribute-balavoine.html', 'tribute-barry-white':'tribute-barry-white.html', 'tribute-acdc':'tribute-acdc.html', 'tribute-goldman':'tribute-goldman.html', 'tribute-police':'tribute-police.html', 'tribute-santana':'tribute-santana.html', 'tribute-claude-francois':'tribute-claude-francois.html', 'tribute-france-gall':'tribute-france-gall.html' };
 
@@ -220,7 +217,10 @@
     try { return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { month:'short' }); } catch(e){ return ''; }
   }
 
-  fetch(`${API_BASE}/api/agenda-public`)
+  const nom = e => e.guest_name || ARTIST_LABELS[e.artist_slug] || e.artist_slug;
+  const titre = e => String(e.text).replace(/^Concert à /, 'Concert in ');
+
+  fetch('/api/agenda-public')
     .then(r => r.ok ? r.json() : [])
     .then(items => {
       const list = document.getElementById('event-list');
@@ -229,9 +229,7 @@
         return;
       }
       list.innerHTML = items.map(e => {
-        const hasPage = !!ARTIST_PAGES[e.artist_slug];
-        const page = ARTIST_PAGES[e.artist_slug] || null;
-        const label = e.guest_name || ARTIST_LABELS[e.artist_slug] || e.artist_slug;
+        const label = nom(e);
         const photo = e.photo_url ? `<img src="${e.photo_url}" alt="" loading="lazy" decoding="async">` : '';
         // La ville n'est pas répétée sous le titre quand elle y figure déjà
         const villeDansTitre = e.venue_city && String(e.text).toLowerCase().includes(String(e.venue_city).toLowerCase());
@@ -240,10 +238,8 @@
           e.event_time ? `${escapeHtml(e.event_time)}` : '',
           lieu.length ? `${escapeHtml(lieu.join(', '))}` : '',
         ].filter(Boolean).join('  ·  ');
-        const tag = hasPage ? 'a' : 'div';
-        const hrefAttr = hasPage ? `href="${page}"` : '';
         return `
-          <${tag} ${hrefAttr} class="event-card" style="text-decoration:none;">
+          <a href="#date-${e.id}" data-id="${e.id}" aria-haspopup="dialog" class="event-card" style="text-decoration:none;">
             <div class="event-date">
               <div class="day">${formatDay(e.event_date)}</div>
               <div class="month">${formatMonth(e.event_date)}</div>
@@ -252,41 +248,21 @@
             ${photo}
             <div class="event-body">
               <span class="artist">${escapeHtml(label)}</span>
-              <p>${escapeHtml(String(e.text).replace(/^Concert à /, 'Concert in '))}</p>
+              <p>${escapeHtml(titre(e))}</p>
               ${meta ? `<p class="event-meta">${meta}</p>` : ''}
             </div>
-          </${tag}>
+          </a>
         `;
       }).join('');
+      AgendaDetail.init(items, { nom, titre, page: e => ARTIST_PAGES[e.artist_slug] || '' });
     })
     .catch(() => {
       document.getElementById('event-list').innerHTML = '<p class="event-empty">Events temporarily unavailable.</p>';
     });
 })();
 </script>
-<div class="lightbox-overlay" id="lightboxOverlay" onclick="closeLightbox()">
-  <img id="lightboxImg" src="" alt="">
-</div>
 <script src="/menu.js?v=1" defer></script>
 </body>
-<script>
-(function(){
-  window.openLightbox = function(src){
-    document.getElementById('lightboxImg').src = src;
-    document.getElementById('lightboxOverlay').classList.add('open');
-  };
-  window.closeLightbox = function(){
-    document.getElementById('lightboxOverlay').classList.remove('open');
-  };
-  document.addEventListener('click', function(e){
-    const img = e.target.closest('.event-card img, .actu-item img');
-    if (!img) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openLightbox(img.src);
-  });
-})();
-</script>
 <script>
 (function(){
   // Ne compte pas les visites faites depuis un navigateur où l'admin est connecté
