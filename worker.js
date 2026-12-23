@@ -886,7 +886,7 @@ const ROADMAP_COLUMNS = [
   "hotel_details", "hotel_rooms", "hotel_breakfast",
   "transport_details", "venue_contact_name", "venue_contact_phone",
   "slp_contact_name", "slp_contact_phone", "additional_notes",
-  "ticket_url", "ticket_price",
+  "ticket_url", "ticket_price", "ticket_open",
 ];
 
 function roadmapValuesFromBody(body) {
@@ -903,6 +903,8 @@ function roadmapValuesFromBody(body) {
       const u = String(val || "").trim();
       return /^https?:\/\/[^\s]+$/i.test(u) ? u.slice(0, 500) : null;
     }
+    // Ouverture de la billetterie (ex. « début janvier 2027 ») : tant qu'il est rempli, le site l'affiche à la place du lien.
+    if (col === "ticket_open") return val ? String(val).trim().slice(0, 60) : null;
     if (col === "ticket_price") return val ? String(val).trim().slice(0, 40) : null;
     return val || null;
   });
@@ -1387,7 +1389,7 @@ let eventSchemaReady = false;
 async function ensureEventSchema(env) {
   if (eventSchemaReady) return;
   const have = new Set(((await env.DB.prepare("PRAGMA table_info(actualites)").all()).results || []).map((r) => r.name));
-  for (const c of ["ticket_url", "ticket_price"]) {
+  for (const c of ["ticket_url", "ticket_price", "ticket_open"]) {
     if (have.has(c)) continue;
     try { await env.DB.prepare(`ALTER TABLE actualites ADD COLUMN ${c} TEXT`).run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
   }
@@ -1829,7 +1831,7 @@ export default {
         const today = new Date().toISOString().slice(0, 10);
         const { results } = await env.DB.prepare(
           `SELECT id, artist_slug, type, text, photo_url, requalified, publish_at, event_date, event_end_date, expires_at, created_at,
-                  event_time, venue_name, venue_city, ticket_url, ticket_price
+                  event_time, venue_name, venue_city, ticket_url, ticket_price, ticket_open
            FROM actualites
            WHERE artist_slug = ? AND is_public = 1
            AND (publish_at IS NULL OR publish_at = '' OR publish_at <= ?)
@@ -1863,7 +1865,7 @@ export default {
       if (url.pathname === "/api/agenda-public" && request.method === "GET") {
         const today = new Date().toISOString().slice(0, 10);
         const { results } = await env.DB.prepare(
-          `SELECT id, artist_slug, guest_name, type, text, photo_url, event_date, event_end_date, event_time, duration, venue_name, venue_address, venue_postal_code, venue_city, ticket_url, ticket_price
+          `SELECT id, artist_slug, guest_name, type, text, photo_url, event_date, event_end_date, event_time, duration, venue_name, venue_address, venue_postal_code, venue_city, ticket_url, ticket_price, ticket_open
            FROM actualites
            WHERE type IN ('concert', 'cabaret', 'dj', 'animation', 'karaoke') AND is_public = 1
            AND artist_slug != 'presta-technique'
