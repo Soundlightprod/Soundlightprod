@@ -1841,13 +1841,29 @@ export default {
         return json(results, 200, origin);
       }
 
+      // GET /api/affiche/:id — affiche d'une date publique et validée, servie comme une vraie image
+      // (en base elle est en base64 : la liste resterait très lourde si elle y était incluse).
+      const afficheMatch = url.pathname.match(/^\/api\/affiche\/(\d+)$/);
+      if (afficheMatch && request.method === "GET") {
+        const row = await env.DB.prepare(
+          `SELECT photo_url FROM actualites WHERE id = ? AND is_public = 1 AND artist_slug != 'presta-technique'
+           AND (publish_at IS NULL OR publish_at = '' OR publish_at <= ?)
+           AND id NOT IN (SELECT DISTINCT source_actu_id FROM artist_agenda WHERE source_actu_id IS NOT NULL AND status = 'option')`
+        ).bind(afficheMatch[1], new Date().toISOString().slice(0, 10)).first();
+        const img = String((row && row.photo_url) || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s);
+        if (!img) return json({ error: "Affiche introuvable" }, 404, origin);
+        return new Response(Uint8Array.from(atob(img[2]), (c) => c.charCodeAt(0)), {
+          headers: { "Content-Type": img[1], "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" },
+        });
+      }
+
       // GET /api/agenda-public — tous les concerts publics ET VALIDÉS à venir, tous artistes (pour la page Agenda du site)
       // Les prestations techniques (artist_slug 'presta-technique') ne sont JAMAIS publiques, même
       // si "Visible au public" a été coché par erreur : c'est une catégorie interne, sans fiche.
       if (url.pathname === "/api/agenda-public" && request.method === "GET") {
         const today = new Date().toISOString().slice(0, 10);
         const { results } = await env.DB.prepare(
-          `SELECT id, artist_slug, guest_name, type, text, photo_url, event_date, event_end_date, event_time, venue_name, venue_city, ticket_url, ticket_price
+          `SELECT id, artist_slug, guest_name, type, text, photo_url, event_date, event_end_date, event_time, duration, venue_name, venue_address, venue_postal_code, venue_city, ticket_url, ticket_price
            FROM actualites
            WHERE type IN ('concert', 'cabaret', 'dj', 'animation', 'karaoke') AND is_public = 1
            AND artist_slug != 'presta-technique'
@@ -1856,6 +1872,9 @@ export default {
            AND id NOT IN (SELECT DISTINCT source_actu_id FROM artist_agenda WHERE source_actu_id IS NOT NULL AND status = 'option')
            ORDER BY event_date ASC`
         ).bind(today, today).all();
+        for (const r of results) {
+          if (/^data:/.test(r.photo_url || "")) r.photo_url = `${url.origin}/api/affiche/${r.id}?v=${r.photo_url.length}`;
+        }
         return json(results, 200, origin);
       }
 

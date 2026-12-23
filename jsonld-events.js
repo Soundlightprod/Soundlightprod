@@ -8,7 +8,7 @@
    n'est publiée que si elle a été renseignée dans l'admin. */
 (function () {
   'use strict';
-  var API = 'https://slp-api.raspy-silence-d4c7.workers.dev';
+  var API = ''; // même site : l'ancienne API slp-api ne renvoie ni billetterie ni tarif
   var FR = 'https://soundlightprod.fr';
 
   var m = location.pathname.replace(/\/+$/, '').match(/^(?:\/(en|es|it))?\/([^\/]+?)(?:\.html)?$/);

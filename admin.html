@@ -555,9 +555,26 @@
       <input type="text" id="evtLabel" placeholder="Libellé interne (ex: Vacances, indispo perso...)" style="flex:1;">
     </div>
 
+    <div class="form-row" id="evtTicketRow" style="display:none;">
+      <div class="field-group">
+        <label>Entrée</label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; cursor:pointer; min-height:42px;">
+          <input type="checkbox" id="rmFree" onchange="onFreeChange()" style="width:auto;"> Gratuite
+        </label>
+      </div>
+      <div class="field-group" style="flex:2; min-width:220px;" id="rmTicketUrlGroup">
+        <label>Lien de réservation / billetterie (optionnel)</label>
+        <input type="url" id="rmTicketUrl" placeholder="ex: https://billetterie.exemple.fr/concert">
+      </div>
+      <div class="field-group" style="flex:1; min-width:160px;" id="rmTicketPriceGroup">
+        <label>Tarif d'entrée (optionnel)</label>
+        <input type="text" id="rmTicketPrice" placeholder="ex: 12 €">
+      </div>
+    </div>
+
     <div class="form-row" id="evtPhotoRow">
       <div class="field-group">
-        <label>Photo (optionnel)</label>
+        <label>Affiche de la date (optionnel)</label>
         <input type="file" id="evtPhoto" accept="image/*" onchange="handlePhotoSelect(event)">
       </div>
       <img id="evtPhotoPreview" style="display:none; height:60px; border-radius:8px;">
@@ -598,17 +615,6 @@
     <details id="roadmapSection" style="display:none; margin-top:26px; padding-top:20px; border-top:1px solid var(--line);">
       <summary style="cursor:pointer; font-weight:700; font-family:'Space Grotesk',sans-serif; font-size:1rem; margin-bottom:6px; list-style:none;">▸ Feuille de route (optionnel) — cliquer pour déplier</summary>
       <p style="color:var(--muted); font-size:0.82rem; margin:10px 0 16px;">Reprend le modèle SLP. Consultable et imprimable par le groupe en cliquant sur la date dans son agenda, et par toi depuis le tableau ci-dessous.</p>
-
-      <div class="form-row">
-        <div class="field-group" style="flex:2; min-width:220px;">
-          <label>Billetterie — lien (public, optionnel)</label>
-          <input type="url" id="rmTicketUrl" placeholder="ex: https://billetterie.exemple.fr/concert">
-        </div>
-        <div class="field-group" style="flex:1; min-width:160px;">
-          <label>Tarif d'entrée (public, optionnel)</label>
-          <input type="text" id="rmTicketPrice" placeholder="ex: 12 € ou Entrée libre">
-        </div>
-      </div>
 
       <div class="form-row">
         <div class="field-group" style="flex:1; min-width:220px;">
@@ -3016,8 +3022,8 @@
     const showTypeSel = document.getElementById('rmShowType').value;
     const show_type = showTypeSel === 'autre' ? document.getElementById('rmShowTypeOther').value.trim() : showTypeSel;
     return {
-      ticket_url: document.getElementById('rmTicketUrl').value.trim(),
-      ticket_price: document.getElementById('rmTicketPrice').value.trim(),
+      ticket_url: document.getElementById('rmFree').checked ? '' : document.getElementById('rmTicketUrl').value.trim(),
+      ticket_price: document.getElementById('rmFree').checked ? 'Gratuit' : document.getElementById('rmTicketPrice').value.trim(),
       venue_name: document.getElementById('rmVenueName').value.trim(),
       venue_address: document.getElementById('rmVenueAddress').value.trim(),
       venue_postal_code: document.getElementById('rmVenuePostal').value.trim(),
@@ -3046,9 +3052,19 @@
     };
   }
 
+  // Entrée gratuite : le site affiche « Entrée gratuite » à la place du lien de réservation
+  function onFreeChange(){
+    const free = document.getElementById('rmFree').checked;
+    document.getElementById('rmTicketUrlGroup').style.display = free ? 'none' : '';
+    document.getElementById('rmTicketPriceGroup').style.display = free ? 'none' : '';
+  }
+
   function setRoadmapFields(a){
+    const free = /^(gratuit|entrée gratuite|entrée libre)$/i.test(a.ticket_price || '');
+    document.getElementById('rmFree').checked = free;
     document.getElementById('rmTicketUrl').value = a.ticket_url || '';
-    document.getElementById('rmTicketPrice').value = a.ticket_price || '';
+    document.getElementById('rmTicketPrice').value = free ? '' : (a.ticket_price || '');
+    onFreeChange();
     document.getElementById('rmVenueName').value = a.venue_name || '';
     document.getElementById('rmVenueAddress').value = a.venue_address || '';
     document.getElementById('rmVenuePostal').value = a.venue_postal_code || '';
@@ -3332,6 +3348,7 @@
     document.getElementById('evtExpiresGroup').style.display = 'none';
     document.getElementById('evtEndGroup').style.display = 'flex';
     document.getElementById('roadmapSection').style.display = isConcertLike ? 'block' : 'none';
+    document.getElementById('evtTicketRow').style.display = isConcertLike ? 'flex' : 'none';
     if (isConcertLike && !document.querySelector('#timingRows .timing-row')) setTimingSteps(null);
   }
 
