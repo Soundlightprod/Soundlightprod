@@ -3,10 +3,10 @@
 (function () {
   var LANG = (document.documentElement.lang || 'fr').slice(0, 2);
   var TXT = {
-    fr: { loc: 'fr-FR', date: 'Date', heure: 'Horaire', duree: 'Durée', lieu: 'Lieu', tarif: 'Tarif', book: 'Réserver mes places', free: 'Entrée gratuite', page: 'Découvrir le spectacle', close: 'Fermer', plan: 'Voir sur le plan', poster: 'Affiche', to: 'au', tab: 'nouvel onglet' },
-    en: { loc: 'en-GB', date: 'Date', heure: 'Time', duree: 'Duration', lieu: 'Venue', tarif: 'Price', book: 'Book tickets', free: 'Free entry', page: 'Discover the show', close: 'Close', plan: 'View on map', poster: 'Poster', to: 'to', tab: 'new tab' },
-    es: { loc: 'es-ES', date: 'Fecha', heure: 'Hora', duree: 'Duración', lieu: 'Lugar', tarif: 'Precio', book: 'Reservar entradas', free: 'Entrada gratuita', page: 'Descubrir el espectáculo', close: 'Cerrar', plan: 'Ver en el mapa', poster: 'Cartel', to: 'al', tab: 'nueva pestaña' },
-    it: { loc: 'it-IT', date: 'Data', heure: 'Orario', duree: 'Durata', lieu: 'Luogo', tarif: 'Prezzo', book: 'Prenota i biglietti', free: 'Ingresso gratuito', page: 'Scopri lo spettacolo', close: 'Chiudi', plan: 'Vedi sulla mappa', poster: 'Locandina', to: 'al', tab: 'nuova scheda' }
+    fr: { loc: 'fr-FR', date: 'Date', heure: 'Horaire', duree: 'Durée', lieu: 'Lieu', tarif: 'Tarif', book: 'Réserver mes places', free: 'Entrée gratuite', soon: 'Infos et réservations à venir', page: 'Découvrir le spectacle', close: 'Fermer', plan: 'Voir sur le plan', poster: 'Affiche', to: 'au', tab: 'nouvel onglet' },
+    en: { loc: 'en-GB', date: 'Date', heure: 'Time', duree: 'Duration', lieu: 'Venue', tarif: 'Price', book: 'Book tickets', free: 'Free entry', soon: 'Details and booking coming soon', page: 'Discover the show', close: 'Close', plan: 'View on map', poster: 'Poster', to: 'to', tab: 'new tab' },
+    es: { loc: 'es-ES', date: 'Fecha', heure: 'Hora', duree: 'Duración', lieu: 'Lugar', tarif: 'Precio', book: 'Reservar entradas', free: 'Entrada gratuita', soon: 'Información y reservas próximamente', page: 'Descubrir el espectáculo', close: 'Cerrar', plan: 'Ver en el mapa', poster: 'Cartel', to: 'al', tab: 'nueva pestaña' },
+    it: { loc: 'it-IT', date: 'Data', heure: 'Orario', duree: 'Durata', lieu: 'Luogo', tarif: 'Prezzo', book: 'Prenota i biglietti', free: 'Ingresso gratuito', soon: 'Info e prenotazioni in arrivo', page: 'Scopri lo spettacolo', close: 'Chiudi', plan: 'Vedi sulla mappa', poster: 'Locandina', to: 'al', tab: 'nuova scheda' }
   };
   var T = TXT[LANG] || TXT.fr;
 
@@ -28,6 +28,7 @@
     '.agd-cta{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center}' +
     '.agd-book{display:inline-block;background:linear-gradient(90deg,#ff0953,#fc8024,#fbc608);color:#0c0a14;font-weight:700;text-decoration:none;padding:13px 24px;border-radius:999px}' +
     '.agd-free{display:inline-block;border:1px solid #4ade80;color:#86efac;font-weight:700;padding:11px 22px;border-radius:999px}' +
+    '.agd-soon{display:inline-block;border:1px solid rgba(251,198,8,.55);color:#fbd75a;font-weight:600;padding:11px 22px;border-radius:999px}' +
     '.agd-page{color:var(--paper,#f8f7f2);font-weight:600;text-underline-offset:4px}' +
     '.agd-close{display:block;position:sticky;top:14px;margin:14px 14px -58px auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:#0c0a14;color:#fff;font-size:1.4rem;line-height:1;cursor:pointer;z-index:2}' +
     '.agd a:focus-visible,.agd button:focus-visible{outline:2px solid #fbc608;outline-offset:3px}' +
@@ -65,12 +66,14 @@
       ? '<br><a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent([e.venue_address ? '' : e.venue_name, e.venue_address, ville].filter(Boolean).join(', ')) + '" target="_blank" rel="noopener">' + T.plan + '</a>' : '';
     var infos = [[T.date, esc(quand)], [T.heure, esc(e.event_time)], [T.duree, esc(e.duration)], [T.lieu, lignes.length ? lignes.join('<br>') + plan : ''], [T.tarif, free ? '' : esc(e.ticket_price)]]
       .filter(function (l) { return l[1]; }).map(function (l) { return '<dt>' + l[0] + '</dt><dd>' + l[1] + '</dd>'; }).join('');
+    // Ni lien ni gratuité, et tarif ou salle pas encore connus : on l'annonce clairement
+    var bientot = !free && !lien && !(e.ticket_price && e.venue_name);
     var page = opt.page(e);
     dlg.classList.toggle('has-poster', !!e.photo_url);
     dlg.innerHTML = '<button type="button" class="agd-close" aria-label="' + T.close + '">×</button><div class="agd-in">' +
       (e.photo_url ? '<div class="agd-poster"><img src="' + esc(e.photo_url) + '" alt="' + esc(T.poster + ' : ' + opt.nom(e) + ', ' + opt.titre(e)) + '"></div>' : '') +
       '<div class="agd-body"><p class="agd-artist">' + esc(opt.nom(e)) + '</p><h2 id="agdTitre">' + esc(opt.titre(e)) + '</h2><dl>' + infos + '</dl><div class="agd-cta">' +
-      (free ? '<span class="agd-free">' + T.free + '</span>' : lien ? '<a class="agd-book" href="' + esc(lien) + '" target="_blank" rel="noopener" aria-label="' + T.book + ' (' + T.tab + ')">' + T.book + '</a>' : '') +
+      (free ? '<span class="agd-free">' + T.free + '</span>' : lien ? '<a class="agd-book" href="' + esc(lien) + '" target="_blank" rel="noopener" aria-label="' + T.book + ' (' + T.tab + ')">' + T.book + '</a>' : bientot ? '<span class="agd-soon">' + T.soon + '</span>' : '') +
       (page ? '<a class="agd-page" href="' + esc(page) + '">' + T.page + '</a>' : '') + '</div></div></div>';
     document.documentElement.style.overflow = 'hidden';
     if (!dlg.open) dlg.showModal();
