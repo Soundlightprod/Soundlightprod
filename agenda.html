@@ -58,6 +58,7 @@
   }
   .event-date .day{font-size:1.5rem; line-height:1; color:var(--amber);}
   .event-date .month{font-size:0.7rem; text-transform:uppercase; color:var(--muted); font-family:'DM Mono', monospace; letter-spacing:0.06em;}
+  .event-date .year{font-size:0.7rem; color:var(--muted); font-family:'DM Mono', monospace; letter-spacing:0.06em; margin-top:2px;}
   .event-body{flex:1; min-width:200px;}
   .event-body .artist{font-family:'DM Mono', monospace; font-size:0.72rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--gold); margin-bottom:4px; display:block;}
   .event-body p{color:var(--paper); font-size:1rem;}
@@ -232,9 +233,12 @@
         const page = ARTIST_PAGES[e.artist_slug] || null;
         const label = e.guest_name || ARTIST_LABELS[e.artist_slug] || e.artist_slug;
         const photo = e.photo_url ? `<img src="${e.photo_url}" alt="" loading="lazy" decoding="async">` : '';
+        // La ville n'est pas répétée sous le titre quand elle y figure déjà
+        const villeDansTitre = e.venue_city && String(e.text).toLowerCase().includes(String(e.venue_city).toLowerCase());
+        const lieu = [e.venue_name, villeDansTitre ? '' : e.venue_city].filter(Boolean);
         const meta = [
           e.event_time ? `${escapeHtml(e.event_time)}` : '',
-          [e.venue_name, e.venue_city].filter(Boolean).length ? `${escapeHtml([e.venue_name, e.venue_city].filter(Boolean).join(', '))}` : '',
+          lieu.length ? `${escapeHtml(lieu.join(', '))}` : '',
         ].filter(Boolean).join('  ·  ');
         const tag = hasPage ? 'a' : 'div';
         const hrefAttr = hasPage ? `href="${page}"` : '';
@@ -243,6 +247,7 @@
             <div class="event-date">
               <div class="day">${formatDay(e.event_date)}</div>
               <div class="month">${formatMonth(e.event_date)}</div>
+              <div class="year">${String(e.event_date).slice(0, 4)}</div>
             </div>
             ${photo}
             <div class="event-body">
