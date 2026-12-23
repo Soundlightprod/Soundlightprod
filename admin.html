@@ -530,30 +530,6 @@
     <div class="form-row">
       <select id="evtArtist" onchange="onArtistChange()">
         <option value="" disabled selected>— Choisir l'artiste —</option>
-        <option value="alchimie">Alchimie</option>
-        <option value="cache-candy">Cache Candy</option>
-        <option value="karaoke-live">Karaoké live</option>
-        <option value="show-disco">Show 100 % disco</option>
-        <option value="hip-hop-rnb-live">Hip-Hop R'n'B Classics Live</option><option value="boyband-legends">Boyband Legends</option>
-        <option value="the-fine-allies">The Fine Allies</option>
-        <option value="noon-coverband">NooN Coverband</option>
-        <option value="panache">Panache</option>
-        <option value="supernova">Supernova</option>
-        <option value="voice-of-freedom">Voice of Freedom</option>
-        <option value="the-best-abba-tribute">Tribute ABBA</option>
-        <option value="calo2-0">Tribute Calogero</option>
-        <option value="tribute-matmatah">Tribute Matmatah</option>
-        <option value="tribute-celine-dion">Tribute Céline Dion</option>
-        <option value="tribute-kool-and-the-gang">Tribute Kool &amp; the Gang</option>
-        <option value="tribute-bee-gees">Tribute Bee Gees</option>
-        <option value="tribute-phil-collins">Tribute Phil Collins</option>
-        <option value="tribute-balavoine">Tribute Balavoine</option>
-        <option value="tribute-barry-white">Tribute Barry White</option>
-        <option value="tribute-acdc">Tribute AC/DC</option>
-        <option value="bim-bam-boom">Bim Bam Boom</option>
-        <option value="clement-blouin">Clément Blouin</option>
-        <option value="animation">Animation</option>
-        <option value="presta-technique">Prestation technique</option>
         <option value="_guest">Invité (pas de fiche sur le site)</option>
       </select>
       <select id="evtType" onchange="onEventTypeChange()">
@@ -847,18 +823,7 @@
     <p style="color:var(--muted); font-size:0.86rem; margin-bottom:20px;">Exactement ce que voit un groupe sur sa page "Mon agenda" — en lecture seule, sans avoir besoin de te connecter avec son mot de passe.</p>
 
     <div class="form-row">
-      <select id="gvArtist" onchange="renderGroupView()">
-        <option value="alchimie">Alchimie</option>
-        <option value="cache-candy">Cache Candy</option>
-        <option value="karaoke-live">Karaoké live</option>
-        <option value="show-disco">Show 100 % disco</option>
-        <option value="hip-hop-rnb-live">Hip-Hop R'n'B Classics Live</option><option value="boyband-legends">Boyband Legends</option>
-        <option value="the-fine-allies">The Fine Allies</option>
-        <option value="noon-coverband">NooN Coverband</option>
-        <option value="panache">Panache</option>
-        <option value="supernova">Supernova</option>
-        <option value="voice-of-freedom">Voice of Freedom</option>
-      </select>
+      <select id="gvArtist" onchange="renderGroupView()"></select>
     </div>
 
     <div class="agenda-nav">
@@ -2843,8 +2808,17 @@
     showToast('Commande supprimée');
   }
 
-  const ARTIST_LABELS = { 'alchimie':'Alchimie', 'cache-candy':'Cache Candy', 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', 'hip-hop-rnb-live':"Hip-Hop R'n'B Classics Live", 'boyband-legends':'Boyband Legends', 'the-fine-allies':'The Fine Allies', 'noon-coverband':'NooN Coverband', 'panache':'Panache', 'supernova':'Supernova', 'voice-of-freedom':'Voice of Freedom', 'the-best-abba-tribute':'Tribute ABBA', 'calo2-0':'Tribute Calogero', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion', 'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'tribute-bee-gees':'Tribute Bee Gees', 'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'tribute-police':'Tribute The Police', 'tribute-santana':'Tribute Santana', 'tribute-claude-francois':'Tribute Claude François', 'tribute-france-gall':'Tribute France Gall', 'bim-bam-boom':'Bim Bam Boom', 'clement-blouin':'Clément Blouin', 'animation':'Animation', 'presta-technique':'Prestation technique' };
-  const ARTIST_COLORS = { 'alchimie':'#8b5cf6', 'cache-candy':'#ffb238', 'karaoke-live':'#e879f9', 'show-disco':'#f59e0b', 'hip-hop-rnb-live':'#eab308', 'boyband-legends':'#ec4899', 'the-fine-allies':'#2f9bff', 'noon-coverband':'#ff4d7d', 'panache':'#6ee7a0', 'supernova':'#ff3d81', 'voice-of-freedom':'#cda754', 'the-best-abba-tribute':'#14b8a6', 'calo2-0':'#e2352c', 'tribute-matmatah':'#4fb8ff', 'tribute-celine-dion':'#fbc608', 'tribute-kool-and-the-gang':'#ffb238', 'tribute-bee-gees':'#22c55e', 'tribute-phil-collins':'#a855f7', 'tribute-balavoine':'#94a3b8', 'tribute-barry-white':'#d4a24c', 'tribute-acdc':'#e11d2e', 'tribute-goldman':'#38bdf8', 'tribute-police':'#2563eb', 'tribute-santana':'#f97316', 'tribute-claude-francois':'#dc2626', 'tribute-france-gall':'#d946ef', 'bim-bam-boom':'#f472b6', 'clement-blouin':'#34d399', 'animation':'#f97316', 'presta-technique':'#9a93a6' };
+  const ARTIST_LABELS = { 'alchimie':'Alchimie', 'cache-candy':'Cache Candy', 'karaoke-live':'Karaoké live', 'show-disco':'Show 100 % disco', 'hip-hop-rnb-live':"Hip-Hop R'n'B Classics Live", 'boyband-legends':'Boyband Legends', 'the-fine-allies':'The Fine Allies', 'noon-coverband':'NooN Coverband', 'panache':'Panache', 'supernova':'Supernova', 'voice-of-freedom':'Voice of Freedom', 'the-best-abba-tribute':'Tribute ABBA', 'calo2-0':'Tribute Calogero', 'tribute-matmatah':'Tribute Matmatah', 'tribute-celine-dion':'Tribute Céline Dion', 'tribute-kool-and-the-gang':'Tribute Kool & the Gang', 'tribute-bee-gees':'Tribute Bee Gees', 'tribute-phil-collins':'Tribute Phil Collins', 'tribute-balavoine':'Tribute Balavoine', 'tribute-barry-white':'Tribute Barry White', 'tribute-acdc':'Tribute AC/DC', 'tribute-goldman':'Tribute Jean-Jacques Goldman', 'tribute-police':'Tribute The Police', 'tribute-santana':'Tribute Santana', 'tribute-claude-francois':'Tribute Claude François', 'tribute-france-gall':'Tribute France Gall', 'tekila-the-band':'Tékila The Band', 'switch':'Switch', 'bim-bam-boom':'Bim Bam Boom', 'clement-blouin':'Clément Blouin', 'animation':'Animation', 'presta-technique':'Prestation technique' };
+  // Menus « artiste » (événements et vue groupe) construits depuis ARTIST_LABELS :
+  // un groupe ajouté à cette liste apparaît partout, sans menu à compléter à la main.
+  (function fillArtistMenus(){
+    const opts = (skip) => Object.entries(ARTIST_LABELS).filter(([k]) => !skip.includes(k)).map(([k, l]) => new Option(l, k));
+    const evt = document.getElementById('evtArtist');
+    const guest = evt.querySelector('option[value="_guest"]');
+    opts([]).forEach(o => evt.insertBefore(o, guest));
+    document.getElementById('gvArtist').append(...opts(['animation', 'presta-technique']));
+  })();
+  const ARTIST_COLORS = { 'alchimie':'#8b5cf6', 'cache-candy':'#ffb238', 'karaoke-live':'#e879f9', 'show-disco':'#f59e0b', 'hip-hop-rnb-live':'#eab308', 'boyband-legends':'#ec4899', 'the-fine-allies':'#2f9bff', 'noon-coverband':'#ff4d7d', 'panache':'#6ee7a0', 'supernova':'#ff3d81', 'voice-of-freedom':'#cda754', 'the-best-abba-tribute':'#14b8a6', 'calo2-0':'#e2352c', 'tribute-matmatah':'#4fb8ff', 'tribute-celine-dion':'#fbc608', 'tribute-kool-and-the-gang':'#ffb238', 'tribute-bee-gees':'#22c55e', 'tribute-phil-collins':'#a855f7', 'tribute-balavoine':'#94a3b8', 'tribute-barry-white':'#d4a24c', 'tribute-acdc':'#e11d2e', 'tribute-goldman':'#38bdf8', 'tribute-police':'#2563eb', 'tribute-santana':'#f97316', 'tribute-claude-francois':'#dc2626', 'tribute-france-gall':'#d946ef', 'tekila-the-band':'#84cc16', 'switch':'#06b6d4', 'bim-bam-boom':'#f472b6', 'clement-blouin':'#34d399', 'animation':'#f97316', 'presta-technique':'#9a93a6' };
   const TYPE_ICONS = { concert:'', cabaret:'', dj:'', animation:'', karaoke:'', indisponible:'', location:'', actu:'' };
   const ROADMAP_TYPES = ['concert', 'cabaret', 'dj', 'animation', 'karaoke'];
   // Types qui bloquent seulement une date dans l'agenda (jamais publics, pas d'actu ni de feuille de route)
