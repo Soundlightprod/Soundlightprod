@@ -40,6 +40,12 @@
   <url><loc>https://slpstore.fr/produits/canon-confettis-electrique-80cm</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/canon-confettis-80cm.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/poudre-machine-etincelles-indoor</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/poudre-etincelles.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/produits/poudre-machine-etincelles-outdoor</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/poudre-etincelles.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/pack-5-jets-de-scene-3m-30s-argent</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/jet-de-scene-argent.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/pack-5-jets-de-scene-3m-30s-or</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/jet-de-scene-or.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/pack-5-poudre-machine-etincelles-indoor</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/poudre-etincelles.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/pack-5-poudre-machine-etincelles-outdoor</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/poudre-etincelles.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/pack-5-jets-de-scene-2m-30s-argent</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/jet-de-scene-argent.png</image:loc></image:image></url>
+  <url><loc>https://slpstore.fr/produits/pack-5-jets-de-scene-2m-30s-or</loc><changefreq>weekly</changefreq><priority>0.7</priority><image:image><image:loc>https://slpstore.fr/jet-de-scene-or.png</image:loc></image:image></url>
   <url><loc>https://slpstore.fr/contact-boutique</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
   <url><loc>https://slpstore.fr/en/</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/par-led-7x40w-zoom-bee-eye</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
@@ -81,5 +87,11 @@
   <url><loc>https://slpstore.fr/en/produits/canon-confettis-electrique-80cm</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/poudre-machine-etincelles-indoor</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/produits/poudre-machine-etincelles-outdoor</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/pack-5-jets-de-scene-3m-30s-argent</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/pack-5-jets-de-scene-3m-30s-or</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/pack-5-poudre-machine-etincelles-indoor</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/pack-5-poudre-machine-etincelles-outdoor</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/pack-5-jets-de-scene-2m-30s-argent</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://slpstore.fr/en/produits/pack-5-jets-de-scene-2m-30s-or</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://slpstore.fr/en/contact-boutique</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
 </urlset>
