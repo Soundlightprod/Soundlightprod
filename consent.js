@@ -102,10 +102,10 @@
   var lang = (document.documentElement.getAttribute('lang') || 'fr').slice(0, 2);
   if (['fr', 'en', 'es', 'it'].indexOf(lang) < 0) lang = 'fr';
   var T = {
-    fr: { t: 'Et si nous vous reconnaissions à votre prochaine visite ?', p: "Dites-nous oui : nous verrons quand vous revenez et ce qui vous intéresse, pour améliorer ce site. C'est un simple identifiant aléatoire, gardé 13 mois sur cet appareil. Pas de publicité, rien n'est partagé.", yes: 'Oui, avec plaisir', no: 'Non merci', more: 'En savoir plus', foot: "Mesure d'audience" },
-    en: { t: 'May we recognise you next time?', p: "Say yes and we'll see when you come back and what interests you, so we can improve this site. It is just a random identifier, kept for 13 months on this device. No advertising, nothing shared.", yes: 'Yes, gladly', no: 'No, thanks', more: 'Learn more', foot: 'Audience measurement' },
-    es: { t: '¿Y si le reconociéramos en su próxima visita?', p: 'Díganos que sí: veremos cuándo vuelve y qué le interesa, para mejorar este sitio. Es un simple identificador aleatorio, guardado 13 meses en este dispositivo. Sin publicidad y sin compartir nada.', yes: 'Sí, con gusto', no: 'No, gracias', more: 'Más información', foot: 'Medición de audiencia' },
-    it: { t: 'E se ti riconoscessimo alla prossima visita?', p: 'Dicci di sì: vedremo quando torni e che cosa ti interessa, per migliorare questo sito. È un semplice identificativo casuale, conservato per 13 mesi su questo dispositivo. Niente pubblicità, nulla viene condiviso.', yes: 'Sì, volentieri', no: 'No, grazie', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
+    fr: { t: "On se revoit bientôt ?", p: "Acceptez-vous que nous reconnaissions vos prochaines visites ? Sans publicité ni partage.", yes: 'Oui, avec plaisir', no: 'Non merci', more: 'En savoir plus', foot: "Mesure d'audience" },
+    en: { t: "See you again soon?", p: "May we recognise your next visits? No advertising, nothing shared.", yes: 'Yes, gladly', no: 'No, thanks', more: 'Learn more', foot: 'Audience measurement' },
+    es: { t: "¿Nos vemos pronto?", p: "¿Acepta que reconozcamos sus próximas visitas? Sin publicidad ni datos compartidos.", yes: 'Sí, con gusto', no: 'No, gracias', more: 'Más información', foot: 'Medición de audiencia' },
+    it: { t: "Ci rivediamo presto?", p: "Accetti che riconosciamo le tue prossime visite? Niente pubblicità, nulla di condiviso.", yes: 'Sì, volentieri', no: 'No, grazie', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
   }[lang];
   var P = {
     fr: { t: "Mesure d'audience et publicité", p: "Avec votre accord, nous reconnaissons vos retours sur ce site et le pixel de Meta (Facebook, Instagram) mesure l'efficacité de nos publicités : pages vues et clics de contact sont alors transmis à Meta, qui dépose des cookies." },
