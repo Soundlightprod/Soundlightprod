@@ -1278,7 +1278,7 @@ async function dashboardData(env, siteParam, daysParam, offParam, scopeParam) {
   const start = `date(${today}, '-${days - 1} day')`;
   const pStart = `date(${today}, '-${2 * days - 1} day')`;
   const pEnd = `date(${today}, '-${days} day')`;
-  const vWith = (extra) => `v AS (SELECT session_id, site, artist_slug AS page, visited_at, device, referrer, city, country, network, latitude, longitude, date(visited_at, ${PARIS_OFFSET("visited_at")}) AS jour, CAST(strftime('%H', datetime(visited_at, ${PARIS_OFFSET("visited_at")})) AS INTEGER) AS h FROM page_visits WHERE is_bot = 0 AND ${notTest("visited_at")}${privSql(suivi)}${extra} AND visited_at >= datetime('now', '-${Math.max(2 * days + 2, 16)} days'))`;
+  const vWith = (extra) => `v AS (SELECT session_id, site, artist_slug AS page, visited_at, device, referrer, city, postal_code, country, network, latitude, longitude, date(visited_at, ${PARIS_OFFSET("visited_at")}) AS jour, CAST(strftime('%H', datetime(visited_at, ${PARIS_OFFSET("visited_at")})) AS INTEGER) AS h FROM page_visits WHERE is_bot = 0 AND ${notTest("visited_at")}${privSql(suivi)}${extra} AND visited_at >= datetime('now', '-${Math.max(2 * days + 2, 16)} days'))`;
   const vS = vWith(site ? ` AND site = '${site}'` : "");
   const vAll = vWith("");
   const cur = `jour >= ${start} AND jour <= ${today}`;
@@ -1305,7 +1305,7 @@ async function dashboardData(env, siteParam, daysParam, offParam, scopeParam) {
     q(`WITH ${vS}, s AS (SELECT session_id, MIN(jour) AS jour, COUNT(*) AS n FROM v WHERE ${jCmp} GROUP BY session_id) SELECT jour, COUNT(*) AS visiteurs, SUM(n) AS pages, SUM(CASE WHEN n = 1 THEN 1 ELSE 0 END) AS rebonds FROM s GROUP BY jour`),
     q(`WITH ${vS}, a AS (SELECT session_id, jour, MIN(h) AS h FROM v WHERE ${jCmp} GROUP BY session_id, jour) SELECT jour, h, COUNT(*) AS n FROM a GROUP BY jour, h`),
     // journal des pages vues : qui (ville, appareil, réseau, provenance) et à quelle heure, les plus récentes d'abord
-    q(`WITH ${vS} SELECT session_id, site, page, visited_at, city, country, device, network, referrer FROM v WHERE ${cur} ORDER BY visited_at DESC LIMIT 300`),
+    q(`WITH ${vS} SELECT session_id, site, page, visited_at, city, postal_code, country, device, network, referrer FROM v WHERE ${cur} ORDER BY visited_at DESC LIMIT 300`),
     // carte des connexions : lieux regroupés (arrondi ~1 km), mêmes filtres que le reste du tableau (sans robots ni tests)
     q(`WITH ${vS} SELECT ROUND(latitude, 2) AS lat, ROUND(longitude, 2) AS lng, MAX(city) AS city, MAX(country) AS country, site, COUNT(DISTINCT session_id) AS visiteurs, COUNT(*) AS pages FROM v WHERE ${cur} AND latitude IS NOT NULL AND longitude IS NOT NULL GROUP BY ROUND(latitude, 2), ROUND(longitude, 2), site ORDER BY visiteurs DESC LIMIT 500`),
   ]);
@@ -1327,7 +1327,7 @@ async function leadsData(env) {
   const [sessions, events, hidden, demandes] = await Promise.all([
     q(`SELECT COALESCE(visitor_id, session_id) AS cle, COUNT(DISTINCT session_id) AS sessions, COUNT(*) AS pages, COUNT(DISTINCT artist_slug) AS pages_distinctes,
          MIN(visited_at) AS premiere, MAX(visited_at) AS derniere, GROUP_CONCAT(DISTINCT session_id) AS session_ids, GROUP_CONCAT(DISTINCT site) AS sites,
-         MAX(city) AS ville, MAX(region) AS region, MAX(country) AS pays, MAX(network) AS reseau, MAX(device) AS appareil, MAX(referrer) AS provenance,
+         MAX(city) AS ville, MAX(postal_code) AS code_postal, MAX(region) AS region, MAX(country) AS pays, MAX(network) AS reseau, MAX(device) AS appareil, MAX(referrer) AS provenance,
          MAX(CASE WHEN artist_slug = 'contact' THEN 1 ELSE 0 END) AS vu_contact, MAX(CASE WHEN ${MAIL_REF} THEN 1 ELSE 0 END) AS via_mail,
          GROUP_CONCAT(DISTINCT artist_slug) AS pages_vues
        FROM page_visits
@@ -1354,7 +1354,7 @@ async function leadsData(env) {
     const rapide = s.sessions === 1 && s.pages >= 4 && duree < s.pages * 5; // moins de 5 s par page : probablement un robot
     let score = Math.min(s.pages, 10) + (s.pages_distinctes >= 4 ? 2 : 0) + (s.sessions >= 2 ? 4 + Math.min(s.sessions - 2, 3) * 2 : 0)
       + (s.vu_contact ? 5 : 0) + (s.via_mail ? 3 : 0) + actions.reduce((a, x) => a + (W[x] || 0), 0) + (recent(s.derniere) ? 3 : 0) - (rapide ? 12 : 0);
-    all.push({ type: "visite", cle: s.cle, score, rapide, heat: score >= 16 ? "chaud" : score >= 9 ? "tiede" : "froid", ville: s.ville, region: s.region, pays: s.pays, reseau: s.reseau,
+    all.push({ type: "visite", cle: s.cle, score, rapide, heat: score >= 16 ? "chaud" : score >= 9 ? "tiede" : "froid", ville: s.ville, code_postal: s.code_postal, region: s.region, pays: s.pays, reseau: s.reseau,
       appareil: s.appareil, provenance: s.provenance, sites: s.sites, pages: s.pages, sessions: s.sessions, premiere: s.premiere, derniere: s.derniere,
       session_id: ids[ids.length - 1] || null, actions, via_mail: !!s.via_mail, vu_contact: !!s.vu_contact, pages_vues: (s.pages_vues || "").split(",").filter(Boolean).slice(0, 12) });
   });
@@ -2722,7 +2722,7 @@ export default {
         const session = url.searchParams.get("session");
         if (!session) return json({ visits: [] }, 200, origin);
         const { results } = await env.DB.prepare(
-          "SELECT id, artist_slug as page, visited_at, site, network, device, referrer, lang, domaine, city, country FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC"
+          "SELECT id, artist_slug as page, visited_at, site, network, device, referrer, lang, domaine, city, postal_code, country FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC"
         ).bind(session).all();
         // Même visiteur (identifiant accepté) : ses autres sessions, pour voir ses retours et ce qu'il a consulté.
         const vrow = await env.DB.prepare("SELECT visitor_id FROM page_visits WHERE session_id = ? AND visitor_id IS NOT NULL LIMIT 1").bind(session).first();
@@ -2919,7 +2919,7 @@ export default {
           const sw = siteWhere(url);
           const r1 = await env.DB.prepare(`SELECT COUNT(DISTINCT session_id) AS sessions, COUNT(DISTINCT CASE WHEN visitor_id IS NOT NULL THEN session_id END) AS sessions_identifiees FROM page_visits WHERE is_bot = 0 AND (? IS NULL OR visited_at >= ?) AND ` + sw).bind(cutoff, cutoff).first();
           const r2 = await env.DB.prepare(`SELECT COUNT(*) AS identifies, COALESCE(SUM(CASE WHEN s >= 2 THEN 1 ELSE 0 END), 0) AS revenus FROM (SELECT visitor_id, COUNT(DISTINCT session_id) AS s FROM page_visits WHERE visitor_id IS NOT NULL AND is_bot = 0 AND (? IS NULL OR visited_at >= ?) AND ` + sw + ` GROUP BY visitor_id)`).bind(cutoff, cutoff).first();
-          const liste = await env.DB.prepare(`SELECT COUNT(DISTINCT session_id) AS sessions, COUNT(*) AS pages, MAX(visited_at) AS derniere, MAX(city) AS ville, MAX(device) AS appareil, MAX(network) AS reseau, GROUP_CONCAT(DISTINCT artist_slug) AS pages_vues, (SELECT p2.session_id FROM page_visits p2 WHERE p2.visitor_id = page_visits.visitor_id ORDER BY p2.visited_at DESC LIMIT 1) AS derniere_session FROM page_visits WHERE visitor_id IS NOT NULL AND is_bot = 0 AND (? IS NULL OR visited_at >= ?) AND ` + sw + ` GROUP BY visitor_id HAVING COUNT(DISTINCT session_id) >= 2 ORDER BY sessions DESC, derniere DESC LIMIT 10`).bind(cutoff, cutoff).all();
+          const liste = await env.DB.prepare(`SELECT COUNT(DISTINCT session_id) AS sessions, COUNT(*) AS pages, MAX(visited_at) AS derniere, MAX(city) AS ville, MAX(postal_code) AS code_postal, MAX(device) AS appareil, MAX(network) AS reseau, GROUP_CONCAT(DISTINCT artist_slug) AS pages_vues, (SELECT p2.session_id FROM page_visits p2 WHERE p2.visitor_id = page_visits.visitor_id ORDER BY p2.visited_at DESC LIMIT 1) AS derniere_session FROM page_visits WHERE visitor_id IS NOT NULL AND is_bot = 0 AND (? IS NULL OR visited_at >= ?) AND ` + sw + ` GROUP BY visitor_id HAVING COUNT(DISTINCT session_id) >= 2 ORDER BY sessions DESC, derniere DESC LIMIT 10`).bind(cutoff, cutoff).all();
           retours = { sessions: r1?.sessions || 0, sessions_identifiees: r1?.sessions_identifiees || 0, identifies: r2?.identifies || 0, revenus: r2?.revenus || 0, liste: liste.results || [] };
         } catch (e) { retours = null; }
         return {
