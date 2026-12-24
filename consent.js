@@ -102,10 +102,10 @@
   var lang = (document.documentElement.getAttribute('lang') || 'fr').slice(0, 2);
   if (['fr', 'en', 'es', 'it'].indexOf(lang) < 0) lang = 'fr';
   var T = {
-    fr: { t: "On se revoit bientôt ?", p: "Acceptez-vous que nous reconnaissions vos prochaines visites ? Sans publicité ni partage.", yes: 'Oui, avec plaisir', no: 'Non merci', more: 'En savoir plus', foot: "Mesure d'audience" },
-    en: { t: "See you again soon?", p: "May we recognise your next visits? No advertising, nothing shared.", yes: 'Yes, gladly', no: 'No, thanks', more: 'Learn more', foot: 'Audience measurement' },
-    es: { t: "¿Nos vemos pronto?", p: "¿Acepta que reconozcamos sus próximas visitas? Sin publicidad ni datos compartidos.", yes: 'Sí, con gusto', no: 'No, gracias', more: 'Más información', foot: 'Medición de audiencia' },
-    it: { t: "Ci rivediamo presto?", p: "Accetti che riconosciamo le tue prossime visite? Niente pubblicità, nulla di condiviso.", yes: 'Sì, volentieri', no: 'No, grazie', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
+    fr: { t: "Un petit oui pour nous aider ?", p: "Acceptez-vous le suivi de vos visites sur ce site ? Sans publicité ni partage.", yes: 'Oui, avec plaisir', no: 'Non merci', more: 'En savoir plus', foot: "Mesure d'audience" },
+    en: { t: "A quick yes to help us?", p: "Do you agree to us tracking your visits to this site? No advertising, nothing shared.", yes: 'Yes, gladly', no: 'No, thanks', more: 'Learn more', foot: 'Audience measurement' },
+    es: { t: "¿Un pequeño sí para ayudarnos?", p: "¿Acepta el seguimiento de sus visitas a este sitio? Sin publicidad ni datos compartidos.", yes: 'Sí, con gusto', no: 'No, gracias', more: 'Más información', foot: 'Medición de audiencia' },
+    it: { t: "Un piccolo sì per aiutarci?", p: "Accetti il monitoraggio delle tue visite a questo sito? Niente pubblicità, nulla di condiviso.", yes: 'Sì, volentieri', no: 'No, grazie', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
   }[lang];
   var P = {
     fr: { t: "Mesure d'audience et publicité", p: "Avec votre accord, nous reconnaissons vos retours sur ce site et le pixel de Meta (Facebook, Instagram) mesure l'efficacité de nos publicités : pages vues et clics de contact sont alors transmis à Meta, qui dépose des cookies." },
