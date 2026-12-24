@@ -1716,6 +1716,20 @@ export default {
         }
         if (!line_items.length) return json({ error: "Aucun article valide" }, 400, origin);
 
+        // Frais de livraison (TTC) : 4,99 € en dessous de 50 €, offerts dès 50 € — identique côté panier (boutique.html)
+        const shipping_cents = total_cents < 5000 ? 499 : 0;
+        if (shipping_cents > 0) {
+          line_items.push({
+            price_data: {
+              currency: "eur",
+              product_data: { name: "Livraison en France" },
+              unit_amount: shipping_cents,
+            },
+            quantity: 1,
+          });
+          total_cents += shipping_cents;
+        }
+
         // Retour de paiement : sur le domaine d'où vient le client (.fr ou .store), sinon SITE_ORIGIN
         const reqOrigin = request.headers.get("Origin") || "";
         const returnBase = /^https:\/\/(www\.)?(soundlightprod\.(fr|store)|slpstore\.fr)$/.test(reqOrigin) ? reqOrigin.replace("://www.", "://") : env.SITE_ORIGIN;
