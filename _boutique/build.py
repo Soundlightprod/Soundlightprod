@@ -18,9 +18,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = 'https://slpstore.fr'   # domaine de la boutique
 ORG = 'https://soundlightprod.fr'       # site de l'entreprise
 API = 'https://slp-api.raspy-silence-d4c7.workers.dev/api/products'
-CATS = {'son': 'Son', 'lumiere': 'Lumière', 'effets': 'Effets', 'consommables': 'Consommables'}
-CAT_FULL = {'son': 'Sonorisation', 'lumiere': 'Éclairage scénique', 'effets': 'Machines à effets', 'consommables': 'Consommables'}
-GOOGLE_CAT = {'son': 'Électronique > Audio > Composants audio', 'lumiere': 'Arts et loisirs > Arts du spectacle > Éclairage de scène',
+CATS = {'lumiere': 'Lumière', 'effets': 'Effets', 'consommables': 'Consommables'}
+CAT_FULL = {'lumiere': 'Éclairage scénique', 'effets': 'Machines à effets', 'consommables': 'Consommables'}
+GOOGLE_CAT = {'lumiere': 'Arts et loisirs > Arts du spectacle > Éclairage de scène',
               'effets': 'Arts et loisirs > Fêtes et célébrations > Articles de fête',
               'consommables': 'Arts et loisirs > Fêtes et célébrations > Articles de fête'}
 EMPTY = {'', 'descriptif en préparation'}
@@ -120,7 +120,6 @@ def spec_table(sp):
 
 
 CAT_KW = {
-    'son': ['matériel de sonorisation', 'sono', 'enceinte active', 'système son', 'sono DJ', 'sonorisation concert', 'acheter matériel son'],
     'lumiere': ['éclairage scénique', 'projecteur LED', 'matériel lumière', 'jeu de lumière', 'lumière DJ', 'éclairage soirée', 'acheter éclairage scène'],
     'effets': ['machine à effets', 'effets spéciaux scène', 'effet de scène', 'matériel DJ', 'animation soirée mariage'],
     'consommables': ['consommable scène', 'liquide machine', 'accessoires scène'],
@@ -148,16 +147,10 @@ TERM_KW = [  # (mot dans le NOM du produit, synonymes / requêtes fréquentes) �
     ('fumée', ['machine à fumée', 'fumigène']),
     ('fog', ['machine à fumée', 'fumigène']),
     ('haze', ['machine à brume', 'brumisateur scène']),
-    ('enceinte', ['enceinte active', 'haut-parleur', 'enceinte sono']),
-    ('speaker', ['enceinte active', 'haut-parleur']),
-    ('subwoofer', ['caisson de basse', 'sub actif']),
-    ('caisson', ['caisson de basse', 'sub actif']),
-    ('micro', ['microphone', 'micro sans fil']),
-    ('table de mixage', ['table de mixage', 'console de mixage']),
     ('ip65', ['projecteur étanche', 'éclairage extérieur IP65']),
     ('projecteur', ['projecteur LED']),
 ]
-EXACT_KW = {'par', 'wash', 'beam', 'spot', 'moving', 'fog', 'micro'}
+EXACT_KW = {'par', 'wash', 'beam', 'spot', 'moving', 'fog'}
 GENERIC_KW = {'lot de', 'ip65', 'projecteur'}
 
 
@@ -193,7 +186,7 @@ def keywords(p):
         out += ['consommable scène']
     else:
         out += CAT_KW.get(p['category'], [])
-    out += ['matériel son et lumière', 'boutique SLP', 'livraison France', 'garantie 2 ans']
+    out += ['matériel lumière DJ', 'boutique SLP', 'livraison France', 'garantie 2 ans']
     seen, res = set(), []
     for k in out:
         if k.lower() not in seen:
@@ -401,7 +394,7 @@ def jsonld(p):
         '@type': 'Offer', 'url': f"{SITE}/produits/{p['slug']}", 'priceCurrency': 'EUR', 'price': price(p),
         'availability': 'https://schema.org/InStock' if in_stock(p) else 'https://schema.org/OutOfStock',
         'itemCondition': 'https://schema.org/NewCondition',
-        'seller': {'@type': 'Organization', 'name': 'SLP Sound Light Prod'},
+        'seller': {'@type': 'Organization', 'name': 'SLP Store'},
         'shippingDetails': [SHIP(6.99, None, 20), SHIP(14.99, 20.01, 99.99), SHIP(0, 100, None)],  # 6,99 € jusqu'à 20 €, 14,99 € de 20 à 99,99 €, offerte dès 100 €
         'hasMerchantReturnPolicy': {'@type': 'MerchantReturnPolicy', 'applicableCountry': 'FR',
                                     'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow',
@@ -410,7 +403,7 @@ def jsonld(p):
     }
     prod = {'@context': 'https://schema.org', '@type': 'Product', 'name': p['name'], 'sku': f"SLP-{p['id']}",
             'description': summary(p), 'category': CAT_FULL.get(p['category'], ''),
-            'brand': {'@type': 'Brand', 'name': 'SLP Sound Light Prod'}, 'offers': offer}
+            'brand': {'@type': 'Brand', 'name': 'SLP Store'}, 'offers': offer}
     if p.get('image'):
         prod['image'] = [SITE + p['image']]
     crumbs = {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
@@ -510,7 +503,7 @@ def page(p, products, tpl):
     url = f"{SITE}/produits/{p['slug']}"
     cat = CATS.get(p['category'], p['category'])
     _tl = type_label(p)
-    title = f"{p['name']} — " + (f"{_tl}, " if _tl else '') + f"{CAT_FULL.get(p['category'], 'Matériel')} | Boutique SLP"
+    title = f"{p['name']} — " + (f"{_tl}, " if _tl else '') + f"{CAT_FULL.get(p['category'], 'Matériel')} | SLP Store"
     desc = _trim_desc(TEXTES.get(p['slug']) or summary(p))
     sp = specs(p)
     spec_html = spec_table(sp) if len(sp) > 1 else ''
@@ -620,28 +613,27 @@ def feed(products):
     <g:availability>{'in_stock' if in_stock(p) else 'out_of_stock'}</g:availability>
     <g:price>{price(p)} EUR</g:price>
     <g:condition>new</g:condition>
-    <g:brand>SLP Sound Light Prod</g:brand>
+    <g:brand>SLP Store</g:brand>
     <g:identifier_exists>no</g:identifier_exists>
     <g:google_product_category>{esc(GOOGLE_CAT.get(p['category'], ''))}</g:google_product_category>
     <g:product_type>{esc(CAT_FULL.get(p['category'], ''))}</g:product_type>
   </item>""")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">\n<channel>\n'
-            f'  <title>Boutique SLP Sound Light Prod</title>\n  <link>{SITE}/</link>\n'
-            '  <description>Matériel son et lumière garanti 2 ans</description>\n' + '\n'.join(items) + '\n</channel>\n</rss>\n')
+            f'  <title>SLP Store</title>\n  <link>{SITE}/</link>\n'
+            '  <description>Matériel lumière garanti 2 ans</description>\n' + '\n'.join(items) + '\n</channel>\n</rss>\n')
 
 
 def update_boutique(products):
     f = ROOT / 'boutique.html'
     s = f.read_text(encoding='utf-8')
     groups = []
-    for c in ('lumiere', 'son', 'effets', 'consommables'):
+    for c in ('lumiere', 'effets', 'consommables'):
         ps = [p for p in products if p['category'] == c]
         if ps:
             groups.append(f'<div class="refs-col"><h3>{CAT_FULL[c]}</h3><ul>' + ''.join(
                 f'<li><a href="/produits/{esc(p["slug"])}">{esc(p["name"])}</a> <span>{fr_price(p)}</span></li>' for p in ps) + '</ul></div>')
-    store = {'@context': 'https://schema.org', '@type': 'OnlineStore', 'name': 'Boutique SLP Sound Light Prod',
-             'url': SITE + '/', 'description': 'Matériel son et lumière professionnel garanti 2 ans, livré partout en France.',
-             'parentOrganization': {'@type': 'Organization', 'name': 'SLP Sound Light Prod'},
+    store = {'@context': 'https://schema.org', '@type': 'OnlineStore', 'name': 'SLP Store',
+             'url': SITE + '/', 'description': 'Matériel lumière professionnel garanti 2 ans, livré partout en France.',
              'hasMerchantReturnPolicy': {'@type': 'MerchantReturnPolicy', 'applicableCountry': 'FR',
                                          'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow', 'merchantReturnDays': 14}}
     itemlist = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': 'Catalogue de la boutique SLP',
@@ -683,7 +675,7 @@ def main():
     products = load(sys.argv[1] if len(sys.argv) > 1 else API)
     if not products:
         sys.exit('Catalogue vide : rien à générer (API indisponible ?)')
-    order = {'lumiere': 0, 'son': 1, 'effets': 2, 'consommables': 3}
+    order = {'lumiere': 0, 'effets': 1, 'consommables': 2}
     products.sort(key=lambda p: (order.get(p['category'], 9), p['id']))
     out = ROOT / 'produits'
     out.mkdir(exist_ok=True)
