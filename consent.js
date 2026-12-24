@@ -1,7 +1,7 @@
 /* SLP — mesure d'audience : choix du visiteur + identifiant de retour.
    Sans accord : aucune identification (seules les visites anonymes, par onglet, sont comptées).
-   Avec accord : un identifiant aléatoire est gardé 13 mois max dans ce navigateur (localStorage,
-   aucun cookie) pour compter les retours. Le choix est conservé 6 mois, modifiable à tout moment.
+   Avec accord : un identifiant aléatoire est gardé 13 mois max dans ce navigateur (localStorage + cookie
+   du site déposé par /api/audience-choix, car Safari efface le localStorage après 7 jours) pour compter les retours. Le choix est conservé 6 mois, modifiable à tout moment.
    Injecté en tête de chaque page publique par le Worker (withVideoTracking). */
 (function () {
   if (window.__slpConsentLoaded) return; window.__slpConsentLoaded = true;
@@ -12,6 +12,33 @@
 
   var KEY = 'slp_consent', VID = 'slp_vid', DAY = 24 * 3600 * 1000;
   var CHOICE_TTL = 182 * DAY, ID_TTL = 390 * DAY;
+
+  // Copie du choix et de l'identifiant dans des cookies du site, déposés par le serveur : « valeur.date ».
+  function readCookie(name) {
+    try {
+      var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([A-Za-z0-9-]+)\\.(\\d{13})(?:;|$)'));
+      return m ? { v: m[1], t: +m[2] } : null;
+    } catch (e) { return null; }
+  }
+  function restore() {
+    try {
+      var c = readCookie(KEY), d = readCookie(VID);
+      if (!c || LS.getItem(KEY)) return;
+      if (c.v !== 'yes' && c.v !== 'no') return;
+      LS.setItem(KEY, JSON.stringify({ v: c.v, t: c.t }));
+      if (c.v === 'yes' && d && !LS.getItem(VID)) LS.setItem(VID, JSON.stringify({ id: d.v, t: d.t }));
+    } catch (e) {}
+  }
+  function saveCookies() {
+    try {
+      var c = JSON.parse(LS.getItem(KEY) || 'null'), d = JSON.parse(LS.getItem(VID) || 'null');
+      if (!c || !nativeFetch) return;
+      nativeFetch.call(window, '/api/audience-choix', {
+        method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ v: c.v, t: c.t, id: c.v === 'yes' && d ? d.id : null, idt: c.v === 'yes' && d ? d.t : null })
+      }).catch(function () {});
+    } catch (e) {}
+  }
 
   function readChoice() {
     try {
@@ -41,10 +68,12 @@
       LS.setItem(KEY, JSON.stringify({ v: v, t: Date.now() }));
       if (v === 'no') LS.removeItem(VID); else visitorId();
     } catch (e) {}
+    saveCookies();
   }
 
   // Ajoute l'identifiant aux envois de visite, uniquement si le visiteur a accepté.
   var nativeFetch = window.fetch;
+  restore(); // avant l'envoi de la visite
   if (nativeFetch) {
     window.fetch = function (input, init) {
       try {
@@ -168,7 +197,14 @@
 
   function init() {
     addFooterLink();
-    if (readChoice() === 'yes') visitorId();
+    var choice = readChoice();
+    if (choice === 'yes') visitorId();
+    // Choix déjà donné avant l'arrivée des cookies, ou identifiant renouvelé : on les remet à jour.
+    if (choice) {
+      var ck = readCookie(KEY), cv = readCookie(VID), lv = null;
+      try { lv = JSON.parse(LS.getItem(VID) || 'null'); } catch (e) {}
+      if (!ck || ck.v !== choice || (choice === 'yes' && lv && (!cv || cv.v !== lv.id))) saveCookies();
+    }
     if (readPub() === 'yes') loadPixel();
     if (readChoice() === null || (fromAd && readPub() === null)) showBanner();
   }
