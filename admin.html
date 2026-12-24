@@ -1576,7 +1576,7 @@
     } else {
       const src = (r) => (typeof refLabel === 'function' ? refLabel(r) : r);
       const sites = (l.sites || '').split(',').filter(Boolean).map((x) => (MT_SITES[x] ? MT_SITES[x].nom : x)).join(' + ');
-      c.appendChild(mtEl('div', 'ld-sub', [l.appareil, l.reseau, l.provenance ? 'via ' + src(l.provenance) : 'accès direct', sites].filter(Boolean).join(' · ')));
+      c.appendChild(mtEl('div', 'ld-sub', [lieuDouteux(l.reseau, l.appareil), l.appareil, l.reseau, l.provenance ? 'via ' + src(l.provenance) : 'accès direct', sites].filter(Boolean).join(' · ')));
       c.appendChild(mtEl('div', 'ld-sub', `${l.pages} page(s) vue(s) · ${l.sessions} visite(s)` + (l.sessions > 1 ? ' · 🔁 il est revenu' : '') + (l.via_mail ? ' · 📧 venu d’un mailing' : '')));
       const chips = mtEl('div', 'ld-chips');
       (l.actions || []).forEach((a) => chips.appendChild(mtEl('span', 'ld-chip act', LD_ACT[a] || a)));
@@ -1820,7 +1820,7 @@
       const jour = dt.toLocaleDateString('fr-FR', { timeZone:'Europe/Paris', weekday:'long', day:'numeric', month:'long' });
       if (jour !== dernierJour){ dernierJour = jour; lg.appendChild(mtEl('div', 'dj', jour)); }
       const it = mtEl('div', 'it');
-      const who = [r.city || 'Ville inconnue', r.device, r.network, r.referrer ? (typeof refLabel === 'function' ? refLabel(r.referrer) : r.referrer) : 'accès direct'].filter(Boolean).join(' · ');
+      const who = [r.city || 'Ville inconnue', lieuDouteux(r.network, r.device), r.device, r.network, r.referrer ? (typeof refLabel === 'function' ? refLabel(r.referrer) : r.referrer) : 'accès direct'].filter(Boolean).join(' · ');
       const w = mtEl('div', 'w', who + (d.site ? '' : ' · ' + ((MT_SITES[r.site] || {}).nom || r.site) + ' · '));
       if (!d.site) w.lastChild.textContent = who + ' · ' + ((MT_SITES[r.site] || {}).nom || r.site);
       if (r.session_id){ const sid = mtEl('i', null, '#' + String(r.session_id).slice(-4)); w.appendChild(sid); }
@@ -4018,8 +4018,18 @@
     document.getElementById('periodBtn-custom').classList.remove('active');
     document.getElementById('periodBtn-yesterday').classList.add('active');
   }
+  // Lieu déduit de l'adresse IP : sur un téléphone en 4G/5G, c'est souvent la ville du réseau, pas celle du visiteur.
+  // Orange, Bouygues et SFR ont le même nom de réseau en wifi et en 4G/5G : « possible ».
+  function lieuDouteux(network, device){
+    const n = String(network || '');
+    if (/cloudflare|akamai|fastly/i.test(n)) return '⚠️ lieu peu fiable (adresse masquée)';
+    if (/free mobile|orange mobile|lebara|lycamobile|cellular|wireless/i.test(n)) return '⚠️ lieu peu fiable (réseau mobile)';
+    if (!/mobile|tablette/i.test(device || '')) return '';
+    if (/free sas|freebox|dsl|ftt[hx]|broadband|residentiel|spacex|starlink|static ip/i.test(n)) return '';
+    return '⚠️ lieu peu fiable (réseau mobile possible)';
+  }
   function visitorInfo(v){
-    const bits = [v.network, v.device, v.referrer ? 'via ' + refLabel(v.referrer) : ''].filter(Boolean);
+    const bits = [lieuDouteux(v.network, v.device), v.network, v.device, v.referrer ? 'via ' + refLabel(v.referrer) : ''].filter(Boolean);
     return bits.length ? `<div style="color:var(--muted); font-size:0.76rem; margin-top:2px;">${bits.join(' · ')}${v.is_bot ? ' · 🤖 robot' : ''}</div>` : '';
   }
   const LANGS = { fr:'🇫🇷 FR', en:'🇬🇧 EN', es:'🇪🇸 ES', it:'🇮🇹 IT' };
@@ -4071,7 +4081,7 @@
         const marker = L.circleMarker([p.latitude, p.longitude], {
           radius: 6, color: SITE_COLORS[p.site||'slp'], fillColor: SITE_COLORS[p.site||'slp'], fillOpacity: 0.7, weight: 1,
         });
-        marker.bindPopup(`<strong>${pageLabel(p.page)}</strong> · ${SITE_LABELS[p.site||'slp']}${p.postal_code ? '<br>' + p.postal_code + ' ' + (p.city||'') : ''}${p.network ? '<br>' + p.network : ''}${p.device ? ' · ' + p.device : ''}${p.referrer ? '<br>via ' + p.referrer : ''}<br>${[p.city, p.region, p.country].filter(Boolean).join(', ')}<br>${parisDT(p.visited_at)}`);
+        marker.bindPopup(`<strong>${pageLabel(p.page)}</strong> · ${SITE_LABELS[p.site||'slp']}${p.postal_code ? '<br>' + p.postal_code + ' ' + (p.city||'') : ''}${lieuDouteux(p.network, p.device) ? '<br>' + lieuDouteux(p.network, p.device) : ''}${p.network ? '<br>' + p.network : ''}${p.device ? ' · ' + p.device : ''}${p.referrer ? '<br>via ' + p.referrer : ''}<br>${[p.city, p.region, p.country].filter(Boolean).join(', ')}<br>${parisDT(p.visited_at)}`);
         marker.addTo(visitsMapInstance.markerLayer);
       });
       setTimeout(() => visitsMapInstance.invalidateSize(), 50);
@@ -4202,7 +4212,7 @@
       const _pd = (d) => new Intl.DateTimeFormat('fr-CA', { timeZone:'Europe/Paris' }).format(d);
       const _j = ld === _pd(new Date()) ? "aujourd'hui" : ld === _pd(new Date(Date.now() - 86400000)) ? 'hier' : (ld||'').split('-').reverse().join('/');
       document.getElementById('kpiLastVisit').textContent = `${_j} à ${(lt||'').slice(0,5)}`;
-      document.getElementById('kpiLastVisitSub').textContent = [[lv.city, lv.region].filter(Boolean).join(', ') || lv.country || 'Lieu inconnu', pageLabel(lv.page)].join(' · ');
+      document.getElementById('kpiLastVisitSub').textContent = [[lv.city, lv.region].filter(Boolean).join(', ') || lv.country || 'Lieu inconnu', lieuDouteux(lv.network, lv.device), pageLabel(lv.page)].filter(Boolean).join(' · ');
     } else { document.getElementById('kpiLastVisit').textContent = '—'; document.getElementById('kpiLastVisitSub').textContent = ''; }
     const max = top.length ? top[0][1] : 1;
     document.getElementById('vzTopPages').innerHTML = top.slice(0, 10).map(([k, n]) => { const [site, page] = k.split('|'); return `
@@ -4390,7 +4400,7 @@
     tb.innerHTML = (r.liste || []).length ? r.liste.map(v => {
       const d = parisDT(v.derniere).split(' ')[0].split('-').reverse().slice(0,2).join('/');
       const pages = String(v.pages_vues || '').split(',').filter(Boolean).slice(0,6).map(pageLabel).join(' · ');
-      return `<tr onclick="showJourney('${escapeAttr(v.derniere_session)}')"><td><div class="bl"><span>🔁 <b>${v.sessions}</b> passages · ${escH(v.ville || 'Ville inconnue')} · ${escH(v.appareil || '')} · dernier le ${d}<br><span class="vz-note">${pages}</span></span></div></td></tr>`;
+      return `<tr onclick="showJourney('${escapeAttr(v.derniere_session)}')"><td><div class="bl"><span>🔁 <b>${v.sessions}</b> passages · ${escH([v.ville || 'Ville inconnue', lieuDouteux(v.reseau, v.appareil)].filter(Boolean).join(' · '))} · ${escH(v.appareil || '')} · dernier le ${d}<br><span class="vz-note">${pages}</span></span></div></td></tr>`;
     }).join('') : '<tr><td class="vz-note" style="cursor:default">Aucun retour pour l’instant : les visiteurs identifiés apparaissent ici dès leur 2ᵉ visite.</td></tr>';
   }
 
@@ -4406,7 +4416,7 @@
         const where = [first.city, first.region, first.country].filter(Boolean).join(', ');
         const origine = first.referrer ? 'arrivé via ' + refLabel(first.referrer) : 'accès direct';
         body.innerHTML = `<p class="vz-note" style="margin:6px 0 4px;">${parisDT(first.visited_at).split(' ')[0].split('-').reverse().join('/')}${where ? ' · ' + where : ''} · ${visits.length} page(s)</p>` +
-          `<p class="vz-note" style="margin:0 0 10px;">${[langDom(first.lang, first.domaine), origine, first.device, first.network].filter(Boolean).join(' · ')}</p>` +
+          `<p class="vz-note" style="margin:0 0 10px;">${[langDom(first.lang, first.domaine), origine, lieuDouteux(first.network, first.device), first.device, first.network].filter(Boolean).join(' · ')}</p>` +
           visits.map(v => `<div class="vz-step"><span class="t">${(parisDT(v.visited_at).split(' ')[1]||'').slice(0,5)}</span><span>${pageLabel(v.page)}${v.site && v.site !== 'slp' ? ' <span class="vz-note">(' + SITE_LABELS[v.site] + ')</span>' : ''} <span class="vz-note">${langDom(v.lang, v.domaine)}</span></span></div>`).join('');
       }
       if (visits.length){

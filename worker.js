@@ -926,6 +926,25 @@ function withVideoTracking(resp, url) {
 }
 
 function domainFromRequest(request) { try { const o = request.headers.get("Origin") || request.headers.get("Referer") || ""; return o ? new URL(o).hostname.toLowerCase().replace(/^www\./, "").slice(0, 60) : null; } catch (e) { return null; } }
+async function audienceChoix(request, url) {
+  const rep = (status, cookies = []) => {
+    const h = new Headers({ "Cache-Control": "no-store" });
+    for (const c of cookies) h.append("Set-Cookie", c);
+    return new Response(null, { status, headers: h });
+  };
+  if (request.headers.get("Origin") !== url.origin) return rep(403);
+  const b = (await request.json().catch(() => null)) || {};
+  const now = Date.now(), JOUR = 86400;
+  const reste = (t, jours) => Number.isInteger(t) && t > 1e12 && t <= now + 300000 ? Math.min(jours * JOUR, Math.floor(jours * JOUR - (now - t) / 1000)) : 0;
+  const attr = (age) => `; Path=/; Max-Age=${age}; Secure; SameSite=Lax`;
+  const ageChoix = reste(b.t, 182);
+  if ((b.v !== "yes" && b.v !== "no") || ageChoix <= 0) return rep(400);
+  const cookies = [`slp_consent=${b.v}.${b.t}` + attr(ageChoix)];
+  const ageId = reste(b.idt, 390);
+  if (b.v === "yes" && typeof b.id === "string" && /^[A-Za-z0-9-]{16,64}$/.test(b.id) && ageId > 0) cookies.push(`slp_vid=${b.id}.${b.idt}` + attr(ageId));
+  else cookies.push("slp_vid=" + attr(0));
+  return rep(204, cookies);
+}
 function langFromReferer(request) { try { const m = new URL(request.headers.get("Referer") || "").pathname.match(/^\/(en|es|it)(\/|$)/); return m ? m[1] : "fr"; } catch (e) { return "fr"; } }
 function siteFromRequest(request, body) { const o = (request.headers.get("Origin") || request.headers.get("Referer") || "").toLowerCase(); if (o.includes("slpstore.fr") || o.includes("soundlightprod.store")) return "store"; if (o.includes("aubergejolibois")) return "jolibois"; if (o.includes("nooncoverband")) return "noon"; if (o.includes("slpdigital")) return "digital"; if (o.includes("bookmyband")) return "bmb"; if (o.includes("csanimations")) return "csa"; if (o.includes("soundlightprod")) return "slp"; return TRACKED_SITES.includes(body && body.site) ? body.site : "slp"; } // Profil anonyme d'une visite : réseau (opérateur / organisation), appareil, provenance, robot ou non.
 const HOSTING_RE = /amazon|aws|google|microsoft|azure|apple|meta platforms|facebook|digitalocean|ovh|hetzner|linode|akamai connected|oracle|alibaba|tencent|huawei cloud|contabo|scaleway|online s\.a\.s|vultr|choopa|leaseweb|m247|datacamp|hostinger|godaddy|cogent|hurricane electric|zscaler|censys|shodan|clouvider|g-core|gcore|constant company|psychz|colocrossing|servers\.com|hostroyale|packethub|tzulo|internet utilities|chiron|elisteka|wookra|palo alto|cybersecurity|hessenbox|logicweb|code200|altus communications|ace data centers|evocative|155mbit|pv-sl-hosted/i;
@@ -1546,6 +1565,10 @@ export default {
       }
       return domainRedirect;
     }
+
+    // POST /api/audience-choix — appelé par /consent.js : garde le choix du visiteur (6 mois) et, seulement s'il a accepté,
+    // son identifiant de retour (13 mois à compter de sa création, jamais prolongé) dans des cookies du site.
+    if (url.pathname === "/api/audience-choix" && request.method === "POST") return audienceChoix(request, url);
 
     if (url.pathname.startsWith("/api/") && env.DB) { try { await ensureEventSchema(env); } catch (e) { /* ne bloque jamais une requête */ } }
 
