@@ -102,10 +102,10 @@
   var lang = (document.documentElement.getAttribute('lang') || 'fr').slice(0, 2);
   if (['fr', 'en', 'es', 'it'].indexOf(lang) < 0) lang = 'fr';
   var T = {
-    fr: { t: "Mesure d'audience", p: "Nous comptons les visites de façon anonyme. Avec votre accord, un identifiant aléatoire gardé 13 mois sur cet appareil nous permet de reconnaître vos retours. Aucun cookie publicitaire, aucun partage avec des tiers.", yes: 'Accepter', no: 'Refuser', more: 'En savoir plus', foot: "Mesure d'audience" },
-    en: { t: 'Audience measurement', p: 'We count visits anonymously. With your consent, a random identifier kept for 13 months on this device lets us recognise when you come back. No advertising cookies, nothing shared with third parties.', yes: 'Accept', no: 'Decline', more: 'Learn more', foot: 'Audience measurement' },
-    es: { t: 'Medición de audiencia', p: 'Contamos las visitas de forma anónima. Con su consentimiento, un identificador aleatorio guardado 13 meses en este dispositivo nos permite reconocer sus regresos. Sin cookies publicitarias ni datos compartidos con terceros.', yes: 'Aceptar', no: 'Rechazar', more: 'Más información', foot: 'Medición de audiencia' },
-    it: { t: 'Misurazione del pubblico', p: 'Contiamo le visite in forma anonima. Con il tuo consenso, un identificativo casuale conservato per 13 mesi su questo dispositivo ci permette di riconoscere i tuoi ritorni. Nessun cookie pubblicitario, nulla condiviso con terzi.', yes: 'Accetta', no: 'Rifiuta', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
+    fr: { t: 'Et si nous vous reconnaissions à votre prochaine visite ?', p: "Dites-nous oui : nous verrons quand vous revenez et ce qui vous intéresse, pour améliorer ce site. C'est un simple identifiant aléatoire, gardé 13 mois sur cet appareil. Pas de publicité, rien n'est partagé.", yes: 'Oui, avec plaisir', no: 'Non merci', more: 'En savoir plus', foot: "Mesure d'audience" },
+    en: { t: 'May we recognise you next time?', p: "Say yes and we'll see when you come back and what interests you, so we can improve this site. It is just a random identifier, kept for 13 months on this device. No advertising, nothing shared.", yes: 'Yes, gladly', no: 'No, thanks', more: 'Learn more', foot: 'Audience measurement' },
+    es: { t: '¿Y si le reconociéramos en su próxima visita?', p: 'Díganos que sí: veremos cuándo vuelve y qué le interesa, para mejorar este sitio. Es un simple identificador aleatorio, guardado 13 meses en este dispositivo. Sin publicidad y sin compartir nada.', yes: 'Sí, con gusto', no: 'No, gracias', more: 'Más información', foot: 'Medición de audiencia' },
+    it: { t: 'E se ti riconoscessimo alla prossima visita?', p: 'Dicci di sì: vedremo quando torni e che cosa ti interessa, per migliorare questo sito. È un semplice identificativo casuale, conservato per 13 mesi su questo dispositivo. Niente pubblicità, nulla viene condiviso.', yes: 'Sì, volentieri', no: 'No, grazie', more: 'Scopri di più', foot: 'Misurazione del pubblico' }
   }[lang];
   var P = {
     fr: { t: "Mesure d'audience et publicité", p: "Avec votre accord, nous reconnaissons vos retours sur ce site et le pixel de Meta (Facebook, Instagram) mesure l'efficacité de nos publicités : pages vues et clics de contact sont alors transmis à Meta, qui dépose des cookies." },
@@ -148,7 +148,7 @@
       b.addEventListener('click', function () { setChoice(v); if (pub) setPub(v); closeBanner(); });
       return b;
     }
-    // Mêmes taille, couleur et place pour « Accepter » et « Refuser ».
+    // Mêmes taille, couleur et place pour le oui et le non.
     row.appendChild(mk(T.no, 'no'));
     row.appendChild(mk(T.yes, 'yes'));
     box.appendChild(title); box.appendChild(txt); box.appendChild(row);
