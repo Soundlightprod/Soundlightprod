@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère les pages produit statiques de la boutique SLP (référencement Google).
+"""Génère les pages produit statiques (packs consommables inclus) de la boutique SLP (référencement Google).
 
 Source : l'API publique de la boutique (même catalogue que l'admin).
 Sorties :
