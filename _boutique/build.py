@@ -395,7 +395,7 @@ def jsonld(p):
         'availability': 'https://schema.org/InStock' if in_stock(p) else 'https://schema.org/OutOfStock',
         'itemCondition': 'https://schema.org/NewCondition',
         'seller': {'@type': 'Organization', 'name': 'SLP Store'},
-        'shippingDetails': [SHIP(6.99, None, 20), SHIP(14.99, 20.01, 99.99), SHIP(0, 100, None)],  # 6,99 € jusqu'à 20 €, 14,99 € de 20 à 99,99 €, offerte dès 100 €
+        'shippingDetails': [SHIP(4.99, None, 49.99), SHIP(0, 50, None)],  # 4,99 € en dessous de 50 €, offerte dès 50 €
         'hasMerchantReturnPolicy': {'@type': 'MerchantReturnPolicy', 'applicableCountry': 'FR',
                                     'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow',
                                     'merchantReturnDays': 14, 'returnMethod': 'https://schema.org/ReturnByMail',
