@@ -162,12 +162,13 @@ footer::before{content:''; position:absolute; left:0; right:0; top:0; height:4px
 @media (min-width:1011px) and (max-width:1179px){ nav ul{gap:18px !important;} nav a{font-size:.8rem !important;} }
 
 /* ---------- Logo d'en-tête agrandi (déc. 2026), réduit au défilement ---------- */
-header .nav-wrap{padding-top:8px !important; padding-bottom:8px !important;}
-header .brand{flex-shrink:0;}
-header .brand img{height:72px !important; transition:height .25s ease;}
+header .nav-wrap{padding-top:0 !important; padding-bottom:0 !important;}
+header .brand{flex-shrink:0; padding:15px 0;} /* 15 px autour du logo ; sur petit écran, les côtés sont déjà espacés */
+@media (min-width:1360px){ header .brand{padding:15px;} }
+header .brand img{height:64px !important; transition:height .25s ease;}
 @media (min-width:380px){ header .brand img{height:80px !important;} }
 @media (min-width:481px){ header .brand img{height:88px !important;} }
-@media (min-width:961px){ header .brand img{height:76px !important;} }
-@media (min-width:1180px){ header .brand img{height:96px !important;} }
+@media (min-width:961px){ header .brand img{height:70px !important;} }
+@media (min-width:1180px){ header .brand img{height:88px !important;} }
 @media (min-width:1360px){ header .brand img{height:124px !important;} }
-header.pm-solid .brand img,header.menu-open .brand img{height:72px !important;}
+header.pm-solid .brand img,header.menu-open .brand img{height:64px !important;}
