@@ -34,8 +34,6 @@ h3{font-weight:800; letter-spacing:-0.01em; line-height:1.1;}
 .accent,.hero h1 .accent{padding:.14em 0 .04em; -webkit-box-decoration-break:clone; box-decoration-break:clone; background:var(--spectre) !important; -webkit-background-clip:text !important; background-clip:text !important; color:transparent !important;}
 ::selection{background:var(--rouge); color:#fff;}
 
-@font-face{font-family:'Caveat';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/caveat-latin-600-normal.woff2) format('woff2');}
-
 /* ---------- En-tête & logo ---------- */
 header{background:rgba(12,10,20,0.88) !important; border-bottom:0 !important;}
 header::after{content:''; position:absolute; left:0; right:0; bottom:0; height:2px; background:var(--spectre); opacity:.9;}
@@ -163,10 +161,13 @@ footer::before{content:''; position:absolute; left:0; right:0; top:0; height:4px
 @media (min-width:961px){ nav ul{align-items:center;} nav a.nav-cta{color:var(--noir) !important; background:var(--chaud); padding:9px 18px; border-radius:100px; font-weight:700;} nav a.nav-cta:hover{filter:brightness(1.08);} nav a.nav-cta.current::after{display:none;} }
 @media (min-width:1011px) and (max-width:1179px){ nav ul{gap:18px !important;} nav a{font-size:.8rem !important;} }
 
-/* Accroche d'en-tête, entre le logo et le menu */
-.brand::after{content:'L’émotion du live.\A La passion du spectacle.'; display:none; margin-left:6px;  font-family:'Caveat','Segoe Script','Bradley Hand',cursive; font-style:normal; font-weight:600; font-size:1.5rem; line-height:1.1; font-weight:700; color:#fff; white-space:pre; transform:rotate(-2deg);}
-html[lang^="en"] .brand::after{content:'The emotion of live.\A The passion of the show.';}
-html[lang^="es"] .brand::after{content:'La emoción del directo.\A La pasión del espectáculo.';}
-html[lang^="it"] .brand::after{content:'L’emozione del live.\A La passione per lo spettacolo.';}
-@media (min-width:1360px){ .brand::after{display:block;} }
-@media (min-width:1600px){ .brand::after{font-size:1.95rem;} }
+/* ---------- Logo d'en-tête agrandi (déc. 2026), réduit au défilement ---------- */
+header .nav-wrap{padding-top:8px !important; padding-bottom:8px !important;}
+header .brand{flex-shrink:0;}
+header .brand img{height:72px !important; transition:height .25s ease;}
+@media (min-width:380px){ header .brand img{height:80px !important;} }
+@media (min-width:481px){ header .brand img{height:88px !important;} }
+@media (min-width:961px){ header .brand img{height:76px !important;} }
+@media (min-width:1180px){ header .brand img{height:96px !important;} }
+@media (min-width:1360px){ header .brand img{height:124px !important;} }
+header.pm-solid .brand img,header.menu-open .brand img{height:72px !important;}
