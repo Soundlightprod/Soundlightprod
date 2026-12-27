@@ -161,14 +161,27 @@ footer::before{content:''; position:absolute; left:0; right:0; top:0; height:4px
 @media (min-width:961px){ nav ul{align-items:center;} nav a.nav-cta{color:var(--noir) !important; background:var(--chaud); padding:9px 18px; border-radius:100px; font-weight:700;} nav a.nav-cta:hover{filter:brightness(1.08);} nav a.nav-cta.current::after{display:none;} }
 @media (min-width:1011px) and (max-width:1179px){ nav ul{gap:18px !important;} nav a{font-size:.8rem !important;} }
 
-/* ---------- Logo d'en-tête agrandi (déc. 2026), réduit au défilement ---------- */
-header .nav-wrap{padding-top:0 !important; padding-bottom:0 !important;}
-header .brand{flex-shrink:0; padding:15px 0;} /* 15 px autour du logo ; sur petit écran, les côtés sont déjà espacés */
-@media (min-width:1360px){ header .brand{padding:15px;} }
-header .brand img{height:64px !important; transition:height .25s ease;}
-@media (min-width:380px){ header .brand img{height:80px !important;} }
+/* ---------- Logo d'en-tête agrandi (déc. 2026), réduit au défilement ----------
+   20 px de padding sur l'image elle-même ; la hauteur indiquée est celle du logo seul. */
+header .nav-wrap{padding-top:0 !important; padding-bottom:0 !important; padding-left:0 !important;}
+header .brand{flex-shrink:0;}
+header .brand img{box-sizing:content-box; padding:20px; height:62px !important; transition:height .25s ease;}
+@media (min-width:380px){ header .brand img{height:78px !important;} }
 @media (min-width:481px){ header .brand img{height:88px !important;} }
-@media (min-width:961px){ header .brand img{height:70px !important;} }
+@media (min-width:961px){ header .brand{margin-right:-12px;} header .brand img{height:64px !important;} }
 @media (min-width:1180px){ header .brand img{height:88px !important;} }
-@media (min-width:1360px){ header .brand img{height:124px !important;} }
-header.pm-solid .brand img,header.menu-open .brand img{height:64px !important;}
+@media (min-width:1360px){ header .brand{margin-right:0;} header .brand img{height:124px !important;} }
+header.pm-solid .brand img,header.menu-open .brand img{height:62px !important;}
+/* Le contenu des bandeaux démarre toujours sous l'en-tête, même dans une fenêtre peu haute */
+body.pm-home .pm-hero .pm-hero-in,body.pm-inner .pm-hero .pm-hero-in{padding-top:160px !important;}
+body.pm-inner .page-hero,body.pm-inner .fiche-hero:not(.pm-cine){padding-top:145px !important;}
+@media (min-width:961px){
+  body.pm-home .pm-hero .pm-hero-in,body.pm-inner .pm-hero .pm-hero-in{padding-top:200px !important;}
+  body.pm-inner .page-hero,body.pm-inner .fiche-hero,body.pm-inner .fiche-hero:not(.pm-cine){padding-top:190px !important;}
+}
+/* Boutique : en-tête inchangé (logo 72 px, sans padding) */
+header:has(.brand img[src*="slp-store-logo"]) .nav-wrap{padding:16px 24px !important;}
+header:has(.brand img[src*="slp-store-logo"]) .brand{margin-right:0;}
+header:has(.brand img[src*="slp-store-logo"]) .brand img{padding:0; height:72px !important;}
+@media (min-width:961px){ header:has(.brand img[src*="slp-store-logo"]) .nav-wrap{padding:16px !important;} }
+@media (min-width:1180px){ header:has(.brand img[src*="slp-store-logo"]) .nav-wrap{padding:16px 28px !important;} }
