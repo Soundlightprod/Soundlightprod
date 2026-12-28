@@ -526,7 +526,6 @@
       <div class="row one">${f('lieu_adr', 'Adresse du lieu (n° et rue)')}</div>
       <div class="row">${f('lieu_cp', 'Code postal')}${f('lieu_ville', 'Ville')}</div>
       <div class="row">${s('cadre', 'Salle ou plein air', [['salle', 'Salle'], ['air', 'Plein air']])}${f('jauge', 'Jauge (personnes)')}</div>
-      <div class="row">${s('entree', 'Entrée du public', [['gratuit', 'Gratuite'], ['payant', 'Payante']])}${f('places', 'Prix des places (si payant)')}</div>
       <div class="row">${f('heure', 'Heure du spectacle', 'time')}${f('acces', 'Accès au lieu dès', 'time')}</div>
       ${t('Contact sur place le jour J', ['jour', 'Reprendre le contact'])}
       <div class="row">${f('j_nom', 'Nom')}${f('j_tel', 'Téléphone', 'tel')}</div></details>`;
