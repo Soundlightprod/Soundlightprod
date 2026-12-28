@@ -13,9 +13,9 @@ const F=()=>[
 ['Qui prend en charge quoi',[['voyages','Voyages et transport du matériel','w6','seg','slp',CH],['hotel','Hébergement','w4','seg','slp',CH],['nhotel','Chambres','w2','text'],['repas','Repas','w4','seg','org',CH],['nrepas','Personnes','w2','text'],['technique','Son et lumière','w6','seg','org',CH],['backline','Backline (instruments, amplis)','w6','seg','so',CH],['~','La SACEM, les autres droits, la taxe CNM et les autres taxes liés à la représentation sont toujours à la charge du client.']]],
 ['Annulation par le client',[['a1','Plus de 90 jours (%)','w2','num','30'],['a2','90 à 31 jours (%)','w2','num','50'],['a3','30 jours ou moins (%)','w2','num','100'],['#ann']]],
 ['Contacts et signature',[['csur','Contact du client le jour J','w3','text'],['ctel','Son téléphone','w3','text'],['cslp','Contact SLP le jour J','w3','text'],['ctslp','Son téléphone','w3','text','06 31 94 96 53'],['fait','Fait à','w3','text'],['fdate','Le','w3','date'],['plus','Conditions ajoutées à ce contrat','w6','area','','facultatif']]],
-['Licences SLP',[['lic2','Catégorie 2, n°','w3','text'],['lic3','Catégorie 3, n°','w3','text'],['~','À saisir une seule fois : elles servent à tous les contrats.']]]];
+['Licences SLP',[['lic2','Catégorie 2, n°','w3','text','','en cours d\'attribution'],['lic3','Catégorie 3, n°','w3','text','','en cours d\'attribution'],['~','Laisse vide tant que les numéros ne sont pas attribués : le contrat indique « en cours d\'attribution ». Ensuite, une seule saisie sert à tous les contrats.']]]];
 const REG=['lic2','lic3'],DEF={};F().forEach(g=>g[1].forEach(f=>{if(!/^[#~]/.test(f[0])&&!REG.includes(f[0]))DEF[f[0]]=f[4]||''}));
-const OBL={spectacle:'spectacle',ht:'tarif',client:'client',adresse:'adresse du client',siret:'SIRET du client',rep:'signataire',qualite:'qualité du signataire',date:'date',heure:'heure',lieu_ville:'lieu',artiste:'spectacle dans l\'agenda',lic2:'licence 2',lic3:'licence 3'};
+const OBL={spectacle:'spectacle',ht:'tarif',client:'client',adresse:'adresse du client',siret:'SIRET du client',rep:'signataire',qualite:'qualité du signataire',date:'date',heure:'heure',lieu_ville:'lieu',artiste:'spectacle dans l\'agenda'};
 let s={...DEF},reg={lic2:'',lic3:''},cur=null,modif=false,regModif=false,fini=null;
 async function api(p,o={}){const r=await fetch('/api/admin/crm'+p,{method:o.method||'GET',headers:{Authorization:'Bearer '+token,...(o.body?{'Content-Type':'application/json'}:{})},body:o.body?JSON.stringify(o.body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Erreur '+r.status);return j}
 const fr=d=>d?d.split('-').reverse().join('/'):'';
@@ -27,6 +27,7 @@ const hr=v=>v.replace(/^0/,'').replace(':',NB+'h'+NB);
 function calc(d){const ht=num(d.ht);if(ht===null)return null;const c=Math.round(ht*100),t=Math.round(c*(num(d.tva)||0)/100),tt=c+t,ac=Math.round(tt*(num(d.acompte)||0)/100);return{ht:c/100,tva:t/100,ttc:tt/100,ac:ac/100,solde:(tt-ac)/100}}
 // Champ vide : \u0001libellé\u0002, surligné à l'écran et pointillé dans les fichiers
 const V=(v,l)=>v&&String(v).trim()?String(v).trim():'\u0001'+l+'\u0002';
+const licence=v=>{v=v.trim();return!v?'en cours d\'attribution':/\d/.test(v)?'n° '+v.replace(/^n°\s*/i,''):v};
 function contrat(d){
  const c=calc(d),pub=d.type=='public',B=[],h=t=>B.push({h:t}),p=t=>B.push({p:t}),ul=a=>B.push({ul:a}),t=(w,head,rows)=>B.push({t:{w,head,rows}});
  const ou=[d.lieu_nom,d.lieu_adr,[d.lieu_cp,d.lieu_ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -39,7 +40,7 @@ function contrat(d){
  ['Siège','173 rue de Courcelles, 75017 Paris',V(d.adresse,'adresse')],
  ['Immatriculation','RCS Paris 130 415 045, SIRET 130 415 045 00017, APE 9001Z',[d.immat,d.siret&&'SIRET '+d.siret].filter(Boolean).join(', ')||V('','SIRET')],
  ['TVA','FR12130415045','Selon son régime'],
- ['Licence de spectacles','Catégorie 2 : n° '+V(reg.lic2,'licence 2')+' ; catégorie 3 : n° '+V(reg.lic3,'licence 3'),d.licorg||'Non soumis'],
+ ['Licence de spectacles',reg.lic2.trim()||reg.lic3.trim()?'Catégorie 2 : '+licence(reg.lic2)+' ; catégorie 3 : '+licence(reg.lic3):'Catégories 2 et 3 : '+licence(''),d.licorg||'Non soumis'],
  ['Représenté par','Son gérant',V(d.rep,'signataire')+', '+V(d.qualite,'qualité')+(d.decision?', en vertu de la délibération ou décision du '+d.decision:'')],
  ['Contact','06 31 94 96 53, contact@soundlightprod.fr',[d.tel,d.email].filter(Boolean).join(', ')||V('','téléphone, email')]]);
  p('Ci-après « le Producteur » et « l\'Organisateur ».');
@@ -192,9 +193,27 @@ function sources(d){const L=LAB(),o=[];
   const nb=String(v.choix||'').split(/\n/).filter(x=>x.trim()).length,moy=nb>1&&!ok.length&&!v.ajuste;
   o.push({p:v.statut=='acceptee'?1:3,offre_id:v.id,artiste:v.artiste,nom:ok.length?ok.map(x=>x.n).join(' + '):L[v.artiste]||v.objet,ht:moy?null:v.montant_ht,date:v.date_evenement,cond:v.complement,lib:'Proposition '+(v.ref||'')})}
  return o.sort((a,b)=>a.p-b.p)}
-function depuisFiche(d,src){const c=d.contact,n=[c.prenom,c.nom].filter(Boolean).join(' '),i=c.infos||{},sg=[i.sign_prenom,i.sign_nom].filter(Boolean).join(' '),siege=[i.siege_adr,[i.siege_cp,i.siege_ville].filter(Boolean).join(' ')].filter(Boolean).join(', '),plus={};
+// Mairie : le signataire est toujours le maire, jamais le contact. Ce qui manque sur la fiche est lu dans l'annuaire de l'État.
+const estMaire=q=>/\bmaire\b/i.test(q||'')&&!/adjoint|secr[ée]taire|direct/i.test(q);
+const estMairie=c=>!!window.crmEstMairie&&crmEstMairie(c.categorie,c.organisation);
+async function completeMairie(c){if(!estMairie(c))return;const i=c.infos={...c.infos};
+ if(!estMaire(i.sign_qualite)){i.sign_prenom=i.sign_nom='';i.sign_qualite='Maire'}
+ if(i.siret&&i.sign_nom&&(i.siege_adr||i.siege_cp))return;
+ const x=await crmTrouveMairie(c).catch(()=>null);if(!x)return;
+ if(!i.sign_nom&&x.sign_nom){i.sign_prenom=x.sign_prenom;i.sign_nom=x.sign_nom}
+ if(!i.siege_adr&&!i.siege_cp)for(const k of['siege_adr','siege_cp','siege_ville'])i[k]=x[k];
+ i.siret=i.siret||x.siret;i.forme=i.forme||'public'}
+// Brouillon déjà enregistré : reprend de la fiche ce qui y a été ajouté depuis, sans toucher à ce qui a été saisi dans le contrat
+function rafraichit(d){const c=d.contact,n=depuisFiche(d),m=estMairie(c),brut=[c.code_postal,c.ville].filter(Boolean).join(' '),fait=[];
+ const met=(k,l)=>{if(n[k]&&n[k]!=s[k]){s[k]=n[k];if(l&&!fait.includes(l))fait.push(l)}};
+ if(m&&!estMaire(s.qualite)){if(n.rep!=s.rep)fait.push('signataire');s.rep=n.rep;s.qualite=n.qualite}
+ if(!s.adresse.trim()||s.adresse==brut)met('adresse','adresse');
+ if(s.lieu_ville==(c.ville||'')&&s.lieu_cp==(c.code_postal||'')&&!s.lieu_adr){met('lieu_cp','lieu');met('lieu_ville','lieu')}
+ for(const[k,l]of[['siret','SIRET'],['immat','RCS ou RNA'],['rep','signataire'],['qualite','signataire'],['tel','téléphone'],['email','email'],['licorg','licence'],['decision','délibération'],['lieu_nom','lieu'],['lieu_adr','lieu'],['jauge','jauge'],['heure','heure'],['acces','accès']])if(!String(s[k]||'').trim())met(k,l);
+ return fait}
+function depuisFiche(d,src){const c=d.contact,m=estMairie(c),meme=(a,b)=>String(a||'').trim().toLowerCase()==String(b||'').trim().toLowerCase(),n=[c.prenom,c.nom].filter(Boolean).join(' '),i=c.infos||{},sg=[i.sign_prenom,i.sign_nom].filter(Boolean).join(' '),ici=i.siege_cp&&(!c.ville||meme(c.ville,i.siege_ville)),siege=[String(i.siege_adr||'').replace(/\bRd(?= ?\d)/,'RD'),[i.siege_cp,i.siege_ville].filter(Boolean).join(' ')].filter(Boolean).join(', '),plus={};
  for(const k of['siret','immat','licorg','decision','lieu_nom','lieu_adr','cadre','entree','places','jauge','heure','acces'])if(i[k])plus[k]=i[k];
- return{...DEF,...plus,type:i.forme||(/mairie|commune|ville de|communaut/i.test([c.categorie,c.organisation].join(' '))?'public':'prive'),client:c.organisation||n,adresse:siege||[c.code_postal,c.ville].filter(Boolean).join(' '),rep:sg||n,qualite:i.sign_qualite||(sg?'':c.fonction)||'',tel:c.telephone||'',email:c.email||'',csur:i.j_nom||n,ctel:i.j_tel||(i.j_nom?'':c.telephone)||'',lieu_cp:i.lieu_cp||(i.lieu_ville?'':c.code_postal)||'',lieu_ville:i.lieu_ville||c.ville||'',
+ return{...DEF,...plus,type:i.forme||(/mairie|commune|ville de|communaut/i.test([c.categorie,c.organisation].join(' '))?'public':'prive'),client:c.organisation||n,adresse:siege||[c.code_postal,c.ville].filter(Boolean).join(' '),rep:sg||(m?'':n),qualite:i.sign_qualite||(m?'Maire':sg?'':c.fonction)||'',tel:c.telephone||'',email:c.email||'',csur:i.j_nom||n,ctel:i.j_tel||(i.j_nom?'':c.telephone)||'',lieu_cp:i.lieu_cp||(i.lieu_ville?'':ici?i.siege_cp:c.code_postal)||'',lieu_ville:i.lieu_ville||(ici&&i.siege_ville)||c.ville||'',
  spectacle:(src&&src.nom)||'',artiste:(src&&src.artiste)||'',ht:src&&src.ht!=null?String(src.ht).replace('.',','):'',date:(src&&src.date)||c.date_evenement||''}}
 const h5=v=>{const m=String(v||'').match(/^(\d{1,2})\s*[h:]\s*(\d{2})?/i);return m?m[1].padStart(2,'0')+':'+(m[2]||'00'):''};
 async function depuisRoute(){if(!s.artiste||!s.date)return false;const{route:r}=await api('/contrats-route?artiste='+encodeURIComponent(s.artiste)+'&date='+s.date).catch(()=>({}));if(!r)return false;
@@ -205,7 +224,8 @@ async function ouvre(contactId,contratId,quand){
  style();const d=await api('/contacts/'+contactId);reg=await api('/contrats-reglages');regModif=false;_logoUrl=await logo().catch(()=>'');fini=quand;
  const k=contratId&&(d.contrats||[]).find(x=>x.id==contratId),src=k?[]:sources(d);
  cur=k?{id:k.id,contact_id:contactId,statut:k.statut}:{contact_id:contactId,statut:'brouillon',devis_id:src[0]&&src[0].devis_id,offre_id:src[0]&&src[0].offre_id};
- s=k?{...DEF,...k.data}:depuisFiche(d,src[0]);const rt=k?false:await depuisRoute();modif=!k;
+ if(!k||k.statut=='brouillon')await completeMairie(d.contact);
+ s=k?{...DEF,...k.data}:depuisFiche(d,src[0]);const rt=k?false:await depuisRoute(),maj=k&&k.statut=='brouillon'?rafraichit(d):[];modif=!k||maj.length>0;
  document.getElementById('ctBox')?.remove();const b=document.createElement('div');b.id='ctBox';b.setAttribute('role','dialog');b.setAttribute('aria-label','Contrat de cession');
  b.innerHTML=`<div class="top"><h2>Contrat de cession</h2><label class="c"><select id="ct-statut" aria-label="Statut du contrat">${Object.entries(STAT).map(x=>`<option value="${x[0]}">${x[1][0]}</option>`).join('')}</select></label><button class="go" id="ct-ok">Enregistrer</button><button id="ct-pdf">PDF</button><button id="ct-word">Word</button><button id="ct-ferme">Fermer</button><p id="ct-etat" role="status"></p></div>
  <div class="deux"><form id="ct-form" autocomplete="off">${/particulier/i.test(d.contact.categorie||'')?'<p class="alerte">Ce contact est un particulier : ce modèle est prévu pour les mairies, associations et entreprises. Un particulier a des droits en plus (droit de la consommation).</p>':''}
@@ -214,7 +234,7 @@ async function ouvre(contactId,contratId,quand){
  <section id="ct-cote" aria-label="Aperçu du contrat"><p id="ct-manque"></p><article id="ct-papier"></article></section></div>
  <div class="bas"><button id="ct-v1" aria-pressed="true">Remplir</button><button id="ct-v2" aria-pressed="false">Voir le contrat</button></div>`;
  document.body.append(b);const cond=x=>$('cond').textContent=x&&x.cond?'Conditions notées sur la proposition : '+x.cond:'';cond(src[0]);
- $('statut').value=cur.statut;remplit();etat(k?(k.statut=='signe'?'Contrat signé : toute modification du contenu demande un avenant signé.':''):'Prérempli depuis la fiche'+(rt?' et la feuille de route':'')+'. Vérifie puis enregistre.');
+ $('statut').value=cur.statut;remplit();etat(k?(k.statut=='signe'?'Contrat signé : toute modification du contenu demande un avenant signé.':maj.length?'Repris de la fiche client : '+maj.join(', ')+'. Vérifie puis enregistre.':''):'Prérempli depuis la fiche'+(rt?' et la feuille de route':'')+'. Vérifie puis enregistre.');
  $('form').addEventListener('submit',e=>e.preventDefault());
  $('form').addEventListener('input',e=>{const t=e.target,n=(t.type=='radio'?t.name:t.id).slice(3);if(REG.includes(n)){reg[n]=t.value;regModif=true}else if(n in DEF){s[n]=t.value;if(n=='spectacle'){const a=Object.entries(LAB()).find(x=>x[1]==t.value);if(a){s.artiste=a[0];$('artiste').value=a[0]}}if(n=='artiste'&&!s.spectacle){s.spectacle=LAB()[t.value]||'';$('spectacle').value=s.spectacle}}else return;modif=true;dessine()});
  if($('src'))$('src').onchange=async e=>{const x=src[e.target.value],n=depuisFiche(d,x);cur.devis_id=x.devis_id;cur.offre_id=x.offre_id;for(const q of['spectacle','artiste','ht','date'])s[q]=n[q];await depuisRoute();cond(x);modif=true;remplit()};

@@ -533,6 +533,7 @@
   }
   window.crmCopie = (q) => {
     const v = (id) => ($(id) ? $(id).value.trim() : ''), met = (o) => Object.entries(o).forEach(([k, x]) => { if (x) $('ci_' + k).value = x; });
+    if (q === 'sign' && window.crmEstMairie(v('cf_categorie'), v('cf_organisation')) && !estMaire(v('cf_fonction'))) return window.crmMairie(); // mairie : c'est toujours le maire qui signe
     if (q === 'sign') met({ sign_prenom: v('cf_prenom'), sign_nom: v('cf_nom'), sign_qualite: v('cf_fonction') });
     if (q === 'lieu') met({ lieu_adr: v('ci_siege_adr'), lieu_cp: v('ci_siege_cp') || v('cf_code_postal'), lieu_ville: v('ci_siege_ville') || v('cf_ville') });
     if (q === 'jour') met({ j_nom: [v('cf_prenom'), v('cf_nom')].filter(Boolean).join(' '), j_tel: v('cf_telephone') });
@@ -544,7 +545,9 @@
   const PREF = /^(?:mairie|ville|commune|municipalite)\b(?: (?:de|d|du|des)\b)?\s*/;
   const cleVille = (t) => sansAcc(t).replace(PREF, '').replace(/^(?:le|la|les|l) /, '');
   const estMairie = (cat, org) => cat === 'Mairie' || (!cat && /^(?:mairie|municipalite|(?:ville|commune) (?:de|d|du|des)) /.test(sansAcc(org) + ' '));
-  const ABR = { rte: 'route', pl: 'place', av: 'avenue', bd: 'boulevard', che: 'chemin', all: 'allée', imp: 'impasse', sq: 'square', r: 'rue', hotel: 'hôtel', eglise: 'église', chateau: 'château', republique: 'république', liberation: 'libération', resistance: 'résistance', general: 'général', marechal: 'maréchal', ecole: 'école', ecoles: 'écoles', liberte: 'liberté', europe: 'Europe' };
+  window.crmEstMairie = (cat, org) => estMairie(cat, org) && !/^(?:communaute|agglomeration|metropole|syndicat)\b/.test(sansAcc(org));
+  const estMaire = (q) => /\bmaire\b/i.test(q || '') && !/adjoint|secr[ée]taire|direct/i.test(q);
+  const ABR = { rd: 'RD', rte: 'route', pl: 'place', av: 'avenue', bd: 'boulevard', che: 'chemin', all: 'allée', imp: 'impasse', sq: 'square', r: 'rue', hotel: 'hôtel', eglise: 'église', chateau: 'château', republique: 'république', liberation: 'libération', resistance: 'résistance', general: 'général', marechal: 'maréchal', ecole: 'école', ecoles: 'écoles', liberte: 'liberté', europe: 'Europe' };
   const casse = (t) => String(t || '').toLowerCase().split(/([\s'-]+)/).map((m, i) => { m = ABR[m] || m; return i && /^(?:de|du|des|d|la|le|les|l|et|en|sur|sous|au|aux|lès|lez)$/.test(m) ? m : m.charAt(0).toUpperCase() + m.slice(1); }).join('');
   async function annuaire(p) {
     const u = 'https://recherche-entreprises.api.gouv.fr/search?' + new URLSearchParams({ nature_juridique: '7210,7229', per_page: '25', page: '1', minimal: 'true', include: 'siege,complements', ...p });
@@ -579,6 +582,12 @@
     return { siege_adr: casse(String(s.adresse || '').replace(/\s*\b\d{5}\s+\D+(?:\d{1,2})?$/, '')), siege_cp: s.code_postal || '', siege_ville: casse(String(s.libelle_commune || '').replace(/ \d{1,2}$/, '')), siret: String(s.siret || '').replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4'),
       forme: 'public', sign_prenom: m ? m.prenoms || '' : '', sign_nom: m ? m.nom || '' : '', sign_qualite: m ? 'Maire' : '' };
   }
+  // Pour le contrat (admin-contrat.js) : la mairie de cette fiche, ou null si elle est introuvable ou s'il y a un doute
+  window.crmTrouveMairie = async (c) => {
+    const i = c.infos || {}, cp = String(c.code_postal || i.siege_cp || '').replace(/\D/g, '') || ((c.organisation || '').match(/\b(\d{5}|9[78]\d|\d{2})\b/) || [])[1] || '';
+    for (const n of [c.ville, i.siege_ville, c.organisation]) { if (!n) continue; const r = await chercheMairie(n, cp); if (r.l.length) return r.sur ? r.l[0] : null; }
+    return null;
+  };
   const G_MAIRIE = [['siege_adr', 'siege_cp', 'siege_ville'], ['siret'], ['forme'], ['sign_prenom', 'sign_nom', 'sign_qualite']];
   const egal = (a, b) => a.replace(/\W+/g, '').toLowerCase() === b.replace(/\W+/g, '').toLowerCase();
   // Remplit par groupes entiers, pour ne jamais mélanger deux adresses ou deux signataires
@@ -586,11 +595,11 @@
     const z = $('ciMairie'), diff = [];
     for (const g of G_MAIRIE) {
       if (!g.some((k) => x[k])) continue;
-      if (tout || !g.some((k) => $('ci_' + k).value.trim())) g.forEach((k) => { $('ci_' + k).value = x[k]; });
+      if (tout || !g.some((k) => $('ci_' + k).value.trim()) || (g[0] === 'sign_prenom' && !estMaire($('ci_sign_qualite').value))) g.forEach((k) => { $('ci_' + k).value = x[k]; });
       else if (g.some((k) => !egal($('ci_' + k).value, x[k]))) diff.push(g.map((k) => (k === 'forme' ? 'type Mairie, collectivité' : x[k])).filter(Boolean).join(' '));
     }
     [['cf_ville', x.siege_ville], ['cf_code_postal', x.siege_cp]].forEach(([id, v]) => { if ($(id) && !$(id).value.trim()) $(id).value = v; });
-    z.innerHTML = `✅ Mairie trouvée dans l'annuaire de l'État : ${ce(x.siege_ville)} (${ce(x.siege_cp)}). ${x.sign_nom ? 'Vérifie que le maire est bien le signataire' : "Le maire n'y figure pas : saisis le signataire"}, puis enregistre la fiche.${diff.length ? `<br>Tes cases déjà remplies sont conservées. L'annuaire indique : ${diff.map(ce).join(' ; ')}. <button type="button" class="period-btn" style="padding:4px 12px;font-size:.78rem">Prendre l'annuaire</button>` : ''}`;
+    z.innerHTML = `✅ Mairie trouvée dans l'annuaire de l'État : ${ce(x.siege_ville)} (${ce(x.siege_cp)}). ${x.sign_nom ? 'Le maire est mis comme signataire, vérifie son nom' : "Le maire n'y figure pas : saisis le signataire"}, puis enregistre la fiche.${diff.length ? `<br>Tes cases déjà remplies sont conservées. L'annuaire indique : ${diff.map(ce).join(' ; ')}. <button type="button" class="period-btn" style="padding:4px 12px;font-size:.78rem">Prendre l'annuaire</button>` : ''}`;
     const b = z.querySelector('button'); if (b) b.onclick = () => metMairie(x, true);
     $('ciTitre').textContent = 'mairie trouvée, à vérifier';
   }
@@ -868,7 +877,7 @@
     const refresh = async () => { const y = $('crmModal').scrollTop; await openDetail(id); $('crmModal').scrollTop = y; load(); };
     // Ville ou code postal corrigé dans le formulaire : la recherche repart toute seule tant que le SIRET est vide
     ['cf_ville', 'cf_code_postal'].forEach((id) => { if ($(id)) $(id).addEventListener('change', () => { if ($('ci_siret') && !$('ci_siret').value.trim() && estMairie($('cf_categorie').value, $('cf_organisation').value)) crmMairie(true); }); });
-    if ($('ciMairie') && estMairie(d.contact.categorie, d.contact.organisation) && !(d.contact.infos || {}).siret) crmMairie(true); // mairie sans SIRET : recherche dès l'ouverture
+    if ($('ciMairie') && estMairie(d.contact.categorie, d.contact.organisation) && (!(d.contact.infos || {}).siret || (window.crmEstMairie(d.contact.categorie, d.contact.organisation) && !estMaire(d.contact.infos.sign_qualite)))) crmMairie(true); // mairie sans SIRET ou sans maire : recherche dès l'ouverture
     if (window.slpContratBloc) slpContratBloc($('ctrBloc'), d, () => { refresh(); if (typeof loadActus === 'function') loadActus(); }, viewFile, () => api('/contacts/' + id, { method: 'PUT', body: readForm() })); // contrats de cession (admin-contrat.js)
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
     const saveFiche = async () => {
