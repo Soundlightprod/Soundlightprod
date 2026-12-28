@@ -119,7 +119,7 @@
   .conflict-msg{background:rgba(255,77,125,0.12); border:1px solid var(--pink); color:var(--pink); border-radius:10px; padding:10px 14px; font-size:0.84rem; margin-bottom:16px;}
 
   .gv-item{border-radius:5px; padding:2px 6px; font-size:0.64rem; font-weight:700; background:var(--amber); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  .gv-item.indisponible{background:var(--pink); color:#fff;}
+  .gv-item.indisponible{background:var(--pink); color:#fff; white-space:normal; overflow-wrap:anywhere;}
   .gv-item.option{background:transparent; border:1.5px dashed var(--amber); color:var(--amber);}
   .gv-item.indisponible.option{border-color:var(--pink); color:var(--pink);}
   .agenda-day.gv-clickable{cursor:pointer;}
@@ -4500,7 +4500,7 @@
       const clickAttr = concertEntry ? ` onclick="previewRoadmap(${concertEntry.source_actu_id})"` : '';
       html += `<div class="agenda-day${isToday ? ' today' : ''}${concertEntry ? ' gv-clickable' : ''}"${clickAttr}>
         <div class="agenda-daynum">${day}</div>
-        ${dayEntries.map(e => `<div class="gv-item${e.type === 'indisponible' ? ' indisponible' : ''}${e.status === 'option' ? ' option' : ''}" title="${escapeAttr(e.label || '')}${entryVenue(e) ? ' — ' + escapeAttr(entryVenue(e)) : ''}">${DISPO_TYPE_LABELS[e.type] || ''}${e.status === 'option' ? ' (option)' : ''}${e.venue_city ? ' ' + escapeAttr(e.venue_city) : ''}</div>`).join('')}
+        ${dayEntries.map(e => `<div class="gv-item${e.type === 'indisponible' ? ' indisponible' : ''}${e.status === 'option' ? ' option' : ''}" title="${escapeAttr(e.label || '')}${entryVenue(e) ? ' — ' + escapeAttr(entryVenue(e)) : ''}">${e.type === 'indisponible' && e.label ? escapeAttr(e.label).replace(/</g, '&lt;') : DISPO_TYPE_LABELS[e.type] || ''}${e.status === 'option' ? ' (option)' : ''}${e.venue_city ? ' ' + escapeAttr(e.venue_city) : ''}</div>`).join('')}
       </div>`;
     }
     grid.innerHTML = html;
