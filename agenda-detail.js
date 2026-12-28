@@ -79,7 +79,8 @@
     var infos = [[T.date, esc(quand)], [T.heure, esc(e.event_time)], [T.duree, esc(e.duration)], [T.lieu, lignes.length ? lignes.join('<br>') + plan : ''], [T.tarif, free ? '' : esc(e.ticket_price)]]
       .filter(function (l) { return l[1]; }).map(function (l) { return '<dt>' + l[0] + '</dt><dd>' + l[1] + '</dd>'; }).join('');
     // Ni lien ni gratuité, et tarif ou salle pas encore connus : on l'annonce clairement
-    var bientot = !free && !lien && !(e.ticket_price && e.venue_name);
+    var prive = /^[ée]v[ée]nement priv[ée]/i.test(e.text || ''); // pas de réservation à annoncer
+    var bientot = !prive && !free && !lien && !(e.ticket_price && e.venue_name);
     var page = opt.page(e);
     dlg.classList.toggle('has-poster', !!e.photo_url);
     dlg.innerHTML = '<button type="button" class="agd-close" aria-label="' + T.close + '">×</button><div class="agd-in">' +
