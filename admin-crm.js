@@ -12,7 +12,7 @@
   let stage = 'nouv', agOffres = [], agDevis = [], agMonth = '';
   // Une page par étape : chaque étape regroupe des catégories de la liste ; le contact passe d'une étape à l'autre quand tu avances
   const STAGES = [['nouv', '🆕 Nouvelles', ['nouv']], ['cours', '💬 Échange', ['cours']], ['prop', '📝 Proposition à faire / prête', ['oaf', 'opret']], ['propenv', '📨 Proposition envoyée', ['prop']],
-    ['nego', '🔥 Négociation', ['nego']], ['oacc', '🤝 Offres acceptées', ['oacc']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
+    ['nego', '🔥 Négociation', ['nego']], ['oacc', '🤝 Offres acceptées', ['oacc']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Offres confirmées', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
   const AG_STAGES = ['prop', 'propenv', 'nego', 'oacc', 'devis'];
   const $ = (id) => document.getElementById(id);
   const ce = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
