@@ -4,7 +4,7 @@
 const STATUTS = ["brouillon", "envoye", "signe"];
 const CLES = ["num", "spectacle", "artiste", "ht", "tva", "acompte", "type", "client", "adresse", "siret", "immat", "rep", "qualite", "decision", "tel", "email", "licorg",
   "date", "heure", "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "duree", "acces", "balances", "demontage", "artistes", "techs",
-  "voyages", "hotel", "nhotel", "repas", "nrepas", "technique", "backline", "a1", "a2", "a3", "csur", "ctel", "cslp", "ctslp", "fait", "fdate", "plus"];
+  "voyages", "hotel", "nhotel", "repas", "nrepas", "technique", "backline", "a1", "a2", "a3", "csur", "ctel", "cslp", "ctslp", "fait", "fdate", "signer", "plus"];
 
 const FACT = ["ac_num", "ac_date", "ac_paye", "ac_ttc", "so_num", "so_date", "so_paye", "service", "engagement"];
 
@@ -135,10 +135,16 @@ export async function handleContrats({ env, path, query, method, body, rep, crm 
   if (path === "/contrats-reglages") {
     if (method === "PUT") {
       const b = await body();
+      // Signature du gérant : gardée en base, servie seulement ici (mot de passe admin), jamais dans les fichiers du site
+      if (b.signature !== undefined) {
+        const g = String(b.signature || "");
+        if (g && (g.length > 200000 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(g))) return rep({ error: "Image de signature illisible ou trop lourde" }, 400);
+        await env.DB.prepare("INSERT INTO crm_reglages (k, v) VALUES ('signature', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(g).run();
+      }
       for (const k of ["lic2", "lic3"]) if (b[k] !== undefined) await env.DB.prepare("INSERT INTO crm_reglages (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, String(b[k] || "").trim().slice(0, 80)).run();
     }
-    const o = { lic2: "", lic3: "" };
-    for (const r of (await env.DB.prepare("SELECT k, v FROM crm_reglages WHERE k IN ('lic2','lic3')").all()).results || []) o[r.k] = r.v || "";
+    const o = { lic2: "", lic3: "", signature: "" };
+    for (const r of (await env.DB.prepare("SELECT k, v FROM crm_reglages WHERE k IN ('lic2','lic3','signature')").all()).results || []) o[r.k] = r.v || "";
     return rep(o);
   }
   // Valeurs déjà saisies dans la feuille de route : elles préremplissent le contrat
