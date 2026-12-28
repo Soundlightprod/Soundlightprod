@@ -71,8 +71,8 @@ function contrat(d){
  h('Article 5 – Prix et paiement');
  p('**5.1 Prix.** L\'Organisateur verse au Producteur le prix de cession de '+M('ttc','total TTC')+' TTC. Ce prix est forfaitaire et ne dépend pas des recettes. Les frais mis à la charge de l\'Organisateur s\'y ajoutent.');
  p('**5.2 Échéancier.**');const ac=num(d.acompte)||0;
- ul([].concat(ac?['Acompte de '+pc(d.acompte)+', soit '+M('ac','montant')+' TTC, à la signature du contrat'+(pub?', versé à titre d\'avance au sens du Code de la commande publique ;':' ;')]:[],[(ac?'Solde de ':'Totalité, soit ')+M('solde','montant')+' TTC, '+(pub?'après la représentation.':'au plus tard le jour de la représentation.')]));
- if(pub)p('Chaque versement se fait par mandat administratif, au plus tard 30 jours après réception de la facture déposée sur Chorus Pro. L\'Organisateur communique au Producteur, à la signature, le numéro d\'engagement et le code service.');
+ ul([].concat(ac?['Acompte de '+pc(d.acompte)+', soit '+M('ac','montant')+' TTC, à la signature du contrat'+(pub?', versé à titre d\'avance au sens du Code de la commande publique ;':' ;')]:[],[(ac?'Solde de ':'Totalité, soit ')+M('solde','montant')+' TTC, '+(pub?'sous 30 jours maximum après la représentation.':'au plus tard le jour de la représentation.')]));
+ if(pub)p((ac?'L\'acompte est réglé au plus tard 30 jours après réception de sa facture. ':'')+'Le Producteur dépose ses factures sur Chorus Pro, celle '+(ac?'du solde':'du prix')+' dès la représentation effectuée. Les paiements se font par mandat administratif. L\'Organisateur communique au Producteur, à la signature, le numéro d\'engagement et le code service.');
  p('**5.3 Mode de règlement.** Le paiement se fait par virement sur le compte du Producteur, dont le RIB est joint à la facture.');
  p('**5.4 Retard.** Tout retard entraîne de plein droit des intérêts, sans rappel préalable, au taux de la Banque centrale européenne majoré de '+(pub?'8':'10')+' points. Une indemnité forfaitaire de 40 € pour frais de recouvrement est également due.');
  h('Article 6 – Droits et taxes sur les spectacles');

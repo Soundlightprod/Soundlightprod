@@ -154,7 +154,7 @@
     #crmModal .crm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
     #crmModal .crm-sub{color:var(--muted);font-size:.8rem}
     #crmModal .crm-badge{display:inline-block;border-radius:100px;padding:2px 10px;font-size:.72rem;font-weight:700;background:rgba(139,92,246,.25);color:#d6c6ff;margin-right:4px}
-    #crmModal .crm-badge.client{background:rgba(47,155,255,.25);color:#b9dcff}
+    #crmModal .crm-badge.client{background:#22c55e;color:#04180b}
     #crmModal .crm-files{margin:4px 0;display:flex;flex-direction:column;gap:3px}
     #crmModal .crm-file a{color:var(--blue);text-decoration:underline;padding:4px 0;display:inline-block}
     #crmViewer{position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column}
@@ -858,7 +858,7 @@
     modal(`
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
         <div><h3 style="margin:0">${ce(nomAff(c))}</h3>
-          <span class="crm-badge ${c.statut === 'client' ? 'client signe' : ''}">${c.statut === 'client' ? 'Client' + (c.client_depuis ? ' depuis ' + fmtD(c.client_depuis) : '') + ((c.marque || 'slp') === 'digital' ? '' : ' · ' + etatClient({ ...c, ...compteurs(d) })) : c.statut === 'perdu' ? 'Perdu' + (c.perdu_raison ? ' : ' + ce(c.perdu_raison) : '') : ce(ETAPE_LBL[c.etape] || c.etape)}</span>
+          <span class="crm-badge ${c.statut === 'client' ? 'client' : ''}">${c.statut === 'client' ? 'Client' + (c.client_depuis ? ' depuis ' + fmtD(c.client_depuis) : '') + ((c.marque || 'slp') === 'digital' ? '' : ' · ' + etatClient({ ...c, ...compteurs(d) })) : c.statut === 'perdu' ? 'Perdu' + (c.perdu_raison ? ' : ' + ce(c.perdu_raison) : '') : ce(ETAPE_LBL[c.etape] || c.etape)}</span>
           ${c.brevo_le ? `<span class="crm-sub">exporté Brevo ${fmtD(c.brevo_le.slice(0, 10))}</span>` : ''}</div>
         <button class="period-btn" type="button" onclick="crmClose()">✕</button></div>
       <div class="crm-bar" style="margin-top:10px">
