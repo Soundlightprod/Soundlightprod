@@ -12,7 +12,7 @@
   let stage = 'nouv', agOffres = [], agDevis = [], agMonth = '';
   // Une page par étape : chaque étape regroupe des catégories de la liste ; le contact passe d'une étape à l'autre quand tu avances
   const STAGES = [['nouv', '🆕 Nouvelles', ['nouv']], ['cours', '💬 Échange', ['cours']], ['prop', '📝 Proposition à faire / prête', ['oaf', 'opret']], ['propenv', '📨 Proposition envoyée', ['prop']],
-    ['nego', '🔥 Négociation', ['nego']], ['oacc', '🤝 Offres acceptées', ['oacc']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Signés', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
+    ['nego', '🔥 Négociation', ['nego']], ['oacc', '🤝 Offres acceptées', ['oacc']], ['devis', '📄 Devis', ['daf', 'dpret', 'devis']], ['signe', '✅ Offres confirmées', ['signe']], ['refus', '❌ Refusés / perdus', ['refus', 'perdu']], ['tous', "Vue d'ensemble", null]];
   const AG_STAGES = ['prop', 'propenv', 'nego', 'oacc', 'devis'];
   const $ = (id) => document.getElementById(id);
   const ce = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,7 +154,7 @@
     #crmModal .crm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
     #crmModal .crm-sub{color:var(--muted);font-size:.8rem}
     #crmModal .crm-badge{display:inline-block;border-radius:100px;padding:2px 10px;font-size:.72rem;font-weight:700;background:rgba(139,92,246,.25);color:#d6c6ff;margin-right:4px}
-    #crmModal .crm-badge.client{background:rgba(47,155,255,.25);color:#b9dcff}
+    #crmModal .crm-badge.client{background:#22c55e;color:#04180b}
     #crmModal .crm-files{margin:4px 0;display:flex;flex-direction:column;gap:3px}
     #crmModal .crm-file a{color:var(--blue);text-decoration:underline;padding:4px 0;display:inline-block}
     #crmViewer{position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column}
@@ -200,6 +200,13 @@
   const isDaf = (c) => !!c.devis_a_faire && !c.pdf_devis_id && !c.devis_prets && c.statut !== 'perdu'; // devis déjà joint en PDF = envoyé, plus à faire
   const isOaf = (c) => !!c.offre_a_faire && !c.pdf_offre_id && !c.offres_pretes && c.statut !== 'perdu'; // proposition déjà jointe en PDF = envoyée, plus à faire
   const clsEtat = (c) => isDaf(c) || isOaf(c) ? ' daf' : isNouv(c) ? ' nouv' : c.statut === 'client' || (c.statut !== 'perdu' && c.offres_acceptees > 0) ? ' signe' : c.statut === 'prospect' && c.etape === 'devis' ? ' devis' : c.statut === 'prospect' && c.etape === 'negociation' ? ' nego' : c.statut === 'prospect' && c.etape === 'proposition' ? ' prop' : '';
+  // État du dossier d'un client : le plus avancé entre ce qui est choisi dans la fiche et ce que montrent les devis et contrats
+  const DOSSIER = [['confirmee', 'Offre confirmée', '✅'], ['devis', 'Devis envoyé', '📄'], ['contrat_envoye', 'Contrat envoyé', '📨'], ['contrat_signe', 'Contrat signé', '✅']];
+  const rangReel = (c) => c.signes ? 3 : c.contrats_envoyes ? 2 : c.devis_en_cours ? 1 : c.offres_acceptees > 0 ? 0 : -1;
+  const rangClient = (c) => Math.max(DOSSIER.findIndex((x) => x[0] === c.etape), rangReel(c));
+  const etatClient = (c) => { const x = DOSSIER[rangClient(c)]; return x ? x[2] + ' ' + x[1] : '✅ Client'; };
+  // Mêmes compteurs que la liste, calculés depuis une fiche ouverte
+  const compteurs = (d) => { const nb = (l, st) => (l || []).filter((x) => x.statut === st).length; return { signes: nb(d.devis, 'accepte') + nb(d.contrats, 'signe'), contrats_envoyes: nb(d.contrats, 'envoye'), devis_en_cours: nb(d.devis, 'envoye'), offres_acceptees: nb(d.offres, 'acceptee') }; };
   const isMarque = (c) => (c.marque || 'slp') === marque;
   const catOf = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_acceptees > 0 ? 'oacc' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
   const stageCats = () => (STAGES.find((x) => x[0] === stage) || [])[2];
@@ -339,7 +346,7 @@
       const sub = [ce(sousNom(c)), c.ville ? `<span class="vil">${ce(c.ville)}</span>` : '', ce(c.categorie)].filter(Boolean).join(' · ');
       return `<div class="crm-row${clsEtat(c)}" data-id="${c.id}">
         <div class="c-nom"><h4>${c.priorite ? '⭐ ' : ''}${ce(nomAff(c))}</h4><div class="crm-sub">${sub}</div>${c.prochaine_action ? `<div class="crm-sub">→ ${ce(c.prochaine_action)}</div>` : ''}</div>
-        <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut !== 'client' && c.statut !== 'perdu' && c.offres_acceptees > 0 ? '<span class="crm-badge signe">🤝 Offre acceptée</span>' : ''}${c.statut === 'client' ? '<span class="crm-badge signe">✅ Devis signé</span>' : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
+        <div class="c-etape">${isNouv(c) ? '<span class="crm-badge nouv">🆕 Nouvelle demande</span>' : ''}${c.statut !== 'client' && c.statut !== 'perdu' && c.offres_acceptees > 0 ? '<span class="crm-badge signe">🤝 Offre acceptée</span>' : ''}${c.statut === 'client' ? `<span class="crm-badge signe">${etatClient(c)}</span>` : c.statut === 'perdu' ? '<span class="crm-badge">Perdu</span>' : isNouv(c) ? '' : `<span class="crm-badge${c.etape === 'devis' ? ' devis' : c.etape === 'proposition' ? ' prop' : c.etape === 'negociation' ? ' nego' : ''}">${ce(ETAPE_LBL[c.etape] || c.etape)}</span>`}
           ${c.offre_envoyee_le ? `<span class="crm-sub">📨 offre envoyée le ${fmtD(c.offre_envoyee_le)}</span>` : ''}${late ? `<span class="crm-badge late">⏰ relance ${fmtD(c.date_relance)}</span>` : c.date_relance ? `<span class="crm-sub">relance ${fmtD(c.date_relance)}</span>` : ''}</div>
         <div class="c-last"><span class="crm-sub">📅 Premier contact : <b>${fmtD(origine(c).slice(0, 10))}</b></span>${d ? `<b>Dernier contact : ${fmtDT(q)}</b><span class="crm-sub">${ce(TL(d.t))}${ex ? ' · ' + ce(ex) : ''}</span>` : '<span class="crm-sub">Aucun échange noté</span>'}</div>
         <div class="c-money">${offLines(c)}${c.devis_en_cours ? `<span class="crm-badge prio money">Devis ${eur(c.devis_en_cours)} HT</span>` : ''}${c.devis_prets ? `<span class="crm-badge prio money">Devis ${c.devis_prets_ht ? eur(c.devis_prets_ht) + ' HT' : 'montant ?'} · prêt à envoyer</span>` : ''}</div>
@@ -355,7 +362,7 @@
     };
     // affichage par catégories (sauf la vue « À relancer », triée par date de relance)
     const catDe = (c) => isOaf(c) ? 'oaf' : isDaf(c) ? 'daf' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_pretes ? 'opret' : c.statut !== 'perdu' && c.statut !== 'client' && c.devis_prets ? 'dpret' : c.statut !== 'perdu' && c.statut !== 'client' && c.offres_acceptees > 0 ? 'oacc' : c.statut !== 'client' && c.refus_nb && !c.offres_en_cours && !c.devis_en_cours ? 'perdu' : c.statut === 'perdu' ? 'perdu' : c.statut === 'client' ? 'signe' : c.etape === 'nouveau' ? 'nouv' : c.etape === 'devis' ? 'devis' : c.etape === 'proposition' ? 'prop' : c.etape === 'negociation' ? 'nego' : 'cours';
-    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['oacc', '🤝 Offres acceptées : devis à faire'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Devis signé : clients'], ['perdu', '✖ Refusés / perdus (restent prospects : nouvelles offres possibles)']];
+    const CATS = [['oaf', '🔴 Offre commerciale à faire'], ['daf', '🔴 Devis à faire'], ['opret', '📬 Propositions commerciales prêtes à être envoyées'], ['dpret', '📬 Devis prêts à être envoyés'], ['oacc', '🤝 Offres acceptées : devis à faire'], ['nouv', '🆕 Nouvelles demandes'], ['nego', '🔥 Négociation : intéressés'], ['prop', '📨 PROPOSITION ENVOYÉE - À RELANCER'], ['devis', '📄 Devis envoyé'], ['cours', '💬 Contactés / échange en cours'], ['signe', '✅ Offres confirmées : clients'], ['perdu', '✖ Refusés / perdus (restent prospects : nouvelles offres possibles)']];
     const shown = rows.slice(0, 300);
     let html;
     if (vue === 'relance' && !enEtape) html = shown.map(rowHtml).join('');
@@ -634,7 +641,9 @@
       ${c.statut === 'prospect' || !c.id ? `<div class="row one"><div><label>Étape</label><select id="cf_etape">${opt(ETAPES, c.etape)}</select></div></div>` : ''}
       <label style="display:block;margin:4px 0"><input type="checkbox" id="cf_priorite" style="width:auto"${c.priorite ? ' checked' : ''}> ⭐ Prioritaire</label>
       <label style="display:block;margin:4px 0"><input type="checkbox" id="cf_no_mailing" style="width:auto"${c.no_mailing ? ' checked' : ''}> Ne pas inclure dans les mailings (désinscrit / refus)</label>`;
-    return `
+    const rr = rangReel(c), rc = rangClient(c);
+    const dossier = c.id && c.statut === 'client' && (c.marque || marque) !== 'digital' ? `<div class="row one"><div><label for="dDossier">État du dossier</label><select id="dDossier" data-avant="${rc}">${rc < 0 ? '<option value="">À préciser</option>' : ''}${DOSSIER.map((x, i) => `<option value="${x[0]}"${i === rc ? ' selected' : ''}${i < rr ? ' disabled' : ''}>${x[2]} ${x[1]}</option>`).join('')}</select></div></div>` : '';
+    return `${dossier}
       <div class="row one"><div><label>Organisation / société</label><input id="cf_organisation" value="${ce(c.organisation)}" placeholder="Mairie de…, Comité des fêtes de…"></div></div>
       <div class="row">${fld('prenom', 'Prénom', c.prenom)}${fld('nom', 'Nom', c.nom)}</div>
       <div class="row">${fld('telephone', 'Téléphone', c.telephone, 'tel')}${fld('email', 'Email', c.email, 'email')}</div>
@@ -849,7 +858,7 @@
     modal(`
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
         <div><h3 style="margin:0">${ce(nomAff(c))}</h3>
-          <span class="crm-badge ${c.statut === 'client' ? 'client' : ''}">${c.statut === 'client' ? 'Client' + (c.client_depuis ? ' depuis ' + fmtD(c.client_depuis) : '') : c.statut === 'perdu' ? 'Perdu' + (c.perdu_raison ? ' : ' + ce(c.perdu_raison) : '') : ce(ETAPE_LBL[c.etape] || c.etape)}</span>
+          <span class="crm-badge ${c.statut === 'client' ? 'client' : ''}">${c.statut === 'client' ? 'Client' + (c.client_depuis ? ' depuis ' + fmtD(c.client_depuis) : '') + ((c.marque || 'slp') === 'digital' ? '' : ' · ' + etatClient({ ...c, ...compteurs(d) })) : c.statut === 'perdu' ? 'Perdu' + (c.perdu_raison ? ' : ' + ce(c.perdu_raison) : '') : ce(ETAPE_LBL[c.etape] || c.etape)}</span>
           ${c.brevo_le ? `<span class="crm-sub">exporté Brevo ${fmtD(c.brevo_le.slice(0, 10))}</span>` : ''}</div>
         <button class="period-btn" type="button" onclick="crmClose()">✕</button></div>
       <div class="crm-bar" style="margin-top:10px">
@@ -857,7 +866,7 @@
         ${c.statut !== 'perdu' ? '<button class="period-btn" type="button" id="dPerdu">✖ Perdu</button>' : '<button class="period-btn" type="button" id="dProsp">↩ Remettre en prospect</button>'}
         ${c.telephone ? `<a class="period-btn" style="text-decoration:none" href="tel:${ce(c.telephone)}">📞</a>` : ''}${wa ? `<a class="period-btn" style="text-decoration:none" href="${ce(wa)}" target="_blank" rel="noopener">💬</a>` : ''}${c.email ? `<a class="period-btn" style="text-decoration:none" href="mailto:${ce(c.email)}">✉️</a>` : ''}
       </div>
-      <div class="crm-sec"><h4 style="margin:0 0 8px">Fiche</h4>${formHtml(c)}
+      <div class="crm-sec"><h4 style="margin:0 0 8px">Fiche</h4>${formHtml({ ...c, ...compteurs(d) })}
         <div class="crm-bar"><button class="period-btn" style="background:var(--amber);color:#1b1300" id="dSave" type="button">Enregistrer</button><span id="dMsg" class="vz-note"></span></div></div>
       <div class="crm-sec" id="oriSec" style="display:none"><h4 style="margin:0 0 8px">Origine de la demande</h4><div id="oriBox"></div></div>
       <div class="crm-sec"><h4 style="margin:0 0 8px">Suivi des échanges</h4>
@@ -879,6 +888,23 @@
     if ($('ciMairie') && estMairie(d.contact.categorie, d.contact.organisation) && (!(d.contact.infos || {}).siret || (window.crmEstMairie(d.contact.categorie, d.contact.organisation) && !estMaire(d.contact.infos.sign_qualite)))) crmMairie(true); // mairie sans SIRET ou sans maire : recherche dès l'ouverture
     if (window.slpContratBloc) slpContratBloc($('ctrBloc'), d, () => { refresh(); if (typeof loadActus === 'function') loadActus(); }, viewFile, () => api('/contacts/' + id, { method: 'PUT', body: readForm() })); // contrats de cession (admin-contrat.js)
     const docSubmit = {}; // enregistrement des formulaires « proposition » / « devis » du bas de la fiche (rempli plus bas)
+    // « État du dossier » changé : le contrat (ou le devis) de la fiche suit, pour que montants, agenda et liste disent la même chose
+    const majDossier = async () => {
+      const e = $('dDossier'); if (!e || !e.value) return '';
+      const v = e.value, rang = DOSSIER.findIndex((x) => x[0] === v); if (rang === +e.dataset.avant) return '';
+      let suivi = false; // vrai si un contrat ou un devis porte l'état : « nouveau » laisse alors l'affichage le suivre tout seul
+      const st = v === 'contrat_envoye' ? 'envoye' : v === 'contrat_signe' ? 'signe' : '';
+      if (st) {
+        const k = (d.contrats || []).filter((x) => x.statut !== 'signe');
+        if (k.length > 1) throw new Error('Il y a plusieurs contrats sur cette fiche : ouvre le bon et change son statut.');
+        if (st === 'signe' && !confirm(k.length ? "Contrat signé par le client ?\n\nLe montant compte dans les contrats signés et la date est ajoutée ou validée dans l'agenda SLP." : "Aucun contrat n'est enregistré sur cette fiche : seul l'état affiché change, le montant et l'agenda ne bougent pas. Continuer ?")) throw new Error('Rien enregistré : contrat non marqué signé.');
+        if (k.length) { suivi = true; if (k[0].statut !== st) await api('/contrats/' + k[0].id, { method: 'PUT', body: { statut: st } }); }
+      } else if (v === 'devis') {
+        const b = (d.devis || []).filter((x) => x.statut === 'brouillon');
+        if (b.length === 1) { suivi = true; await api('/devis/' + b[0].id, { method: 'PUT', body: { statut: 'envoye' } }); }
+      }
+      return suivi ? 'nouveau' : v;
+    };
     const saveFiche = async () => {
       const set = (t) => { $('dMsg').textContent = t; $('dMsg2').textContent = t; };
       try {
@@ -891,8 +917,11 @@
           const b = { type: $('jType').value, texte: txt }; if ($('jRel').value) b.date_relance = $('jRel').value; if ($('jWhen').value) b.date_echange = $('jWhen').value;
           await api('/contacts/' + id + '/journal', { method: 'POST', body: b });
         }
-        await api('/contacts/' + id, { method: 'PUT', body: readForm() }); set(txt || docSaved ? 'Enregistré ✓' + (docSaved ? ' (proposition / devis enregistré)' : '') + (txt ? ' (échange ajouté au suivi)' : '') : 'Enregistré ✓');
-        if (txt || docSaved) refresh(); else load();
+        const fiche = readForm(), etatDos = await majDossier();
+        if (etatDos) fiche.etape = etatDos;
+        await api('/contacts/' + id, { method: 'PUT', body: fiche }); set(txt || docSaved ? 'Enregistré ✓' + (docSaved ? ' (proposition / devis enregistré)' : '') + (txt ? ' (échange ajouté au suivi)' : '') : 'Enregistré ✓');
+        if (txt || docSaved || etatDos) refresh(); else load();
+        if (etatDos && typeof loadActus === 'function') loadActus();
       }
       catch (e) { set(e.message); }
     };

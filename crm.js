@@ -11,7 +11,8 @@ export const INFOS = ["forme", "siege_adr", "siege_cp", "siege_ville", "siret", 
   "lieu_nom", "lieu_adr", "lieu_cp", "lieu_ville", "cadre", "entree", "places", "jauge", "heure", "acces", "j_nom", "j_tel"];
 const lireInfos = (t) => { try { const o = JSON.parse(t); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
 const STATUTS = ["prospect", "client", "perdu"];
-const ETAPES = ["nouveau", "contacte", "echange", "proposition", "devis", "negociation"];
+// Les trois dernières ne servent qu'aux clients (« État du dossier ») ; « nouveau » chez un client = état déduit des devis et contrats
+const ETAPES = ["nouveau", "contacte", "echange", "proposition", "devis", "negociation", "confirmee", "contrat_envoye", "contrat_signe"];
 const OFFRE_STATUTS = ["brouillon", "envoyee", "acceptee", "refusee"];
 const MAX_FICHIER = 15 * 1024 * 1024;
 const DEVIS_STATUTS = ["brouillon", "envoye", "accepte", "refuse"];
@@ -397,6 +398,8 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
               (SELECT COALESCE(SUM(montant_ht),0) FROM crm_devis d WHERE d.contact_id = c.id AND d.statut = 'envoye') AS devis_en_cours,
               (SELECT COALESCE(ROUND(SUM(g.m), 2), 0) FROM (SELECT AVG(o.montant_ht) AS m FROM crm_offres o WHERE o.contact_id = c.id AND o.statut IN ('brouillon','envoyee') GROUP BY COALESCE(NULLIF(o.evenement,''), 'id' || o.id)) g) AS offres_en_cours,
               (SELECT COALESCE(SUM(montant_ht),0) FROM crm_offres o4 WHERE o4.contact_id = c.id AND o4.statut = 'acceptee') AS offres_acceptees,
+              (SELECT COUNT(*) FROM crm_devis s1 WHERE s1.contact_id = c.id AND s1.statut = 'accepte') + (SELECT COUNT(*) FROM crm_contrats s2 WHERE s2.contact_id = c.id AND s2.statut = 'signe') AS signes,
+              (SELECT COUNT(*) FROM crm_contrats s3 WHERE s3.contact_id = c.id AND s3.statut = 'envoye') AS contrats_envoyes,
               (SELECT json_group_array(json_object('e', o3.evenement, 'm', o3.montant_ht, 'c', o3.complement, 's', o3.statut)) FROM crm_offres o3 WHERE o3.contact_id = c.id AND o3.statut IN ('brouillon','envoyee','acceptee')) AS offres_json,
               (SELECT json_object('t', j.type, 'x', substr(COALESCE(j.texte,''), 1, 140), 'e', j.date_echange, 'c', j.cree_le) FROM crm_journal j WHERE j.contact_id = c.id AND j.type != 'note' ORDER BY COALESCE(j.date_echange, datetime(j.cree_le, '+1 hour')) DESC, j.id DESC LIMIT 1) AS dernier,
               (SELECT MIN(COALESCE(j.date_echange, datetime(j.cree_le, '+1 hour'))) FROM crm_journal j WHERE j.contact_id = c.id AND j.type != 'note') AS premier_echange,
@@ -571,7 +574,7 @@ export async function handleCrm(request, env, url, origin, json, cors, hooks) {
       const ouverts = (await env.DB.prepare("SELECT id FROM crm_devis WHERE contact_id = ? AND statut IN ('brouillon','envoye')").bind(id).all()).results || [];
       for (const d of ouverts) { await env.DB.prepare("UPDATE crm_devis SET statut = 'refuse' WHERE id = ?").bind(d.id).run(); await syncAgenda(env, hooks, d.id); }
     } else {
-      await env.DB.prepare("UPDATE crm_contacts SET statut = 'prospect', perdu_raison = NULL, maj_le = datetime('now') WHERE id = ?").bind(id).run();
+      await env.DB.prepare("UPDATE crm_contacts SET statut = 'prospect', etape = CASE WHEN etape IN ('confirmee','contrat_envoye','contrat_signe') THEN 'negociation' ELSE etape END, perdu_raison = NULL, maj_le = datetime('now') WHERE id = ?").bind(id).run();
       await logEvent(env, id, "statut", "Remis en prospect");
     }
     return json({ ok: true }, 200, origin);
