@@ -123,7 +123,8 @@ async function visuel(){const T=await tampon();if(s.signer!='oui')return{url:T,r
  const[a,g]=await Promise.all([image(T),image(reg.signature)]),W=1100,gw=630,gh=Math.min(330,gw*g.naturalHeight/g.naturalWidth),w=gh*g.naturalWidth/g.naturalHeight,c=document.createElement('canvas');
  c.width=W;c.height=Math.ceil(Math.max(467,348+gh));const x=c.getContext('2d');x.drawImage(a,0,0,W,467);x.drawImage(g,408,348,w,gh);return{url:c.toDataURL('image/png'),r:c.height/W}}
 // Paraphe SLP en bas de chaque page : la signature en petit, seulement si le contrat est signé
-const paraphe=async()=>s.signer=='oui'&&reg.signature?image(reg.signature):null;
+// Redessinée en PNG standard : pdfmake lit mal les PNG à palette
+const paraphe=async()=>{if(s.signer!='oui'||!reg.signature)return null;const i=await image(reg.signature),c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);return{src:c.toDataURL('image/png'),naturalWidth:c.width,naturalHeight:c.height}};
 // Aperçu : recalculé seulement quand le choix ou la signature change
 function majVisuel(){const k=s.signer+'|'+(reg.signature||'').length;if(k==_visK)return;_visK=k;visuel().catch(()=>tampon().then(url=>({url}))).then(v=>{if(k!=_visK)return;_vis=v.url;const e=document.querySelector('#ct-papier .tampon');if(e)e.src=_vis}).catch(()=>{})}
 // Image choisie : fond clair rendu transparent, recadrée sur le trait
