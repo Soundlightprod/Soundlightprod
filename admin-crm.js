@@ -527,7 +527,7 @@
       <div class="row">${f('lieu_cp', 'Code postal')}${f('lieu_ville', 'Ville')}</div>
       <div class="row">${s('cadre', 'Salle ou plein air', [['salle', 'Salle'], ['air', 'Plein air']])}${f('jauge', 'Jauge (personnes)')}</div>
       <div class="row">${f('heure', 'Heure du spectacle', 'time')}${f('acces', 'Accès au lieu dès', 'time')}</div>
-      ${t('Contact sur place le jour J', ['jour', 'Reprendre le contact'])}
+      ${t('Contact sur place le jour J (feuille de route)', ['jour', 'Reprendre le contact'])}
       <div class="row">${f('j_nom', 'Nom')}${f('j_tel', 'Téléphone', 'tel')}</div></details>`;
   }
   window.crmCopie = (q) => {
