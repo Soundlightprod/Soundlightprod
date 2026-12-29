@@ -957,6 +957,14 @@ function estRobotRepere(cf, vp) { return cf.city === "Taiyuan" && /china united 
 // (navigation réelle), elle est reclassée visiteur. Les visites sur mobile ne sont jamais touchées.
 const PAYS_CIBLES = ["FR", "BE", "CH", "LU", "MC", "CA", "RE", "GP", "MQ", "GF", "YT", "NC", "PF", "DE", "ES", "IT", "GB", "NL", "PT", "IE", "AT"];
 function estRobotEtranger(cf, vp) { return vp.device === "Ordinateur" && !vp.referrer && !!cf.country && !PAYS_CIBLES.includes(cf.country); }
+// Fiabilité du lieu (déduit de l'adresse IP). Même règle que lieuDouteux dans l'admin SLP et dans SuiviStats (public/sites.js).
+function lieuDouteux(network, device, postal, country) {
+  const n = String(network || "");
+  if (/cloudflare|akamai|fastly/i.test(n)) return "⚠️ lieu peu fiable (adresse masquée)";
+  if (/free mobile|orange mobile|lebara|lycamobile|cellular|wireless/i.test(n)) return "⚠️ lieu peu fiable (réseau mobile)";
+  if (/mobile|tablette/i.test(device || "") && !/free sas|freebox|dsl|ftt[hx]|broadband|residentiel|spacex|starlink|static ip/i.test(n)) return "⚠️ lieu peu fiable (réseau mobile possible)";
+  return (!country || country === "FR") && /^(75|13|69|31|06|44|34|67|33|59|35)000$/.test(postal || "") ? "≈ ville approximative" : "";
+}
 function visitProfile(request, body, cf) {
   const ua = request.headers.get("User-Agent") || "";
   const network = cf.asOrganization || null;
@@ -1551,6 +1559,16 @@ export default {
     // Validation Google Search Console (fichiers de vérification, servis tels quels sur .fr et .com)
     if (/^\/google[0-9a-f]{16}\.html$/.test(url.pathname)) {
       return new Response(`google-site-verification: ${url.pathname.slice(1)}`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    }
+
+    // /mes-visites : exclut cet appareil des statistiques. Le cookie est déposé par le serveur, car l'iPhone efface le localStorage
+    // après 7 jours ; /consent.js s'en sert pour rétablir slp_notrack. Même page sur les sites frères (cookie posé par leur fichier _headers).
+    if (/^\/mes-visites(\.html)?\/?$/.test(url.pathname) && request.method === "GET") {
+      const page = await env.ASSETS.fetch(new Request(new URL("/mes-visites", url.origin)));
+      const h = new Headers(page.headers);
+      h.append("Set-Cookie", "slp_notrack=1; Path=/; Max-Age=34560000; Secure; SameSite=Lax");
+      h.set("Cache-Control", "no-store"); h.set("X-Robots-Tag", "noindex, nofollow"); h.delete("ETag");
+      return new Response(page.body, { status: page.status, headers: h });
     }
 
     const domainRedirect = routeDomain(request, url);
@@ -2681,7 +2699,8 @@ export default {
             if (me && me.n === 1 && me.b === 0) {
               const SITE_NOMS = { slp: "SLP", bmb: "Book My Band", csa: "CS Animations", store: "Boutique", digital: "SLP Digital", jolibois: "Auberge Jolibois", noon: "NooN Coverband" };
               const lieu = [cf.city, cf.region].filter(Boolean).join(", ") || cf.country || "lieu inconnu";
-              const alerte = sendAdminPush(env, { visits: true, site, msg: { title: "Nouvelle visite · " + (SITE_NOMS[site] || site), body: lieu + " · " + artist_slug + (vp.device ? " · " + vp.device : ""), url: "/" } });
+              const doute = lieuDouteux(vp.network, vp.device, cf.postalCode, cf.country);
+              const alerte = sendAdminPush(env, { visits: true, site, msg: { title: "Nouvelle visite · " + (SITE_NOMS[site] || site), body: lieu + " · " + artist_slug + (vp.device ? " · " + vp.device : "") + (doute ? "\n" + doute : ""), url: "/" } });
               if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(alerte); else await alerte;
             }
           } catch (e) { /* ne bloque jamais l'enregistrement de la visite */ }
