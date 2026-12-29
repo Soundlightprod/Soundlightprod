@@ -48,7 +48,7 @@ jobs:
           if git diff --quiet _boutique/videos_youtube.json; then echo "Aucune nouvelle vidéo"; exit 0; fi
           # un push fait par ce workflow ne relance pas « Boutique — pages produit » : on régénère les fiches ici
           python3 _boutique/build.py || echo "Fiches non régénérées : elles le seront au prochain passage de « Boutique — pages produit »"
-          git add _boutique/videos_youtube.json produits boutique.html sitemap.xml sitemap-store.xml
+          git add _boutique/videos_youtube.json produits store-en boutique.html sitemap.xml sitemap-store.xml
           git commit -m "Boutique : nouvelles vidéos YouTube des produits"
-          git pull --rebase origin main
+          git pull --rebase --autostash origin main
           git push
