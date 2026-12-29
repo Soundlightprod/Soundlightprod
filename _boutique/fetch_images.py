@@ -56,5 +56,10 @@ if ali.exists():
                 fails += 1
         if files:
             index[slug] = files
+# Photos retouchées à la main (sans marque), déjà dans galerie-produits/ : slug -> chemins du site
+loc = pathlib.Path(__file__).parent / 'photos_locales.json'
+if loc.exists():
+    for slug, files in json.loads(loc.read_text(encoding='utf-8')).items():
+        index[slug] = [f for f in files if (ROOT / f.lstrip('/')).exists()]
 (OUT / 'index.json').write_text(json.dumps(index, indent=1), encoding='utf-8')
 print(sum(len(v) for v in index.values()), 'photos,', fails, 'échecs')

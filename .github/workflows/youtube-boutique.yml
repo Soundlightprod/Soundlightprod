@@ -30,6 +30,9 @@ jobs:
           yt = json.load(open('_boutique/videos_youtube.json')); src = json.load(open('_boutique/videos_fournisseur.json'))
           print('todo=' + str(len([s for s in src if s not in yt])))
           PY
+      - name: Installer ffmpeg (retrait de la marque)
+        if: steps.check.outputs.todo != '0'
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Mettre en ligne sur YouTube
         if: steps.check.outputs.todo != '0'
         env:
