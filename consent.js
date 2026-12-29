@@ -7,6 +7,11 @@
   if (window.__slpConsentLoaded) return; window.__slpConsentLoaded = true;
   var LS;
   try { LS = window.localStorage; LS.getItem('slp_consent'); } catch (e) { return; }
+  // Appareil exclu via /mes-visites : le cookie déposé par le serveur (400 jours) rétablit slp_notrack si le navigateur l'a effacé.
+  try {
+    if (/[?&]notrack=0/.test(location.search)) { document.cookie = 'slp_notrack=; Path=/; Max-Age=0; Secure; SameSite=Lax'; LS.removeItem('slp_notrack'); }
+    else if (/(?:^|; )slp_notrack=1(?:;|$)/.test(document.cookie)) LS.setItem('slp_notrack', '1');
+  } catch (e) {}
   // Navigateurs de l'admin ou de test : ni bandeau ni identifiant.
   try { if (LS.getItem('slp_admin_token') || LS.getItem('slp_notrack')) return; } catch (e) { return; }
 
