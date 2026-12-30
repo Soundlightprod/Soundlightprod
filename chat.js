@@ -17,7 +17,7 @@
   var T = {
     fr: {
       invite: 'Un membre de l’équipe SLP est en ligne : un vrai humain, ni robot ni IA 😉', inviteGo: 'Discuter maintenant',
-      open: 'Ouvrir le chat', close: 'Fermer', title: 'SLP', sub: 'Réponse sous 24 h', teaser: 'Une question ? Nous sommes à votre écoute.', call: 'Appeler', wa: 'WhatsApp', sending: 'Envoi en cours…', fail: 'Votre demande n’a pas pu être envoyée. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.', badTel: 'Merci de vérifier votre numéro de téléphone, qui semble incomplet.', badMail: 'Merci de vérifier votre adresse email, qui semble incomplète.',
+      open: 'Ouvrir le chat', close: 'Fermer', title: 'SLP', sub: 'Réponse sous 24 h', teaser: 'Une question ? Nous sommes à votre écoute.', call: 'Appeler', wa: 'WhatsApp', sending: 'Envoi en cours…', fail: 'Votre demande n’a pas pu être envoyée. Merci de réessayer, ou de nous appeler au +33 6 31 94 96 53.', badTel: 'Merci de vérifier votre numéro de téléphone, qui semble incomplet.', badMail: 'Merci de vérifier votre adresse email, qui semble incomplète.',
       mailAsk: 'Bonjour et bienvenue chez Sound Light Prod 👋 Un membre de l’équipe est en ligne. Nous vous demandons votre adresse email afin de pouvoir vous répondre plus facilement en cas de déconnexion. Quelle est-elle ?', mailPh: 'Votre adresse email', mailOk: 'Merci. Écrivez-nous maintenant votre message : un membre de l’équipe vous répond ici même.',
       direct: 'Bonjour et bienvenue chez Sound Light Prod 👋 Écrivez-nous votre message, un membre de l’équipe vous répond ici même. Pensez à nous laisser votre prénom et un numéro ou un email pour que nous puissions vous rappeler.',
       hello: 'Bonjour et bienvenue chez Sound Light Prod. Afin de vous répondre au mieux, merci de nous indiquer vos coordonnées et votre demande.',
@@ -30,7 +30,7 @@
       back: 'Bonjour, vous pouvez poursuivre notre échange ci-dessous.',
       sujet: 'Demande via le chat',
       m: 'Mail',
-      live: { send: 'Envoyer', online: 'Merci, votre message nous est bien parvenu. Nous vous répondons ici dans quelques instants. Si vous quittez la conversation avant notre réponse, nous vous recontacterons par téléphone ou par email.', ph: 'Écrivez votre message…', err: 'Votre message n’a pas pu être envoyé. Merci de réessayer, ou de nous appeler au 06 31 94 96 53.' }
+      live: { send: 'Envoyer', online: 'Merci, votre message nous est bien parvenu. Nous vous répondons ici dans quelques instants. Si vous quittez la conversation avant notre réponse, nous vous recontacterons par téléphone ou par email.', ph: 'Écrivez votre message…', err: 'Votre message n’a pas pu être envoyé. Merci de réessayer, ou de nous appeler au +33 6 31 94 96 53.' }
     },
     en: {
       invite: 'A member of the SLP team is online: a real human, no robot or AI 😉', inviteGo: 'Chat now',
