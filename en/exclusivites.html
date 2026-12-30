@@ -292,7 +292,12 @@
 @media (min-width:961px){body.pm-inner .page-hero.exclu-court{padding-top:176px !important}}
 @media (max-width:720px){body.pm-inner .page-hero.exclu-court{padding-top:132px !important;padding-bottom:18px !important}}
 body>section.exclu-liste .wrap{padding-top:18px !important}
-.exclu-liste h2.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.exclu-liste .cat-titre{display:flex;align-items:center;gap:18px;margin:44px 0 16px;font-size:clamp(1.35rem,2vw,1.8rem)}
+.exclu-liste .cat-titre::after{content:'';flex:1;height:1px;background:rgba(247,245,240,.14)}
+.exclu-liste .cat-titre.first{margin-top:0}
+@media (min-width:1001px){.exclu-liste .artists.n2{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.exclu-liste .artists.n2 .artist-media{aspect-ratio:21/9 !important}.exclu-liste .artists.n4{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.exclu-liste .artists.n4 .artist-media{aspect-ratio:21/9 !important}}
+@media (min-width:1200px){.exclu-liste .artists.n4{grid-template-columns:repeat(4,minmax(0,1fr)) !important}.exclu-liste .artists.n4 .artist-media{aspect-ratio:16/9 !important}}
+@media (max-width:720px){.exclu-liste .cat-titre{margin:32px 0 14px}}
 </style>
 <section class="page-hero pm-cinepage pm-has-slides exclu-court"><div class="pm-slides" aria-hidden="true"><div class="pm-slide on"><img src="/images/abba-photo-2-1200.webp" srcset="/images/abba-photo-2-480.webp 480w, /images/abba-photo-2-800.webp 800w, /images/abba-photo-2-1200.webp 1200w" sizes="100vw" width="1200" height="800" alt="Tribute ABBA – show photo" fetchpriority="high"></div><div class="pm-slide"><img src="/images/kool-photo-1-1200.webp" srcset="/images/kool-photo-1-480.webp 480w, /images/kool-photo-1-800.webp 800w, /images/kool-photo-1-1200.webp 1200w" sizes="100vw" width="1200" height="676" alt="" loading="lazy" decoding="async"></div><div class="pm-slide"><img src="/images/panache-photo-2-1200.webp" srcset="/images/panache-photo-2-480.webp 480w, /images/panache-photo-2-800.webp 800w, /images/panache-photo-2-1200.webp 1200w" sizes="100vw" width="1200" height="801" alt="Panache – show photo" style="object-position:50% 40%" loading="lazy" decoding="async"></div><div class="pm-slide"><img src="/images/fine-allies-photo-1-1200.webp" srcset="/images/fine-allies-photo-1-480.webp 480w, /images/fine-allies-photo-1-800.webp 800w, /images/fine-allies-photo-1-1200.webp 1200w" sizes="100vw" width="1200" height="798" alt="" loading="lazy" decoding="async"></div><div class="pm-slide"><img src="/images/matmatah-photo-9-1200.webp" srcset="/images/matmatah-photo-9-480.webp 480w, /images/matmatah-photo-9-800.webp 800w, /images/matmatah-photo-9-1200.webp 1200w" sizes="100vw" width="1200" height="675" alt="Tribute Matmatah – show photo" loading="lazy" decoding="async"></div></div><div class="pm-dots" aria-hidden="true"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
   <div class="hero-blocks" aria-hidden="true"><div class="hb hb1"></div><div class="hb hb2"></div></div>
@@ -308,8 +313,8 @@ body>section.exclu-liste .wrap{padding-top:18px !important}
 
 <section class="exclu-liste">
   <div class="wrap">
-    <h2 class="vh">Shows available exclusively through SLP</h2>
-    <div class="artists">
+    <h2 class="cat-titre first" id="tributes">Tributes</h2>
+    <div class="artists n6">
       <div class="artist">
         <div class="glow"></div>
         <a class="artist-media" href="tribute-abba" tabindex="-1" aria-hidden="true"><img class="ph" src="/abba-photo-1.jpg" srcset="/images/abba-photo-1-480.webp 480w, /images/abba-photo-1-800.webp 800w, /images/abba-photo-1-1200.webp 1200w" sizes="(max-width:700px) 100vw, 1100px" alt="Tribute ABBA" loading="lazy" style="object-position:center 45%;"></a>
@@ -363,6 +368,9 @@ body>section.exclu-liste .wrap{padding-top:18px !important}
           <div class="discover-row"><a href="tribute-france-gall" class="discover-btn" aria-label="Discover France Gall Tribute"><span>Discover</span><span class="discover-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></span></a></div>
         </div>
       </div>
+    </div>
+    <h2 class="cat-titre" id="groupes">Live bands</h2>
+    <div class="artists n4">
       <div class="artist">
         <div class="glow"></div>
         <a class="artist-media" href="alchimie" tabindex="-1" aria-hidden="true"><img class="ph" src="/alchimie-banniere.jpg" srcset="/images/alchimie-banniere-480.webp 480w, /images/alchimie-banniere-800.webp 800w, /images/alchimie-banniere-1200.webp 1200w" sizes="(max-width:700px) 100vw, 1100px" alt="Alchimie" loading="lazy" style="object-position:center;"><span class="pill">Pop / Rock</span></a>
@@ -399,6 +407,9 @@ body>section.exclu-liste .wrap{padding-top:18px !important}
           <div class="discover-row"><a href="cache-candy" class="discover-btn" aria-label="Discover Cache Candy"><span>Discover</span><span class="discover-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></span></a></div>
         </div>
       </div>
+    </div>
+    <h2 class="cat-titre" id="cabaret">Cabaret shows</h2>
+    <div class="artists n2">
       <div class="artist">
         <div class="glow"></div>
         <a class="artist-media" href="bim-bam-boom" tabindex="-1" aria-hidden="true"><img class="ph" src="/bim-bam-boom-photo.jpg" srcset="/images/bim-bam-boom-photo-480.webp 480w, /images/bim-bam-boom-photo-800.webp 800w" sizes="(max-width:700px) 100vw, 1100px" alt="Bim Bam Boom" loading="lazy" style="object-position:center 30%;"><span class="pill">Cabaret</span><img class="lg" src="/bim-bam-boom-logo.png" srcset="/images/bim-bam-boom-logo-480.webp 480w, /images/bim-bam-boom-logo-800.webp 800w" sizes="(max-width:700px) 100vw, 1100px" alt="" loading="lazy"></a>
@@ -417,6 +428,9 @@ body>section.exclu-liste .wrap{padding-top:18px !important}
           <div class="discover-row"><a href="panache" class="discover-btn" aria-label="Discover Panache"><span>Discover</span><span class="discover-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg></span></a></div>
         </div>
       </div>
+    </div>
+    <h2 class="cat-titre" id="concepts">Concepts</h2>
+    <div class="artists n3">
       <div class="artist">
         <div class="glow"></div>
         <a class="artist-media" href="karaoke-live" tabindex="-1" aria-hidden="true"><img class="ph" src="/images/karaoke-live-scene-1200.webp" srcset="/images/karaoke-live-scene-480.webp 480w, /images/karaoke-live-scene-800.webp 800w, /images/karaoke-live-scene-1200.webp 1200w" sizes="(max-width:700px) 100vw, 600px" alt="Live karaoke with a band on stage" loading="lazy" style="object-position:50% 40%"></a>
