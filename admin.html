@@ -4114,7 +4114,7 @@
       document.getElementById('socialStatsNote').innerHTML = (data.meta_configured
         ? 'Facebook et Instagram : relevé automatique chaque matin, portée et vues sur 28 jours.' + (e && e.cle ? ' Dernier relevé : ' + new Date(e.le).toLocaleString('fr-FR', { dateStyle:'short', timeStyle:'short' }) + '.' : ' Appuie sur « Actualiser » pour le premier relevé.')
         : 'Abonnés Facebook et Instagram : repris de ton appli de publications. Portée, vues et publicités : la clé Meta reste à ajouter.')
-        + ' TikTok : relevé automatique chaque soir vers 20 h 45 quand ton PC est allumé avec Chrome ouvert (chiffres sur 7 jours) ; tu peux aussi le saisir ci-dessous (✎).' + (err.length ? '<br>⚠ ' + err.map(x => snEsc(x)).join('<br>⚠ ') : '');
+        + ' TikTok : relevé automatique chaque soir après 21 h par SLP Atelier, même PC éteint (vues sur 7 jours après une semaine de relevés) ; tu peux aussi le saisir ci-dessous (✎).' + (err.length ? '<br>⚠ ' + err.map(x => snEsc(x)).join('<br>⚠ ') : '');
     } catch(e){ const z = document.getElementById('socialStatsNote'); if (z) z.textContent = 'Chargement impossible, réessaie avec « Actualiser ».'; }
   }
   async function refreshSocialStats(){
