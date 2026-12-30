@@ -495,6 +495,7 @@
     <button class="tab-btn" id="tabBtn-crm" onclick="switchTab('crm')">13. 👥 Liste des contacts</button>
     <button class="tab-btn" id="tabBtn-crmprop" onclick="switchTab('crmprop')">📨 Propositions &amp; dates</button>
     <button class="tab-btn" id="tabBtn-crmcontrats" onclick="switchTab('crmcontrats')">📝 Contrats</button>
+    <button class="tab-btn" id="tabBtn-com" onclick="switchTab('com')">📣 Communication</button>
     <button class="tab-btn" id="tabBtn-famille" onclick="switchTab('famille')">14. 👨‍👩‍👧 PERSO-Famille</button>
   </div>
 
@@ -1242,6 +1243,7 @@
   <div class="tab-content" id="tab-crm"></div>
   <div class="tab-content" id="tab-crmprop"></div>
   <div class="tab-content" id="tab-crmcontrats"></div>
+  <div class="tab-content" id="tab-com"></div>
 
   <div class="tab-content" id="tab-supernova">
     <h2>Supernova</h2>
@@ -2149,6 +2151,7 @@
     { id:'groupes',  sec:'Activité',         ico:'🎸', nom:'Groupes',             c:'var(--blue)',   tabs:['overview','groupview','supernova','bambino','bonneidee','heritage'] },
     { id:'crm',      sec:'Commercial',       ico:'👥', nom:'Prospects & clients', c:'var(--pink)',   tabs:['crm','crmprop','crmcontrats','chat'] },
     { id:'clients',  sec:'Commercial',       ico:'📦', nom:'Commandes',    c:'var(--pink)',   tabs:['orders'] },
+    { id:'com',      sec:'Commercial',       ico:'📣', nom:'Communication',       c:'var(--amber)',  tabs:['com'] },
     { id:'stats',    sec:'Suivi',            ico:'📊', nom:'Stats & visites',     c:'var(--amber)',  tabs:['visits'] },
     { id:'famille',  sec:'Perso & réglages', ico:'👨‍👩‍👧', nom:'PERSO-Famille',       c:'var(--pink)',   tabs:['famille'] },
     { id:'reglages', sec:'Perso & réglages', ico:'⚙️', nom:'Réglages',            c:'var(--violet)', tabs:['access','devices'] }
@@ -2211,6 +2214,7 @@
     if (name === 'crm' && window.crmOpen) crmOpen();
     if (name === 'crmprop' && window.crmPropOpen) crmPropOpen();
     if (name === 'crmcontrats' && window.slpContratsListe) slpContratsListe();
+    if (name === 'com' && window.comOpen) comOpen();
     if (name === 'supernova') { snEmbed(); snLoad(); }
     if (name === 'bambino') bbEmbed();
     if (name === 'bonneidee') biEmbed();
@@ -4677,6 +4681,7 @@
 </script>
 <script src="admin-contrat.js?v=11"></script>
 <script src="admin-crm.js?v=44"></script>
+<script src="admin-com.js?v=1"></script>
 
 </body>
 </html>

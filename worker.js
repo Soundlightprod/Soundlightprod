@@ -1,6 +1,7 @@
 import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
 import { releveMeta, reprendAbonnes, preparePubCouts } from "./meta-stats.js";
 import { handleRetractation, retryRetractations } from "./retractation.js";
+import { handleCommunication } from "./communication.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -3076,6 +3077,11 @@ export default {
       // Toute route non gérée : si ce n'est pas un appel /api/*, on sert le fichier statique
       // correspondant (site + admin). C'est indispensable avec run_worker_first: true — sans ça,
       // le Worker intercepte TOUTES les requêtes, y compris les pages du site, avant les assets.
+      // /api/admin/communication — onglet Communication, partagé avec l'appli de communication (admin)
+      if (url.pathname === "/api/admin/communication" || url.pathname.startsWith("/api/admin/communication/")) {
+        if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
+        return handleCommunication(request, env, url, (d, s = 200) => json(d, s, origin));
+      }
       // GET /api/admin/social-stats — historique abonnés / portée / vues par réseau (admin)
       if (url.pathname === "/api/admin/social-stats" && request.method === "GET") {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
