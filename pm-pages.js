@@ -95,3 +95,34 @@
   var go=function(){[].slice.call(d.querySelectorAll('iframe[src*="youtube.com/embed/"],iframe[src*="youtube-nocookie.com/embed/"]')).forEach(setup)};
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',go);else go();
 })();
+
+/* SLP — vidéos YouTube : jamais de sous-titres automatiques (YouTube les affiche quand la lecture démarre sans le son). */
+(function(){
+  var d=document,re=/^https:\/\/www\.youtube(-nocookie)?\.com$/;
+  var send=function(f,o){try{f.contentWindow.postMessage(JSON.stringify(o),'*')}catch(e){}};
+  var off=function(f){
+    ['captions','cc'].forEach(function(m){
+      send(f,{event:'command',func:'setOption',args:[m,'track',{}]});
+      send(f,{event:'command',func:'unloadModule',args:[m]});
+    });
+  };
+  var frames=function(){return [].slice.call(d.querySelectorAll('iframe[src*="youtube.com/embed/"],iframe[src*="youtube-nocookie.com/embed/"]'))};
+  var burst=function(f){[0,300,900,1800,3500,6000].forEach(function(t){setTimeout(function(){off(f)},t)})};
+  d.addEventListener('load',function(e){
+    var f=e.target;if(!f||f.tagName!=='IFRAME'||!/youtube(-nocookie)?\.com\/embed\//.test(f.src))return;
+    send(f,{event:'listening',id:1,channel:'widget'});burst(f);
+  },true);
+  addEventListener('message',function(e){
+    if(!re.test(e.origin))return;
+    var m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(x){return}
+    if(!m)return;
+    var i=m.info,st=i&&typeof i==='object'?i.playerState:(m.event==='onStateChange'?i:null);
+    var mu=i&&typeof i==='object'&&typeof i.muted==='boolean'?i.muted:null;
+    frames().forEach(function(f){
+      if(f.contentWindow!==e.source)return;
+      if((st===1&&f._slpSt!==1)||(mu!==null&&f._slpMu!==mu)||m.event==='onApiChange')burst(f);
+      if(typeof st==='number')f._slpSt=st;
+      if(mu!==null)f._slpMu=mu;
+    });
+  });
+})();
