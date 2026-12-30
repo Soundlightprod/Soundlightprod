@@ -1531,7 +1531,7 @@ async function antiSpam(request, env, body, texts, kind, needCaptcha) {
   const dt = Number(body && body.dt);
   if (!Number.isFinite(dt) || dt < 3000) {
     console.log("antispam: trop rapide ou sans délai", kind, Number.isFinite(dt) ? dt : "absent");
-    return "Envoi trop rapide ou page trop ancienne : rechargez la page puis réessayez, ou appelez-nous au 06 31 94 96 53.";
+    return "Envoi trop rapide ou page trop ancienne : rechargez la page puis réessayez, ou appelez-nous au +33 6 31 94 96 53.";
   }
   if ((texts || []).some(containsLink)) {
     console.log("antispam: lien refusé", kind);
@@ -1543,7 +1543,7 @@ async function antiSpam(request, env, body, texts, kind, needCaptcha) {
   }
   if (!(await verifyTurnstile(env, body && body.cf_token, request.headers.get("CF-Connecting-IP") || ""))) {
     console.log("antispam: turnstile refusé", kind);
-    return "La vérification anti-robot a échoué : rechargez la page puis réessayez, ou appelez-nous au 06 31 94 96 53.";
+    return "La vérification anti-robot a échoué : rechargez la page puis réessayez, ou appelez-nous au +33 6 31 94 96 53.";
   }
   return "";
 }
@@ -2274,7 +2274,7 @@ export default {
             const ipHash = ipRaw ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ipRaw + "slp")))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("") : null;
             if (ipHash) {
               const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_threads WHERE ip_hash = ? AND created_at >= datetime('now', '-1 hour')").bind(ipHash).first();
-              if (r && r.n >= 6) return json({ ok: false, error: "Nous ne pouvons pas ouvrir de nouvelle conversation pour le moment. Merci de nous appeler au 06 31 94 96 53." }, 429, origin);
+              if (r && r.n >= 6) return json({ ok: false, error: "Nous ne pouvons pas ouvrir de nouvelle conversation pour le moment. Merci de nous appeler au +33 6 31 94 96 53." }, 429, origin);
             }
             token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
             await env.DB.prepare("INSERT INTO chat_threads (token, name, contact, page, lang, city, ip_hash, site, created_at, last_visitor_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
@@ -2282,7 +2282,7 @@ export default {
             th = await env.DB.prepare("SELECT * FROM chat_threads WHERE token = ?").bind(token).first();
           } else {
             const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE thread_id = ? AND sender = 'visitor' AND created_at >= datetime('now', '-10 minutes')").bind(th.id).first();
-            if (r && r.n >= 20) return json({ ok: false, error: "Merci de patienter quelques minutes avant d’envoyer un nouveau message, ou appelez-nous au 06 31 94 96 53." }, 429, origin);
+            if (r && r.n >= 20) return json({ ok: false, error: "Merci de patienter quelques minutes avant d’envoyer un nouveau message, ou appelez-nous au +33 6 31 94 96 53." }, 429, origin);
           }
           if (th.status === "closed") await env.DB.prepare("UPDATE chat_threads SET status = 'open' WHERE id = ?").bind(th.id).run();
           const nm = t(body.name, 80), ct = t(body.contact, 120);
@@ -2507,7 +2507,7 @@ export default {
         const ipHash = ipRaw ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ipRaw + "slp")))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("") : null;
         if (ipHash) {
           const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM contact_requests WHERE ip_hash = ? AND cree_le >= datetime('now', '-1 hour')").bind(ipHash).first();
-          if (r && r.n >= 3) return json({ ok: false, error: "Trop d'envois d'un coup : appelez-nous au 06 31 94 96 53." }, 429, origin);
+          if (r && r.n >= 3) return json({ ok: false, error: "Trop d'envois d'un coup : appelez-nous au +33 6 31 94 96 53." }, 429, origin);
         }
         // Demande laissée dans le chat dans une autre langue : la traduction française est ajoutée au message
         if (d.page.startsWith("chat:") && d.lang !== "fr") {

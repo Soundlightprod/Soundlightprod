@@ -414,7 +414,7 @@ window.__DEVIS = {"artists": {"tribute-abba": "Tribute ABBA", "tribute-calogero"
 
   function failNet() {
     msg.className = 'form-msg err'; msg.textContent = S.fail_net + ' ';
-    var a = document.createElement('a'); a.href = 'tel:+33631949653'; a.setAttribute('data-contact', 'appel'); a.textContent = '06 31 94 96 53';
+    var a = document.createElement('a'); a.href = 'tel:+33631949653'; a.setAttribute('data-contact', 'appel'); a.textContent = '+33 6 31 94 96 53';
     var b = document.createElement('a'); b.href = 'mailto:contact@soundlightprod.fr'; b.setAttribute('data-contact', 'mail'); b.textContent = 'contact@soundlightprod.fr';
     msg.append(a, ' ' + S.fail_or + ' ', b, '.');
   }
@@ -455,7 +455,7 @@ window.__DEVIS = {"artists": {"tribute-abba": "Tribute ABBA", "tribute-calogero"
         if (j.reference) { var rf = document.createElement('p'); var sp = document.createElement('span'); sp.className = 'ref'; sp.textContent = S.ref + ' ' + j.reference; rf.append(sp); box.append(rf); }
         var p1 = document.createElement('p'); p1.textContent = S.next + (d.telephone ? ' ' + S.phone_back : '');
         var p2 = document.createElement('p'); p2.style.marginTop = '14px'; p2.append(S.rush + ' ');
-        var a = document.createElement('a'); a.href = 'tel:+33631949653'; a.setAttribute('data-contact', 'appel'); a.style.color = 'var(--amber)'; a.textContent = '06 31 94 96 53'; p2.append(a);
+        var a = document.createElement('a'); a.href = 'tel:+33631949653'; a.setAttribute('data-contact', 'appel'); a.style.color = 'var(--amber)'; a.textContent = '+33 6 31 94 96 53'; p2.append(a);
         box.append(p1, p2); form.replaceChildren(box); box.focus();
       })
       .catch(function () { failNet(); if (window.slpAS) window.slpAS.captchaReset(); })

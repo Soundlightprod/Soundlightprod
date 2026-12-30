@@ -16,7 +16,7 @@ const F=()=>[
 ['Licences SLP',[['lic2','Catégorie 2, n°','w3','text','','en cours d\'attribution'],['lic3','Catégorie 3, n°','w3','text','','en cours d\'attribution'],['~','Laisse vide tant que les numéros ne sont pas attribués : le contrat indique « en cours d\'attribution ». Ensuite, une seule saisie sert à tous les contrats.']]]];
 const REG=['lic2','lic3'],DEF={};F().forEach(g=>g[1].forEach(f=>{if(!/^[#~]/.test(f[0])&&!REG.includes(f[0]))DEF[f[0]]=f[4]||''}));
 // Ni dans le contrat ni dans son formulaire : contacts du jour J (pour la feuille de route), téléphone et email du client (pour la facturation)
-Object.assign(DEF,{tel:'',email:'',csur:'',ctel:'',cslp:'',ctslp:'06 31 94 96 53'});
+Object.assign(DEF,{tel:'',email:'',csur:'',ctel:'',cslp:'',ctslp:'+33 6 31 94 96 53'});
 const OBL={spectacle:'spectacle',ht:'tarif',client:'client',adresse:'adresse du client',siret:'SIRET du client',rep:'signataire',qualite:'qualité du signataire',date:'date',heure:'heure',lieu_ville:'lieu',artiste:'spectacle dans l\'agenda'};
 let s={...DEF},reg={lic2:'',lic3:''},cur=null,modif=false,regModif=false,fini=null;
 async function api(p,o={}){const r=await fetch('/api/admin/crm'+p,{method:o.method||'GET',headers:{Authorization:'Bearer '+token,...(o.body?{'Content-Type':'application/json'}:{})},body:o.body?JSON.stringify(o.body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Erreur '+r.status);return j}
@@ -105,7 +105,7 @@ function contrat(d){
  B.push({sig:'Fait à '+V(d.fait,'lieu')+', le '+(d.fdate?jour(d.fdate):V('','date'))+', en deux exemplaires originaux ou par signature électronique.'});
  return B}
 // Pied de page SLP : à chaque page du PDF et du Word, en bas de l'aperçu
-const PIED=['SLP (marque Sound Light Prod), SARL au capital de 2 500 € · 173 rue de Courcelles, 75017 Paris','RCS Paris 130 415 045 · SIRET 130 415 045 00017 · TVA FR12130415045 · 06 31 94 96 53 · contact@soundlightprod.fr'];
+const PIED=['SLP (marque Sound Light Prod), SARL au capital de 2 500 € · 173 rue de Courcelles, 75017 Paris','RCS Paris 130 415 045 · SIRET 130 415 045 00017 · TVA FR12130415045 · +33 6 31 94 96 53 · contact@soundlightprod.fr'];
 const SIG=['**Pour le Producteur, SLP**\nLe gérant\n« Lu et approuvé », signature et cachet :','**Pour l\'Organisateur**\n« Lu et approuvé », signature et cachet :'];
 const runs=x=>{let b=false;return x.split('**').flatMap(q=>{const r=q?[{b,x:q}]:[];b=!b;return r})};
 const web=x=>runs(x).map(r=>{const e=esc(r.x).replace(/\u0001|&#1;/g,'<mark>').replace(/\u0002|&#2;/g,'</mark>').replace(/\n/g,'<br>');return r.b?`<b>${e}</b>`:e}).join('');
