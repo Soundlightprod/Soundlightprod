@@ -25,7 +25,7 @@ export async function planDuSite(rep, env) {
   return new Response(x, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" } });
 }
 
-// Bloc « renfort » validé dans SLP Atelier : argument principal et bouton de devis, juste sous le haut de la page
+// Bloc « renfort » validé dans SLP Atelier : argument principal et atouts, juste sous le haut de la page (le bouton de devis y est déjà)
 let cacheR = { t: 0, l: [] };
 export async function renfortDuSpectacle(chemin, env) {
   if (!env.ATELIER_DB) return "";
@@ -37,7 +37,7 @@ export async function renfortDuSpectacle(chemin, env) {
   }
   const x = cacheR.l.find((y) => y.p === chemin);
   if (!x) return "";
-  return `<section class="renfort"><style>.renfort{padding:36px 20px;background:rgba(255,255,255,.04);border-block:1px solid var(--line)}.renfort>div{max-width:920px;margin:auto}.renfort h2{margin:0 0 14px;font-size:clamp(1.5rem,3.4vw,2.2rem);line-height:1.15}.renfort ul{margin:0 0 18px;padding-left:20px;line-height:1.6}.renfort .rf{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}@media (max-width:760px){body:has(.ctabar) .renfort .rf{display:none}}</style><div><h2>${e(x.d.titre)}</h2><ul>${(x.d.points || []).map((t) => `<li>${e(t)}</li>`).join("")}</ul><p>${e(x.d.invite)}</p><div class="rf"><a class="btn btn-primary" href="/contact?artiste=${e(chemin.slice(1))}" data-contact="devis">Demander un devis gratuit</a><a class="btn btn-ghost" href="tel:+33631949653" data-contact="appel">Appeler</a></div></div></section>`;
+  return `<section class="renfort"><style>.renfort{padding:36px 20px;background:rgba(255,255,255,.04);border-block:1px solid var(--line)}.renfort>div{max-width:920px;margin:auto}.renfort h2{margin:0 0 14px;font-size:clamp(1.5rem,3.4vw,2.2rem);line-height:1.15}.renfort ul{margin:0 0 18px;padding-left:20px;line-height:1.6}</style><div><h2>${e(x.d.titre)}</h2><ul>${(x.d.points || []).map((t) => `<li>${e(t)}</li>`).join("")}</ul><p>${e(x.d.invite)}</p></div></section>`;
 }
 
 // /bio : lien permanent pour les bios Instagram et TikTok. Il mène toujours au spectacle mis en avant dans le plan en cours.
