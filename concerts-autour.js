@@ -16,6 +16,16 @@
   // Pas de statistiques si le visiteur a refusé la mesure d'audience ou si l'appareil est exclu
   function statsOk() { try { if (localStorage.getItem('slp_admin_token') || localStorage.getItem('slp_notrack')) return false; var c = JSON.parse(localStorage.getItem('slp_consent') || 'null'); return !(c && c.v === 'no'); } catch (e) { return false; } }
 
+  function distance(d) { return d < 5 ? T.near : T.km.replace('{n}', d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10); }
+  function nom(e) { return e.guest_name || NOMS[e.artist_slug] || e.artist_slug; }
+  function jour(e) { return new Date(e.event_date + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+  // Envoie la position arrondie à ~1 km, reçoit le nom de la commune
+  function commune(la, lo, suite) {
+    var sid = null; try { sid = sessionStorage.getItem('slp_visit_sid'); } catch (e) {}
+    fetch('/api/autour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat: Math.round(la * 100) / 100, lon: Math.round(lo * 100) / 100, session_id: sid, stats: statsOk() }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (r && r.commune) suite(r.commune); }).catch(function () {});
+  }
+
   // o : { liste, cartes (sélecteur), id(carte), corps (sélecteur), min (dates situées nécessaires), max (cartes montrées après le tri) }
   function installer(dates, o) {
     var liste = o.liste;
@@ -50,16 +60,14 @@
       remettre();
       ordre.slice().sort(function (x, y) { var p = dist[o.id(x)], q = dist[o.id(y)]; return (p == null ? 1e9 : p) - (q == null ? 1e9 : q); }).forEach(function (c, n) {
         var d = dist[o.id(c)]; liste.appendChild(c); c.hidden = !!o.max && (n >= o.max || d == null); if (d == null) return;
-        var k = document.createElement('p'); k.className = 'event-km'; k.textContent = d < 5 ? T.near : T.km.replace('{n}', d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
+        var k = document.createElement('p'); k.className = 'event-km'; k.textContent = distance(d);
         ((o.corps && c.querySelector(o.corps)) || c).appendChild(k);
       });
       if (o.max) liste.hidden = false;
       box.innerHTML = '<p class="agp-etat"></p><button type="button" class="agp-back"></button>';
       var etat = box.querySelector('.agp-etat'); etat.textContent = T.ok;
       box.querySelector('button').textContent = o.max ? T.hide : T.back; box.querySelector('button').onclick = function () { remettre(); depart(); };
-      var sid = null; try { sid = sessionStorage.getItem('slp_visit_sid'); } catch (e) {}
-      fetch('/api/autour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat: Math.round(la * 100) / 100, lon: Math.round(lo * 100) / 100, session_id: sid, stats: statsOk() }) })
-        .then(function (r) { return r.json(); }).then(function (r) { if (r && r.commune) etat.textContent = T.ok + ' ' + T.de + ' ' + r.commune; }).catch(function () {});
+      commune(la, lo, function (c) { etat.textContent = T.ok + ' ' + T.de + ' ' + c; });
     }
     depart();
     return true;
@@ -73,6 +81,8 @@
   if (!mobile) return;
   function idLien(c) { var m = /#date-(\d+)$/.exec(c.getAttribute('href') || ''); return m && m[1]; }
   function charger(suite) { fetch('/api/agenda-public').then(function (r) { return r.ok ? r.json() : []; }).then(function (d) { if (Array.isArray(d)) suite(d); }).catch(function () {}); }
+
+  window.SLPConcerts = { km: km, distance: distance, nom: nom, jour: jour, commune: commune, charger: charger }; // pour carte-concerts.js
 
   // Fiches des spectacles : tri de la liste de dates déjà affichée, dès qu'elle est remplie
   var fiche = document.getElementById('actus-list');
@@ -91,8 +101,7 @@
   if (zone) charger(function (d) {
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
     zone.innerHTML = '<div class="pm-wrap"><h2 class="pm-h2" style="font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:18px">' + T.titre + '</h2><div class="acp" hidden>' + d.map(function (e) {
-      var j = new Date(e.event_date + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      return '<a class="acp-c" href="agenda#date-' + Number(e.id) + '"><b>' + esc(e.guest_name || NOMS[e.artist_slug] || e.artist_slug) + '</b><span>' + esc(j) + '</span><span>' + esc([e.venue_name, e.venue_city].filter(Boolean).join(', ')) + '</span></a>';
+      return '<a class="acp-c" href="agenda#date-' + Number(e.id) + '"><b>' + esc(nom(e)) + '</b><span>' + esc(jour(e)) + '</span><span>' + esc([e.venue_name, e.venue_city].filter(Boolean).join(', ')) + '</span></a>';
     }).join('') + '</div><p class="acp-t"><a href="agenda">' + T.tout + '</a></p></div>';
     var css = document.createElement('style');
     css.textContent = '.acp{display:grid;gap:12px}.acp[hidden],.acp-c[hidden]{display:none}.acp-c{display:block;padding:16px 18px;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:#17142a;color:#f8f7f2;text-decoration:none}.acp-c b,.acp-c span{display:block}.acp-c b{font-size:1.08rem;margin-bottom:4px}.acp-c span{color:#a9a4bc;font-size:.94rem}.acp-t{margin-top:16px}.acp-t a{color:#f8f7f2;text-underline-offset:4px}.acp-c:focus-visible,.acp-t a:focus-visible{outline:2px solid #fbc608;outline-offset:3px}';
