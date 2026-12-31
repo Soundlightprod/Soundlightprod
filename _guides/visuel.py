@@ -7,6 +7,7 @@ R = pathlib.Path(__file__).resolve().parent.parent
 titre, points, sortie = sys.argv[1], sys.argv[2:-1], sys.argv[-1]
 assert 5 <= len(points) <= 8 and all(len(p) <= 45 for p in points) and len(titre) <= 60, "5 à 8 points de 45 caractères, titre de 60 maximum"
 e = html.escape
+titre = titre.replace(' :', '\u00a0:').replace(' ?', '\u00a0?')  # pas de ponctuation seule en début de ligne
 page = f"""<style>@font-face{{font-family:LS;src:url(fonts/league-spartan-latin-900-normal.woff2)}}*{{margin:0;box-sizing:border-box}}
 body{{width:1080px;height:1350px;background:radial-gradient(circle at 85% 0,#46205a,#0c0a14 62%);color:#f7f4ef;font-family:Inter,'Instrument Sans',Arial,sans-serif;padding:64px 70px;display:flex;flex-direction:column}}
 .l{{height:100px;align-self:flex-start}}h1{{font:900 74px/76px LS,Arial;margin:44px 0 40px;text-transform:uppercase;letter-spacing:-1px;text-wrap:balance}}
