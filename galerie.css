@@ -34,6 +34,7 @@
 .gv{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#07060c;color:#f7f5f0}
 .gv[hidden]{display:none}
 html.gv-open{overflow:hidden}
+html.gv-open #slpc-btn,html.gv-open #slpc-tip,html.gv-open #slpc-inv{display:none!important}
 .gv-top{display:flex;align-items:center;gap:14px;padding:14px clamp(14px,2.4vw,32px)}
 .gv-top strong{font-size:clamp(1.1rem,1.8vw,1.5rem);line-height:1.2}
 .gv-pos{color:#bdb7c9;font-size:.95rem;white-space:nowrap}
