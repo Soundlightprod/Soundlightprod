@@ -971,18 +971,35 @@ function lieuDouteux(network, device, postal, country) {
 const RESEAU_MOBILE_RE = /free mobile|orange mobile|lebara|lycamobile|cellular|wireless/i;
 const RESEAU_MOBILE_SQL = "(" + ["free mobile", "orange mobile", "lebara", "lycamobile", "cellular", "wireless"].map((n) => `COALESCE(network, '') LIKE '%${n}%'`).join(" OR ") + ")";
 function departementDe(cp) { const p = String(cp || ""); if (!/^\d{5}$/.test(p)) return null; return /^9[78]/.test(p) ? p.slice(0, 3) : p.slice(0, 2); }
+// Communes françaises (API publique geo.api.gouv.fr, réponses gardées 30 jours). Renvoie [] en cas d'échec : jamais bloquant.
+async function geoCommunes(params) {
+  try {
+    const r = await fetch("https://geo.api.gouv.fr/communes?" + new URLSearchParams(params), { signal: AbortSignal.timeout(2500), cf: { cacheTtl: 2592000, cacheEverything: true } });
+    const j = r.ok ? await r.json() : []; return Array.isArray(j) ? j : [];
+  } catch (e) { return []; }
+}
+const nomSimple = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Position de la commune d'un concert (centre du bourg), pour le tri « Concerts autour de moi » fait dans le navigateur du visiteur.
+async function positionConcert(e) {
+  if (!e.venue_city) return null;
+  const p = { nom: e.venue_city, fields: "nom,centre", boost: "population", limit: "1" };
+  if (/^\d{5}$/.test(e.venue_postal_code || "")) p.codePostal = e.venue_postal_code;
+  const c = (await geoCommunes(p))[0];
+  if (!c || !c.centre || !nomSimple(c.nom).startsWith(nomSimple(e.venue_city))) return null;
+  return { lat: c.centre.coordinates[1], lon: c.centre.coordinates[0] };
+}
 // Où les sites performent (SuiviStats) : visiteurs et prises de contact par département, hors robots et sans les lieux peu fiables.
 // Le département vient de l'adresse IP : il reste une estimation, mais bien plus sûre que la ville.
 async function performanceDepartements(env, url, cutoff) {
   const lignes = (await env.DB.prepare(
     `SELECT v.*, EXISTS (SELECT 1 FROM contact_events c WHERE c.session_id = v.session_id AND c.is_bot = 0 AND c.action IN ('devis', 'appel', 'whatsapp', 'mail', 'chat', 'envoi')) AS contact
-     FROM (SELECT session_id, MIN(visited_at) AS debut, postal_code, network, device, country FROM page_visits
+     FROM (SELECT session_id, MAX(COALESCE(lieu_source, '') = 'gps') AS gps, postal_code, network, device, country FROM page_visits
            WHERE is_bot = 0 AND session_id IS NOT NULL AND country = 'FR' AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY session_id) v`
   ).bind(cutoff, cutoff).all()).results || [];
   const deps = {}; let situes = 0;
   for (const l of lignes) {
     const dep = departementDe(l.postal_code);
-    if (!dep || lieuDouteux(l.network, l.device, l.postal_code, l.country).startsWith("⚠️")) continue;
+    if (!dep || (!l.gps && lieuDouteux(l.network, l.device, l.postal_code, l.country).startsWith("⚠️"))) continue;
     const d = deps[dep] || (deps[dep] = { dep, visiteurs: 0, contacts: 0 });
     d.visiteurs++; situes++; if (l.contact) d.contacts++;
   }
@@ -1986,7 +2003,26 @@ export default {
         for (const r of results) {
           if (/^data:/.test(r.photo_url || "")) r.photo_url = `${url.origin}/api/affiche/${r.id}?v=${r.photo_url.length}`;
         }
+        await Promise.all(results.map(async (r) => { const g = await positionConcert(r); if (g) { r.lat = g.lat; r.lon = g.lon; } }));
         return json(results, 200, origin);
+      }
+
+      // POST /api/autour — { lat, lon, session_id, stats } : bouton « Concerts autour de moi » de la page Agenda.
+      // La position arrive arrondie à ~1 km par le navigateur et n'est ni enregistrée ni journalisée : elle sert à trouver la commune.
+      // Seule la commune est gardée (page_visits, lieu_source = 'gps'), et pas si le visiteur a refusé la mesure d'audience (stats = false).
+      if (url.pathname === "/api/autour" && request.method === "POST") {
+        const b = await request.json().catch(() => ({})) || {};
+        if (typeof b.lat !== "number" || typeof b.lon !== "number" || Math.abs(b.lat) > 90 || Math.abs(b.lon) > 180) return json({ commune: null }, 400, origin);
+        const c = (await geoCommunes({ lat: b.lat.toFixed(2), lon: b.lon.toFixed(2), fields: "nom,codesPostaux,centre,region" }))[0];
+        if (!c) return json({ commune: null }, 200, origin);
+        if (b.stats === true && typeof b.session_id === "string" && /^[a-z0-9]{8,40}$/.test(b.session_id)) {
+          try {
+            const xy = (c.centre && c.centre.coordinates) || [null, null];
+            await env.DB.prepare("UPDATE page_visits SET city = ?, postal_code = ?, region = COALESCE(?, region), country = 'FR', latitude = ?, longitude = ?, lieu_source = 'gps' WHERE session_id = ? AND site = 'slp' AND visited_at >= datetime('now', '-1 day')")
+              .bind(c.nom, (c.codesPostaux || [])[0] || null, (c.region && c.region.nom) || null, xy[1], xy[0], b.session_id).run();
+          } catch (e) { console.error("autour", e && e.message); }
+        }
+        return json({ commune: c.nom }, 200, origin);
       }
 
       // GET /api/admin/actualites — toutes les actus, tous artistes (admin)
@@ -2796,7 +2832,7 @@ export default {
         const session = url.searchParams.get("session");
         if (!session) return json({ visits: [] }, 200, origin);
         const { results } = await env.DB.prepare(
-          "SELECT id, artist_slug as page, visited_at, site, network, device, referrer, lang, domaine, city, postal_code, country FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC"
+          "SELECT id, artist_slug as page, visited_at, site, network, device, referrer, lang, domaine, city, postal_code, country, lieu_source FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC"
         ).bind(session).all();
         // Même visiteur (identifiant accepté) : ses autres sessions, pour voir ses retours et ce qu'il a consulté.
         const vrow = await env.DB.prepare("SELECT visitor_id FROM page_visits WHERE session_id = ? AND visitor_id IS NOT NULL LIMIT 1").bind(session).first();
@@ -2813,7 +2849,7 @@ export default {
         const artist = url.searchParams.get("artist");
         if (!artist) return json({ total: 0, visits: [] }, 200, origin);
         const { results } = await env.DB.prepare(
-          "SELECT id, city, region, country, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine FROM page_visits WHERE artist_slug = ? AND " + siteWhere(url) + " ORDER BY visited_at DESC LIMIT 200"
+          "SELECT id, city, region, country, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine, lieu_source FROM page_visits WHERE artist_slug = ? AND " + siteWhere(url) + " ORDER BY visited_at DESC LIMIT 200"
         ).bind(artist).all();
         const totalRow = await env.DB.prepare(
           "SELECT COUNT(*) as n FROM page_visits WHERE artist_slug = ? AND " + siteWhere(url)
@@ -2959,7 +2995,7 @@ export default {
         return cachedAdminJson(url, 120, origin, async () => {
         const cutoff = periodCutoff(url.searchParams.get("period"));
         const { results } = await env.DB.prepare(
-          `SELECT id, artist_slug as page, city, region, country, latitude, longitude, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine
+          `SELECT id, artist_slug as page, city, region, country, latitude, longitude, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine, lieu_source
            FROM page_visits WHERE latitude IS NOT NULL AND longitude IS NOT NULL
            AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + `
            ORDER BY visited_at DESC LIMIT 1000`
@@ -2974,7 +3010,7 @@ export default {
         const cutoff = periodCutoff(url.searchParams.get("period"));
         // SuiviStats (scope=suivi) : pas de ville ni de région pour les réseaux 4G/5G, dont le lieu est faux.
         const suivi = url.searchParams.get("scope") === "suivi";
-        const lieuSql = (expr) => suivi ? `CASE WHEN ${RESEAU_MOBILE_SQL} THEN 'Inconnu (réseau mobile)' ELSE ${expr} END` : expr;
+        const lieuSql = (expr) => suivi ? `CASE WHEN lieu_source IS NULL AND ${RESEAU_MOBILE_SQL} THEN 'Inconnu (réseau mobile)' ELSE ${expr} END` : expr;
         const essai = async (fn) => { try { return await fn(); } catch (e) { console.error("visits-breakdown", e && e.message); return null; } };
         const byCountry = await env.DB.prepare(
           `SELECT COALESCE(country, 'Inconnu') as label, COUNT(*) as total FROM page_visits
