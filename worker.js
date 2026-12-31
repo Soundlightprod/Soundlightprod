@@ -967,6 +967,36 @@ function lieuDouteux(network, device, postal, country) {
   if (/mobile|tablette/i.test(device || "") && !/free sas|freebox|dsl|ftt[hx]|broadband|residentiel|spacex|starlink|static ip/i.test(n)) return "⚠️ lieu peu fiable (réseau mobile possible)";
   return (!country || country === "FR") && /^(75|13|69|31|06|44|34|67|33|59|35)000$/.test(postal || "") ? "≈ ville approximative" : "";
 }
+// Réseau 4G/5G certain : la ville déduite de l'adresse IP est celle du réseau, pas du visiteur (SuiviStats et alertes ne l'affichent pas).
+const RESEAU_MOBILE_RE = /free mobile|orange mobile|lebara|lycamobile|cellular|wireless/i;
+const RESEAU_MOBILE_SQL = "(" + ["free mobile", "orange mobile", "lebara", "lycamobile", "cellular", "wireless"].map((n) => `COALESCE(network, '') LIKE '%${n}%'`).join(" OR ") + ")";
+function departementDe(cp) { const p = String(cp || ""); if (!/^\d{5}$/.test(p)) return null; return /^9[78]/.test(p) ? p.slice(0, 3) : p.slice(0, 2); }
+// Où les sites performent (SuiviStats) : visiteurs et prises de contact par département, hors robots et sans les lieux peu fiables.
+// Le département vient de l'adresse IP : il reste une estimation, mais bien plus sûre que la ville.
+async function performanceDepartements(env, url, cutoff) {
+  const lignes = (await env.DB.prepare(
+    `SELECT v.*, EXISTS (SELECT 1 FROM contact_events c WHERE c.session_id = v.session_id AND c.is_bot = 0 AND c.action IN ('devis', 'appel', 'whatsapp', 'mail', 'chat', 'envoi')) AS contact
+     FROM (SELECT session_id, MIN(visited_at) AS debut, postal_code, network, device, country FROM page_visits
+           WHERE is_bot = 0 AND session_id IS NOT NULL AND country = 'FR' AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY session_id) v`
+  ).bind(cutoff, cutoff).all()).results || [];
+  const deps = {}; let situes = 0;
+  for (const l of lignes) {
+    const dep = departementDe(l.postal_code);
+    if (!dep || lieuDouteux(l.network, l.device, l.postal_code, l.country).startsWith("⚠️")) continue;
+    const d = deps[dep] || (deps[dep] = { dep, visiteurs: 0, contacts: 0 });
+    d.visiteurs++; situes++; if (l.contact) d.contacts++;
+  }
+  return { total: lignes.length, situes, liste: Object.values(deps).sort((a, b) => b.visiteurs - a.visiteurs || b.contacts - a.contacts) };
+}
+// Communes saisies par les clients dans les formulaires de contact (uniquement le nom du lieu et le nombre de demandes).
+async function communesDemandes(env, url, cutoff) {
+  const p = ["COALESCE(TRIM(lieu), '') <> ''", "(? IS NULL OR cree_le >= ?)"], v = [cutoff, cutoff];
+  const site = url.searchParams.get("site"), jour = /^\d{4}-\d{2}-\d{2}$/, f = url.searchParams.get("from"), t = url.searchParams.get("to");
+  if (TRACKED_SITES.includes(site)) { p.push("site = ?"); v.push(site); }
+  if (f && jour.test(f)) { p.push("cree_le >= ?"); v.push(f + " 00:00:00"); }
+  if (t && jour.test(t)) { p.push("cree_le <= ?"); v.push(t + " 23:59:59"); }
+  return (await env.DB.prepare("SELECT MIN(TRIM(lieu)) AS label, COUNT(*) AS total FROM contact_requests WHERE " + p.join(" AND ") + " GROUP BY LOWER(TRIM(lieu)) ORDER BY total DESC, MAX(cree_le) DESC LIMIT 12").bind(...v).all()).results || [];
+}
 function visitProfile(request, body, cf) {
   const ua = request.headers.get("User-Agent") || "";
   const network = cf.asOrganization || null;
@@ -2722,8 +2752,9 @@ export default {
             const me = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(is_bot) AS b FROM page_visits WHERE session_id = ?").bind(session_id).first();
             if (me && me.n === 1 && me.b === 0) {
               const SITE_NOMS = { slp: "SLP", bmb: "Book My Band", csa: "CS Animations", store: "Boutique", digital: "SLP Digital", jolibois: "Auberge Jolibois", noon: "NooN Coverband" };
-              const lieu = [cf.city, cf.region].filter(Boolean).join(", ") || cf.country || "lieu inconnu";
-              const doute = lieuDouteux(vp.network, vp.device, cf.postalCode, cf.country);
+              const mobile = RESEAU_MOBILE_RE.test(vp.network || "");
+              const lieu = mobile ? "Lieu inconnu (réseau mobile)" : [cf.city, cf.region].filter(Boolean).join(", ") || cf.country || "lieu inconnu";
+              const doute = mobile ? "" : lieuDouteux(vp.network, vp.device, cf.postalCode, cf.country);
               const alerte = sendAdminPush(env, { visits: true, site, msg: { title: "Nouvelle visite · " + (SITE_NOMS[site] || site), body: lieu + " · " + artist_slug + (vp.device ? " · " + vp.device : "") + (doute ? "\n" + doute : ""), url: "/" } });
               if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(alerte); else await alerte;
             }
@@ -2941,17 +2972,21 @@ export default {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
         return cachedAdminJson(url, 120, origin, async () => {
         const cutoff = periodCutoff(url.searchParams.get("period"));
+        // SuiviStats (scope=suivi) : pas de ville ni de région pour les réseaux 4G/5G, dont le lieu est faux.
+        const suivi = url.searchParams.get("scope") === "suivi";
+        const lieuSql = (expr) => suivi ? `CASE WHEN ${RESEAU_MOBILE_SQL} THEN 'Inconnu (réseau mobile)' ELSE ${expr} END` : expr;
+        const essai = async (fn) => { try { return await fn(); } catch (e) { console.error("visits-breakdown", e && e.message); return null; } };
         const byCountry = await env.DB.prepare(
           `SELECT COALESCE(country, 'Inconnu') as label, COUNT(*) as total FROM page_visits
            WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY country ORDER BY total DESC`
         ).bind(cutoff, cutoff).all();
         const byRegion = await env.DB.prepare(
-          `SELECT COALESCE(region, 'Inconnu') as label, COUNT(*) as total FROM page_visits
-           WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY region ORDER BY total DESC`
+          `SELECT ${lieuSql("COALESCE(region, 'Inconnu')")} as label, COUNT(*) as total FROM page_visits
+           WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY label ORDER BY total DESC`
         ).bind(cutoff, cutoff).all();
         const byCity = await env.DB.prepare(
-          `SELECT COALESCE(city, 'Inconnu') as label, COUNT(*) as total FROM page_visits
-           WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY city ORDER BY total DESC`
+          `SELECT ${lieuSql("COALESCE(city, 'Inconnu')")} as label, COUNT(*) as total FROM page_visits
+           WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY label ORDER BY total DESC`
         ).bind(cutoff, cutoff).all();
         const totalRow = await env.DB.prepare(
           `SELECT COUNT(*) as n FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url)
@@ -2968,16 +3003,18 @@ export default {
         return {
           total: totalRow?.n || 0,
           retours,
+          performance: suivi ? await essai(() => performanceDepartements(env, url, cutoff)) : undefined,
+          communes_demandes: suivi ? await essai(() => communesDemandes(env, url, cutoff)) : undefined,
           by_country: byCountry.results,
           by_region: byRegion.results,
           by_city: byCity.results,
-          by_postal: (await env.DB.prepare(`SELECT COALESCE(postal_code || ' ' || COALESCE(city, ''), 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY label ORDER BY total DESC LIMIT 50`).bind(cutoff, cutoff).all()).results,
+          by_postal: (await env.DB.prepare(`SELECT ${lieuSql("COALESCE(postal_code || ' ' || COALESCE(city, ''), 'Inconnu')")} as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY label ORDER BY total DESC LIMIT 50`).bind(cutoff, cutoff).all()).results,
           by_network: (await env.DB.prepare(`SELECT COALESCE(network, 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY network ORDER BY total DESC LIMIT 50`).bind(cutoff, cutoff).all()).results,
           by_device: (await env.DB.prepare(`SELECT COALESCE(device, 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY device ORDER BY total DESC`).bind(cutoff, cutoff).all()).results,
           by_lang: (await env.DB.prepare(`SELECT COALESCE(lang, 'inconnu') as label, COUNT(*) as total, COUNT(DISTINCT session_id) as visiteurs FROM page_visits WHERE lang IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY COALESCE(lang, 'inconnu') ORDER BY total DESC`).bind(cutoff, cutoff).all()).results,
           store_redirects: await (async () => { try { return await env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END), 0) AS humains, MAX(visited_at) AS derniere, MAX(CASE WHEN is_bot = 0 THEN visited_at END) AS derniere_humain FROM store_redirects WHERE visited_at >= ?").bind(cutoff || "").first(); } catch (e) { return null; } })(),
           by_domain: (await env.DB.prepare(`SELECT COALESCE(domaine, 'Inconnu') as label, COUNT(*) as total FROM page_visits WHERE domaine IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY domaine ORDER BY total DESC LIMIT 20`).bind(cutoff, cutoff).all()).results,
-          by_lang_place: (await env.DB.prepare(`SELECT COALESCE(lang, 'inconnu') as lang, COALESCE(domaine, 'inconnu') as domaine, COALESCE(country, 'Inconnu') as country, COALESCE(city, 'Inconnu') as city, COUNT(*) as total, COUNT(DISTINCT session_id) as visiteurs FROM page_visits WHERE lang IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY COALESCE(lang, 'inconnu'), domaine, country, city ORDER BY total DESC LIMIT 60`).bind(cutoff, cutoff).all()).results,
+          by_lang_place: (await env.DB.prepare(`SELECT COALESCE(lang, 'inconnu') as lang, COALESCE(domaine, 'inconnu') as domaine, COALESCE(country, 'Inconnu') as country, ${lieuSql("COALESCE(city, 'Inconnu')")} as lieu_ville, COUNT(*) as total, COUNT(DISTINCT session_id) as visiteurs FROM page_visits WHERE lang IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY COALESCE(lang, 'inconnu'), domaine, country, lieu_ville ORDER BY total DESC LIMIT 60`).bind(cutoff, cutoff).all()).results.map(({ lieu_ville, ...x }) => ({ ...x, city: lieu_ville })),
           by_referrer: (await env.DB.prepare(`SELECT COALESCE(referrer, 'Accès direct / inconnu') as label, COUNT(*) as total FROM page_visits WHERE (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + ` GROUP BY referrer ORDER BY total DESC LIMIT 30`).bind(cutoff, cutoff).all()).results,
         }; });
       }
