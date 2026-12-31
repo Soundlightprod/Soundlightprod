@@ -988,6 +988,20 @@ async function positionConcert(e) {
   if (!c || !c.centre || !nomSimple(c.nom).startsWith(nomSimple(e.venue_city))) return null;
   return { lat: c.centre.coordinates[1], lon: c.centre.coordinates[0] };
 }
+// Ajoute lat / lon aux concerts. Les positions trouvées sont gardées dans communes_geo ; seules les communes encore inconnues
+// sont demandées à l'API publique. Jamais bloquant : sans position, le concert reste simplement affiché sans distance.
+async function situerConcerts(env, concerts) {
+  const cle = (c) => (c.venue_postal_code || "") + "|" + nomSimple(c.venue_city);
+  const connues = {};
+  try { for (const g of (await env.DB.prepare("SELECT cle, lat, lon FROM communes_geo").all()).results || []) connues[g.cle] = g; } catch (e) { console.error("communes_geo", e && e.message); }
+  const manquantes = [...new Map(concerts.filter((c) => c.venue_city && !connues[cle(c)]).map((c) => [cle(c), c])).entries()].slice(0, 6);
+  await Promise.all(manquantes.map(async ([k, c]) => {
+    const g = await positionConcert(c); if (!g) return;
+    connues[k] = g;
+    try { await env.DB.prepare("INSERT OR REPLACE INTO communes_geo (cle, lat, lon) VALUES (?, ?, ?)").bind(k, g.lat, g.lon).run(); } catch (e) { /* redemandée au prochain appel */ }
+  }));
+  for (const c of concerts) { const g = connues[cle(c)]; if (g) { c.lat = g.lat; c.lon = g.lon; } }
+}
 // Où les sites performent (SuiviStats) : visiteurs et prises de contact par département, hors robots et sans les lieux peu fiables.
 // Le département vient de l'adresse IP : il reste une estimation, mais bien plus sûre que la ville.
 async function performanceDepartements(env, url, cutoff) {
@@ -2003,7 +2017,7 @@ export default {
         for (const r of results) {
           if (/^data:/.test(r.photo_url || "")) r.photo_url = `${url.origin}/api/affiche/${r.id}?v=${r.photo_url.length}`;
         }
-        await Promise.all(results.map(async (r) => { const g = await positionConcert(r); if (g) { r.lat = g.lat; r.lon = g.lon; } }));
+        await situerConcerts(env, results);
         return json(results, 200, origin);
       }
 
