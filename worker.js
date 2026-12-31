@@ -2,7 +2,7 @@ import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crm
 import { releveMeta, reprendAbonnes, preparePubCouts } from "./meta-stats.js";
 import { handleRetractation, retryRetractations } from "./retractation.js";
 import { handleCommunication } from "./communication.js";
-import { pageActualites, planDuSite, articlesDuSpectacle, renfortDuSpectacle, lienBio } from "./actualites.js";
+import { pageActualites, planDuSite, planInternational, articlesDuSpectacle, renfortDuSpectacle, lienBio } from "./actualites.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -1598,13 +1598,15 @@ export default {
       if (rewrite) return env.ASSETS.fetch(new Request(new URL(rewrite + url.search, url.origin), request));
     }
 
-    // soundlightprod.fr : articles validés dans SLP Atelier (/actualites) et plan du site complété
-    if (request.method === "GET" && /^(www\.)?soundlightprod\.fr$/.test(url.hostname.toLowerCase()) && env.ATELIER_DB) {
+    // soundlightprod.fr : articles validés dans SLP Atelier (/actualites) et plan du site complété ; leurs traductions sur soundlightprod.com
+    if (request.method === "GET" && /^(www\.)?soundlightprod\.(fr|com)$/.test(url.hostname.toLowerCase()) && env.ATELIER_DB) {
+      const com = url.hostname.toLowerCase().endsWith(".com");
       try {
-        if (/^\/actualites(\/|$)/.test(url.pathname)) { const p = await pageActualites(url, env); if (p) return p; }
-        else if (url.pathname === "/bio") return await lienBio(env);
-        else if (url.pathname === "/sitemap.xml") return await planDuSite(await env.ASSETS.fetch(new Request(new URL("/sitemap.xml", url.origin))), env);
-        else if (/^\/[a-z0-9-]+$/.test(url.pathname) && !url.pathname.startsWith("/admin")) {
+        if (com ? /^\/(en\/news|es\/noticias|it\/notizie)(\/|$)/.test(url.pathname) : /^\/actualites(\/|$)/.test(url.pathname)) { const p = await pageActualites(url, env); if (p) return p; }
+        else if (com && url.pathname === "/sitemap-intl.xml") return await planInternational(await env.ASSETS.fetch(new Request(new URL("/sitemap-intl.xml", url.origin))), env);
+        else if (!com && url.pathname === "/bio") return await lienBio(env);
+        else if (!com && url.pathname === "/sitemap.xml") return await planDuSite(await env.ASSETS.fetch(new Request(new URL("/sitemap.xml", url.origin))), env);
+        else if ((com ? /^\/(en|es|it)\/[a-z0-9-]+$/ : /^\/[a-z0-9-]+$/).test(url.pathname) && !url.pathname.startsWith("/admin")) {
           const bloc = await articlesDuSpectacle(url.pathname, env), renfort = await renfortDuSpectacle(url.pathname, env);
           if (bloc || renfort) {
             const p = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin)));
