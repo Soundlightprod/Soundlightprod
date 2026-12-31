@@ -2,6 +2,7 @@ import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crm
 import { releveMeta, reprendAbonnes, preparePubCouts } from "./meta-stats.js";
 import { handleRetractation, retryRetractations } from "./retractation.js";
 import { handleCommunication } from "./communication.js";
+import { pageActualites, planDuSite, articlesDuSpectacle, renfortDuSpectacle, lienBio } from "./actualites.js";
 // SLP — API Worker : boutique (vente, sur soundlightprod.fr) + location de matériel (sur csanimations.fr)
 //                    + actualités artistes + agenda de disponibilités
 // Déploiement : wrangler deploy (depuis /worker)
@@ -1595,6 +1596,26 @@ export default {
     if (STORE_MODE !== "off" && isStoreHost(url.hostname.toLowerCase()) && request.method === "GET") {
       const rewrite = url.pathname === "/" ? "/boutique" : url.pathname === "/sitemap.xml" ? "/sitemap-store.xml" : storeEnglishAsset(url.pathname);
       if (rewrite) return env.ASSETS.fetch(new Request(new URL(rewrite + url.search, url.origin), request));
+    }
+
+    // soundlightprod.fr : articles validés dans SLP Atelier (/actualites) et plan du site complété
+    if (request.method === "GET" && /^(www\.)?soundlightprod\.fr$/.test(url.hostname.toLowerCase()) && env.ATELIER_DB) {
+      try {
+        if (/^\/actualites(\/|$)/.test(url.pathname)) { const p = await pageActualites(url, env); if (p) return p; }
+        else if (url.pathname === "/bio") return await lienBio(env);
+        else if (url.pathname === "/sitemap.xml") return await planDuSite(await env.ASSETS.fetch(new Request(new URL("/sitemap.xml", url.origin))), env);
+        else if (/^\/[a-z0-9-]+$/.test(url.pathname) && !url.pathname.startsWith("/admin")) {
+          const bloc = await articlesDuSpectacle(url.pathname, env), renfort = await renfortDuSpectacle(url.pathname, env);
+          if (bloc || renfort) {
+            const p = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin)));
+            if (p.ok && (p.headers.get("Content-Type") || "").includes("html")) {
+              const out = new HTMLRewriter().on("footer", { element(el) { if (bloc) el.before(bloc, { html: true }); } }).on("section.fiche-hero", { element(el) { if (renfort) el.after(renfort, { html: true }); } }).transform(p);
+              const rep = new Response(out.body, out); rep.headers.delete("ETag");
+              return withVideoTracking(rep, url);
+            }
+          }
+        }
+      } catch (err) { console.error("actualites", err && err.message); } // en cas de souci, la page normale s'affiche
     }
 
     const origin = resolveOrigin(request, env);
