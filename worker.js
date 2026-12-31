@@ -923,7 +923,7 @@ function withVideoTracking(resp, url) {
     // consent.js doit être chargé AVANT le script de suivi de chaque page (il complète l'envoi de la visite).
     element(el) { el.prepend('<script src="/consent.js"></script>', { html: true }); },
   }).on("body", {
-    element(el) { el.append('<script src="/video-clean.js" defer></script><script src="/yt-track.js" defer></script><script src="/chat.js" defer></script><script src="/suivez.js" defer></script><script src="/contact-track.js" defer></script><script src="/a11y.js" defer></script><script src="/jsonld-events.js" defer></script>', { html: true }); },
+    element(el) { el.append('<script src="/video-clean.js" defer></script><script src="/yt-track.js" defer></script><script src="/chat.js" defer></script><script src="/suivez.js" defer></script><script src="/contact-track.js" defer></script><script src="/a11y.js" defer></script><script src="/jsonld-events.js" defer></script>' + (/^(www\.)?soundlightprod\.(fr|com)$/.test(url.hostname) ? '<script src="/carte-concerts.js" defer></script>' : ""), { html: true }); },
   }).transform(resp);
 }
 
@@ -1020,6 +1020,15 @@ async function performanceDepartements(env, url, cutoff) {
   return { total: lignes.length, situes, liste: Object.values(deps).sort((a, b) => b.visiteurs - a.visiteurs || b.contacts - a.contacts) };
 }
 // Communes saisies par les clients dans les formulaires de contact (uniquement le nom du lieu et le nombre de demandes).
+// (carte « Des concerts près de chez vous ? », voir plus bas : totaux par réponse sur la période)
+async function totauxCarte(env, url, cutoff) {
+  const p = ["(? IS NULL OR jour >= substr(?, 1, 10))"], v = [cutoff, cutoff], jour = /^\d{4}-\d{2}-\d{2}$/, f = url.searchParams.get("from"), t = url.searchParams.get("to");
+  if (!["slp", null, "", "all"].includes(url.searchParams.get("site"))) return null; // la carte n'existe que sur le site SLP
+  if (f && jour.test(f)) { p.push("jour >= ?"); v.push(f); }
+  if (t && jour.test(t)) { p.push("jour <= ?"); v.push(t); }
+  const r = {}; for (const l of (await env.DB.prepare("SELECT reponse, SUM(n) AS n FROM carte_concerts WHERE " + p.join(" AND ") + " GROUP BY reponse").bind(...v).all()).results || []) r[l.reponse] = l.n;
+  return r;
+}
 async function communesDemandes(env, url, cutoff) {
   const p = ["COALESCE(TRIM(lieu), '') <> ''", "(? IS NULL OR cree_le >= ?)"], v = [cutoff, cutoff];
   const site = url.searchParams.get("site"), jour = /^\d{4}-\d{2}-\d{2}$/, f = url.searchParams.get("from"), t = url.searchParams.get("to");
@@ -2039,6 +2048,19 @@ export default {
         return json({ commune: c.nom }, 200, origin);
       }
 
+      // POST /api/carte-concerts — { r } : réponses à la carte « Des concerts près de chez vous ? » (/carte-concerts.js).
+      // Totaux anonymes par jour, sans identifiant. Après un oui ou un non, le cookie slp_carte évite de reposer la question pendant 6 mois.
+      if (url.pathname === "/api/carte-concerts" && request.method === "POST") {
+        const b = await request.json().catch(() => ({})) || {};
+        if (!["vue", "oui", "non", "accord", "refus", "erreur"].includes(b.r) || request.headers.get("Origin") !== url.origin) return json({ ok: false }, 400, origin);
+        if (!visitProfile(request, {}, request.cf || {}).isBot) {
+          try { await env.DB.prepare("INSERT INTO carte_concerts (jour, reponse, n) VALUES (date('now'), ?, 1) ON CONFLICT(jour, reponse) DO UPDATE SET n = n + 1").bind(b.r).run(); } catch (e) { console.error("carte_concerts", e && e.message); }
+        }
+        const rep = json({ ok: true }, 200, origin);
+        if (b.r === "oui" || b.r === "non") rep.headers.append("Set-Cookie", "slp_carte=1; Path=/; Max-Age=15724800; Secure; SameSite=Lax");
+        return rep;
+      }
+
       // GET /api/admin/actualites — toutes les actus, tous artistes (admin)
       if (url.pathname === "/api/admin/actualites" && request.method === "GET") {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
@@ -3054,6 +3076,7 @@ export default {
           total: totalRow?.n || 0,
           retours,
           performance: suivi ? await essai(() => performanceDepartements(env, url, cutoff)) : undefined,
+          carte_concerts: suivi ? await essai(() => totauxCarte(env, url, cutoff)) : undefined,
           communes_demandes: suivi ? await essai(() => communesDemandes(env, url, cutoff)) : undefined,
           by_country: byCountry.results,
           by_region: byRegion.results,

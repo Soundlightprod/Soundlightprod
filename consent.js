@@ -179,7 +179,7 @@
     function mk(label, v) {
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = label; b.style.cssText = btnCss;
-      b.addEventListener('click', function () { setChoice(v); if (pub) setPub(v); closeBanner(); });
+      b.addEventListener('click', function () { setChoice(v); if (pub) setPub(v); closeBanner(); if (v === 'yes') try { window.dispatchEvent(new Event('slp:consentement')); } catch (e) {} });
       return b;
     }
     // Mêmes taille, couleur et place pour le oui et le non.
