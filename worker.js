@@ -1,4 +1,4 @@
-import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
+import { handleCrm, crmReminderMessage, crmIngestSiteRequest, crmIngestChat, crmIngestDigitalPayment, crmIngestCarte, crmAnalyseChat, crmAnalyseChatsRecents } from "./crm.js";
 import { releveMeta, reprendAbonnes, preparePubCouts } from "./meta-stats.js";
 import { handleRetractation, retryRetractations } from "./retractation.js";
 import { handleCommunication } from "./communication.js";
@@ -1620,6 +1620,53 @@ async function antiSpam(request, env, body, texts, kind, needCaptcha) {
   return "";
 }
 
+// --- Ingestion des prospects de la carte de visite numérique (NFC / QR) -------------------------------
+// Appel serveur-à-serveur uniquement (Worker de la carte, card.soundlightprod.fr) : pas de CORS, secret
+// dédié en en-tête X-Carte-Secret, jamais le mot de passe admin. Sans secret configuré : 503 (fermé).
+const carteRate = new Map(); // limite de débit simple, par isolat : 30 appels / 10 min et par IP
+function carteSecretOk(recu, attendu) {
+  const a = new TextEncoder().encode(String(recu || "")), b = new TextEncoder().encode(String(attendu || ""));
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i] || 0) ^ (b[i] || 0);
+  return diff === 0;
+}
+const carteJson = (data, status) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+async function handleCarteProspect(request, env) {
+  const attendu = typeof env.CARTE_INGEST_SECRET?.get === "function" ? await env.CARTE_INGEST_SECRET.get() : env.CARTE_INGEST_SECRET;
+  if (!attendu) return carteJson({ ok: false, error: "Intégration carte non configurée" }, 503);
+  if (!carteSecretOk(request.headers.get("X-Carte-Secret"), attendu)) return carteJson({ ok: false, error: "Non autorisé" }, 401);
+  const ip = request.headers.get("CF-Connecting-IP") || "service";
+  const now = Date.now();
+  const fenetre = (carteRate.get(ip) || []).filter((t) => now - t < 600000);
+  if (fenetre.length >= 30) return carteJson({ ok: false, error: "Trop de demandes, réessayez plus tard." }, 429);
+  fenetre.push(now); carteRate.set(ip, fenetre);
+  if (Number(request.headers.get("Content-Length") || 0) > 8192) return carteJson({ ok: false, error: "Payload trop volumineux" }, 413);
+  const texte = await request.text();
+  if (texte.length > 8192) return carteJson({ ok: false, error: "Payload trop volumineux" }, 413);
+  let p;
+  try { p = JSON.parse(texte); } catch (e) { return carteJson({ ok: false, error: "JSON invalide" }, 400); }
+  if (!p || typeof p !== "object" || Array.isArray(p)) return carteJson({ ok: false, error: "Payload invalide" }, 400);
+  const champ = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const cle = champ(p.cle, 64);
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(cle)) return carteJson({ ok: false, error: "Clé invalide" }, 400);
+  if (!["nfc", "qr", "direct"].includes(p.src)) return carteJson({ ok: false, error: "Source invalide" }, 400);
+  if (p.consentement !== true) return carteJson({ ok: false, error: "Consentement requis" }, 400);
+  const email = champ(p.email, 200).toLowerCase(), telephone = champ(p.telephone, 40);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return carteJson({ ok: false, error: "Email invalide" }, 400);
+  if (telephone && telephone.replace(/\D/g, "").length < 6) return carteJson({ ok: false, error: "Téléphone invalide" }, 400);
+  if (!email && !telephone) return carteJson({ ok: false, error: "Email ou téléphone requis" }, 400);
+  const resultat = await crmIngestCarte(env, {
+    cle, src: p.src, prenom: champ(p.prenom, 200), nom: champ(p.nom, 200),
+    entreprise: champ(p.entreprise, 200), fonction: champ(p.fonction, 200),
+    telephone, email, site: champ(p.site, 300), message: champ(p.message, 2000),
+    origine: champ(p.origine, 200), consentement_le: champ(p.consentement_le, 40),
+  });
+  if (resultat !== "deja") {
+    try { await sendAdminPush(env, { crm: true, msg: { title: "📇 Nouveau contact via ta carte NFC/QR", body: "Un prospect a laissé ses coordonnées depuis ta carte. Retrouve-le dans Prospects & clients.", url: "/admin-contacts.html" } }); } catch (e) { /* push best-effort */ }
+  }
+  return carteJson({ ok: true, resultat }, 200);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1697,6 +1744,11 @@ export default {
     }
 
     try {
+      // Prospect de la carte de visite numérique → outil prospection (serveur-à-serveur, secret dédié)
+      if (url.pathname === "/api/carte/prospect" && request.method === "POST" && env.DB) {
+        return await handleCarteProspect(request, env);
+      }
+
       // ============ CRM prospects & clients (admin) ============
       if (url.pathname.startsWith("/api/admin/crm/") && env.DB) {
         if (!(await isAdminForMeteo(request, env))) return json({ error: "Non autorisé" }, 401, origin);
