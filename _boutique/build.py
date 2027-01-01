@@ -539,7 +539,7 @@ def page(p, products, tpl):
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
-<script src="/consent.js" data-legal="/mentions-legales-boutique"></script><meta charset="UTF-8">
+<script src="/consent.js" data-legal="/mentions-legales-boutique"></script><script src="/temps.js"></script><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
