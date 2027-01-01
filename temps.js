@@ -1,4 +1,4 @@
-/* Temps passé sur chaque page (site SLP seulement, depuis le 01/01/2027). Compte les secondes où la page est affichée à l'écran :
+/* Temps passé sur chaque page (sites SLP et boutique, depuis le 01/01/2027). Compte les secondes où la page est affichée à l'écran :
    pause si l'onglet est caché ou le téléphone verrouillé, et après 5 minutes sans aucun geste. Rattaché à la visite déjà enregistrée
    (même numéro de session, aucun identifiant en plus). Rien si le visiteur a refusé la mesure d'audience ou si l'appareil est exclu.
    Chargé en tête de page, après /consent.js et avant l'envoi de la visite, dont il lit le nom de page et la session. */
