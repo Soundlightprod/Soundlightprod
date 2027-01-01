@@ -278,7 +278,8 @@ export async function crmIngestChat(env, t) {
 export async function crmIngestCarte(env, p) {
   await ensureCrmSchema(env);
   const marque = `Carte NFC/QR n°${p.cle}`;
-  const deja = await env.DB.prepare("SELECT contact_id FROM crm_journal WHERE texte LIKE ?").bind(marque + "%").first();
+  // Pas de LIKE ici : D1 refuse les motifs de plus de ~50 caractères, et le marqueur avec la clé dépasse cette limite.
+  const deja = await env.DB.prepare("SELECT contact_id FROM crm_journal WHERE substr(texte, 1, ?) = ?").bind(marque.length, marque).first();
   if (deja) return "deja";
   const email = normEmail(p.email), tel = normTel(p.telephone);
   const formes = new Set();
