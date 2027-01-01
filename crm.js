@@ -270,6 +270,64 @@ export async function crmIngestChat(env, t) {
 }
 
 
+// Verse un prospect de la carte de visite numérique (NFC / QR) dans le CRM. Idempotent par la clé du prospect
+// côté carte (marqueur au journal), déduplication par email puis par téléphone (formes 06… et +33… réunies).
+// Un client reste client, un contact perdu n'est pas réactivé (simple note au journal). Hors mailings Brevo
+// par défaut (no_mailing) : le consentement de la carte vaut pour être recontacté, pas pour les campagnes.
+// Retourne "ajoute" | "existant" | "deja".
+export async function crmIngestCarte(env, p) {
+  await ensureCrmSchema(env);
+  const marque = `Carte NFC/QR n°${p.cle}`;
+  const deja = await env.DB.prepare("SELECT contact_id FROM crm_journal WHERE texte LIKE ?").bind(marque + "%").first();
+  if (deja) return "deja";
+  const email = normEmail(p.email), tel = normTel(p.telephone);
+  const formes = new Set();
+  if (tel) {
+    formes.add(tel);
+    if (/^0\d{9}$/.test(tel)) formes.add("+33" + tel.slice(1));
+    if (/^\+33\d{9}$/.test(tel)) formes.add("0" + tel.slice(3));
+    if (/^0033\d{9}$/.test(tel)) { formes.add("+33" + tel.slice(4)); formes.add("0" + tel.slice(4)); }
+  }
+  const source = p.src === "nfc" ? "Carte NFC" : p.src === "qr" ? "Carte QR" : "Carte (lien direct)";
+  const origine = clean(p.origine, 200);
+  const note = [
+    `Coordonnées laissées via la carte (${source})`,
+    origine && `Origine : ${origine}`,
+    clean(p.site, 300) && `Site : ${clean(p.site, 300)}`,
+    clean(p.message, 2000) && `Message : ${clean(p.message, 2000)}`,
+    `Consentement à l'enregistrement et au recontact donné le ${clean(p.consentement_le, 40) || "date non transmise"}`,
+  ].filter(Boolean).join("\n");
+  let ex = null;
+  if (email) ex = await env.DB.prepare("SELECT * FROM crm_contacts WHERE email = ?").bind(email).first();
+  if (!ex && formes.size) {
+    const f = [...formes];
+    ex = await env.DB.prepare(`SELECT * FROM crm_contacts WHERE telephone IN (${f.map(() => "?").join(",")})`).bind(...f).first();
+  }
+  if (ex) {
+    await logEvent(env, ex.id, "note", `${marque} :\n${note}`.slice(0, 3000));
+    if (ex.statut !== "perdu") {
+      // Complétion des seuls champs vides, jamais d'écrasement ni de rétrogradation de statut.
+      const champs = { prenom: clean(p.prenom, 200), nom: clean(p.nom, 200), organisation: clean(p.entreprise, 200), fonction: clean(p.fonction, 200), email, telephone: tel };
+      const sets = [], vals = [];
+      for (const [k, v] of Object.entries(champs)) if (v && !ex[k]) { sets.push(`${k} = ?`); vals.push(v); }
+      if (ex.statut === "prospect") sets.push("priorite = 1", "date_relance = ?", "prochaine_action = ?"), vals.push(datePlus(0), "Recontacter suite à l'échange de coordonnées (carte)");
+      if (sets.length) await env.DB.prepare(`UPDATE crm_contacts SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, ex.id).run();
+    }
+    await touch(env, ex.id);
+    return "existant";
+  }
+  const id = await insertContact(env, {
+    statut: "prospect", etape: "nouveau", prenom: clean(p.prenom, 200), nom: clean(p.nom, 200),
+    organisation: clean(p.entreprise, 200), fonction: clean(p.fonction, 200),
+    categorie: CATS_CHAT.includes(origine) ? origine : null,
+    email, telephone: tel, source, marque: "slp", notes: note.slice(0, 5000),
+    priorite: 1, no_mailing: 1, date_relance: datePlus(0),
+    prochaine_action: "Recontacter suite à l'échange de coordonnées (carte)",
+  });
+  await logEvent(env, id, "note", `${marque} :\n${note}`.slice(0, 3000));
+  return "ajoute";
+}
+
 // Abonnement SLP Digital réglé sur Stripe : prospect existant (même email / tél.) passé « client », sinon nouvelle fiche client. Idempotent par session Stripe.
 export async function crmIngestDigitalPayment(env, p) {
   await ensureCrmSchema(env);
