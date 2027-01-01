@@ -921,7 +921,7 @@ function withVideoTracking(resp, url) {
   if (!ct.includes("text/html") || /^\/(admin|mon-agenda)/.test(url.pathname)) return resp;
   return new HTMLRewriter().on("head", {
     // consent.js doit être chargé AVANT le script de suivi de chaque page (il complète l'envoi de la visite).
-    element(el) { el.prepend('<script src="/consent.js"></script>' + (/^(www\.)?soundlightprod\.(fr|com)$/.test(url.hostname) ? '<script src="/temps.js"></script>' : ""), { html: true }); },
+    element(el) { el.prepend('<script src="/consent.js"></script>' + (/^(www\.)?(soundlightprod\.(fr|com)|slpstore\.fr)$/.test(url.hostname) ? '<script src="/temps.js"></script>' : ""), { html: true }); },
   }).on("body", {
     element(el) { el.append('<script src="/video-clean.js" defer></script><script src="/yt-track.js" defer></script><script src="/chat.js" defer></script><script src="/suivez.js" defer></script><script src="/contact-track.js" defer></script><script src="/a11y.js" defer></script><script src="/jsonld-events.js" defer></script>' + (/^(www\.)?soundlightprod\.(fr|com)$/.test(url.hostname) ? '<script src="/carte-concerts.js" defer></script>' : ""), { html: true }); },
   }).transform(resp);
@@ -1020,13 +1020,17 @@ async function performanceDepartements(env, url, cutoff) {
   return { total: lignes.length, situes, liste: Object.values(deps).sort((a, b) => b.visiteurs - a.visiteurs || b.contacts - a.contacts) };
 }
 // Communes saisies par les clients dans les formulaires de contact (uniquement le nom du lieu et le nombre de demandes).
-// Temps passé (SuiviStats, site SLP) : par visite (somme des pages) et par page, sur les seules visites chronométrées, hors robots.
+// Temps passé (SuiviStats, sites SLP et boutique, jamais mélangés) : par visite (somme des pages) et par page, sur les seules visites chronométrées, hors robots.
 async function tempsPasse(env, url, cutoff) {
-  const ou = "is_bot = 0 AND site = 'slp' AND session_id IS NOT NULL AND duree IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND " + siteWhere(url);
-  const v = ((await env.DB.prepare("SELECT SUM(duree) AS s FROM page_visits WHERE " + ou + " GROUP BY session_id ORDER BY s").bind(cutoff, cutoff).all()).results || []).map((x) => x.s);
-  if (!v.length) return null;
-  const pages = (await env.DB.prepare("SELECT artist_slug AS page, COUNT(*) AS n, ROUND(AVG(duree)) AS moyenne FROM page_visits WHERE " + ou + " GROUP BY artist_slug ORDER BY (COUNT(*) >= 3) DESC, moyenne DESC LIMIT 10").bind(cutoff, cutoff).all()).results || [];
-  return { visites: v.length, moyenne: Math.round(v.reduce((a, b) => a + b, 0) / v.length), mediane: v[Math.floor((v.length - 1) / 2)], courtes: v.filter((s) => s < 10).length, longues: v.filter((s) => s >= 60).length, pages };
+  const r = {};
+  for (const site of ["slp", "store"]) {
+    const ou = "is_bot = 0 AND site = '" + site + "' AND session_id IS NOT NULL AND duree IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND " + siteWhere(url);
+    const v = ((await env.DB.prepare("SELECT SUM(duree) AS s FROM page_visits WHERE " + ou + " GROUP BY session_id ORDER BY s").bind(cutoff, cutoff).all()).results || []).map((x) => x.s);
+    if (!v.length) continue;
+    const pages = (await env.DB.prepare("SELECT artist_slug AS page, COUNT(*) AS n, ROUND(AVG(duree)) AS moyenne FROM page_visits WHERE " + ou + " GROUP BY artist_slug ORDER BY (COUNT(*) >= 3) DESC, moyenne DESC LIMIT 10").bind(cutoff, cutoff).all()).results || [];
+    r[site] = { visites: v.length, moyenne: Math.round(v.reduce((a, b) => a + b, 0) / v.length), mediane: v[Math.floor((v.length - 1) / 2)], courtes: v.filter((s) => s < 10).length, longues: v.filter((s) => s >= 60).length, pages };
+  }
+  return r;
 }
 // (carte « Des concerts près de chez vous ? », voir plus bas : totaux par réponse sur la période)
 async function totauxCarte(env, url, cutoff) {
@@ -2108,13 +2112,13 @@ export default {
         return json({ commune: c.nom }, 200, origin);
       }
 
-      // POST /api/temps — { session_id, page, s } : secondes d'affichage de la page (/temps.js, site SLP), ajoutées à la visite déjà enregistrée.
+      // POST /api/temps — { session_id, page, s } : secondes d'affichage de la page (/temps.js, sites SLP et boutique), ajoutées à la visite déjà enregistrée.
       if (url.pathname === "/api/temps" && request.method === "POST") {
         const b = await request.json().catch(() => ({})) || {};
         const s = Math.min(3600, Math.round(Number(b.s)));
         if (!(s >= 1) || typeof b.session_id !== "string" || typeof b.page !== "string" || b.session_id.length > 60 || b.page.length > 200 || request.headers.get("Origin") !== url.origin) return json({ ok: false }, 400, origin);
         try {
-          await env.DB.prepare("UPDATE page_visits SET duree = MAX(COALESCE(duree, 0), ?) WHERE id = (SELECT id FROM page_visits WHERE session_id = ? AND artist_slug = ? AND site = 'slp' AND visited_at >= datetime('now', '-6 hours') ORDER BY id DESC LIMIT 1)")
+          await env.DB.prepare("UPDATE page_visits SET duree = MAX(COALESCE(duree, 0), ?) WHERE id = (SELECT id FROM page_visits WHERE session_id = ? AND artist_slug = ? AND site IN ('slp', 'store') AND visited_at >= datetime('now', '-6 hours') ORDER BY id DESC LIMIT 1)")
             .bind(s, b.session_id, b.page).run();
         } catch (e) { console.error("temps", e && e.message); }
         return json({ ok: true }, 200, origin);
