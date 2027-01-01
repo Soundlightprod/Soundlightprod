@@ -4409,6 +4409,36 @@
     }).join('') : '<tr><td class="vz-note" style="cursor:default">Aucun retour pour l’instant : les visiteurs identifiés apparaissent ici dès leur 2ᵉ visite.</td></tr>';
   }
 
+  // Temps passé et mots clés Google du parcours : mêmes règles et mêmes textes que SuiviStats (slp-stats/public/index.html).
+  function dureeTxt(s){ s = Math.round(s || 0); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''); }
+  function motsClesHtml(k){
+    const note = t => `<p class="vz-note">${t}</p>`;
+    if (k.status === 'non_configure') return note('Mots clés Google : la connexion à la Search Console n’est pas encore configurée.');
+    if (k.status === 'sans_propriete') return note(`Mots clés Google : ${escH(k.domain)} n’est pas accessible dans la Search Console.`);
+    if (k.status === 'aucun_clic') return note(k.ageDays >= 3
+      ? `Mots clés Google : aucun clic de recherche enregistré par la Search Console pour cette page ce jour-là${k.siteClicks ? ` (${k.siteClicks} clic(s) sur d’autres pages du site)` : ''}. Cette visite ne vient probablement pas d’une recherche Google classique, ou la recherche est trop rare pour être communiquée.`
+      : k.frais && !k.couvert ? `Mots clés Google : pas encore publiés. Google a fourni ses données jusqu’au ${quandTxt(k.frais)}, cette visite est plus récente. Rouvre-la dans quelques heures.`
+      : k.frais ? 'Mots clés Google : Google a publié ses données pour cette heure, sans clic correspondant. Elles sont encore provisoires et peuvent se compléter pendant 2 à 3 jours.'
+      : 'Mots clés Google : aucun clic correspondant pour l’instant. Les données peuvent mettre 1 à 3 jours à arriver, rouvre cette visite plus tard.');
+    if (k.status === 'masque') return note(`Mots clés Google : ${k.totalClicks} clic(s) retrouvé(s), mais Google masque la recherche (trop rare).`);
+    if (k.status !== 'probable' && k.status !== 'candidats') return '';
+    const partiel = (k.filtered.device && k.filtered.country) ? '' : ` (sans filtre ${[k.filtered.device ? '' : 'appareil', k.filtered.country ? '' : 'pays'].filter(Boolean).join(' ni ')})`;
+    return `<p class="vz-note" style="margin:0 0 4px;"><b>${k.status === 'probable' ? 'Recherche Google très probable' : 'Recherches Google possibles'}</b></p>` +
+      k.queries.map(q => `<div class="vz-step"><span>« ${escH(q.query)} » <span class="vz-note">${q.clicks} clic(s)${q.position ? ' · position ' + String(q.position).replace('.', ',') : ''}</span></span></div>`).join('') +
+      note(`Estimation : ${k.heure ? 'à une heure près' : 'même jour'}, même page, même pays, même type d’appareil${partiel}. ${k.totalClicks} clic(s) au total${k.hidden ? `, dont ${k.hidden} avec recherche masquée` : ''}.`);
+  }
+  function quandTxt(utc){ const [d, h] = parisDT(utc).split(' '); return d.split('-').reverse().slice(0, 2).join('/') + ' à ' + (h || '').slice(0, 5); }
+  async function chargerMotsCles(sessionId){
+    let html;
+    try {
+      const r = await fetch('https://slp-stats.raspy-silence-d4c7.workers.dev/api/keywords?session=' + encodeURIComponent(sessionId), { headers:{ Authorization:`Bearer ${token}` } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      html = motsClesHtml(await r.json());
+    } catch(e){ html = '<p class="vz-note">Mots clés Google indisponibles pour le moment.</p>'; }
+    const box = document.getElementById('vzMotsCles');
+    if (box && box.dataset.session === sessionId) box.innerHTML = html;
+  }
+
   async function showJourney(sessionId){
     try {
       const res = await fetch(`/api/admin/visits-journey?session=${encodeURIComponent(sessionId)}`, { headers:{ Authorization:`Bearer ${token}` } });
@@ -4419,10 +4449,12 @@
       else {
         const first = visits[0];
         const where = [first.city, first.region, first.country].filter(Boolean).join(', ');
+        const duree = visits.reduce((a, v) => a + (v.duree || 0), 0);
         const origine = first.referrer ? 'arrivé via ' + refLabel(first.referrer) : 'accès direct';
-        body.innerHTML = `<p class="vz-note" style="margin:6px 0 4px;">${parisDT(first.visited_at).split(' ')[0].split('-').reverse().join('/')}${where ? ' · ' + where : ''} · ${visits.length} page(s)</p>` +
+        body.innerHTML = `<p class="vz-note" style="margin:6px 0 4px;">${parisDT(first.visited_at).split(' ')[0].split('-').reverse().join('/')}${where ? ' · ' + where : ''} · ${visits.length} page(s)${duree ? ` · <b>${dureeTxt(duree)}</b> sur le site` : ''}</p>` +
           `<p class="vz-note" style="margin:0 0 10px;">${[langDom(first.lang, first.domaine), origine, lieuDouteux(first.network, first.device, first.postal_code, first.country), first.device, first.network].filter(Boolean).join(' · ')}</p>` +
-          visits.map(v => `<div class="vz-step"><span class="t">${(parisDT(v.visited_at).split(' ')[1]||'').slice(0,5)}</span><span>${pageLabel(v.page)}${v.site && v.site !== 'slp' ? ' <span class="vz-note">(' + SITE_LABELS[v.site] + ')</span>' : ''} <span class="vz-note">${langDom(v.lang, v.domaine)}</span></span></div>`).join('');
+          (/(^|\.)google\./i.test(first.referrer || '') ? `<div id="vzMotsCles" data-session="${escH(sessionId)}" style="margin:0 0 12px;"><p class="vz-note">Recherche Google : rapprochement en cours…</p></div>` : '') +
+          visits.map(v => `<div class="vz-step"><span class="t">${(parisDT(v.visited_at).split(' ')[1]||'').slice(0,5)}</span><span>${pageLabel(v.page)}${v.site && v.site !== 'slp' ? ' <span class="vz-note">(' + SITE_LABELS[v.site] + ')</span>' : ''} <span class="vz-note">${langDom(v.lang, v.domaine)}${v.duree ? ' · ' + dureeTxt(v.duree) : ''}</span></span></div>`).join('');
       }
       if (visits.length){
         const autres = data.autres_sessions || [];
@@ -4435,6 +4467,7 @@
       const jm = document.getElementById('vzJourney');
       if (jm.parentElement !== document.body) document.body.appendChild(jm); // la fenêtre vivait dans l'onglet « Visites des sites » : cachée depuis « Contacts à suivre »
       jm.classList.add('open');
+      if (document.getElementById('vzMotsCles')) chargerMotsCles(sessionId);
     } catch(e){
       showToast('Erreur lors du chargement du parcours');
     }
