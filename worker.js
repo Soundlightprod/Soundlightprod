@@ -921,7 +921,7 @@ function withVideoTracking(resp, url) {
   if (!ct.includes("text/html") || /^\/(admin|mon-agenda)/.test(url.pathname)) return resp;
   return new HTMLRewriter().on("head", {
     // consent.js doit être chargé AVANT le script de suivi de chaque page (il complète l'envoi de la visite).
-    element(el) { el.prepend('<script src="/consent.js"></script>', { html: true }); },
+    element(el) { el.prepend('<script src="/consent.js"></script>' + (/^(www\.)?soundlightprod\.(fr|com)$/.test(url.hostname) ? '<script src="/temps.js"></script>' : ""), { html: true }); },
   }).on("body", {
     element(el) { el.append('<script src="/video-clean.js" defer></script><script src="/yt-track.js" defer></script><script src="/chat.js" defer></script><script src="/suivez.js" defer></script><script src="/contact-track.js" defer></script><script src="/a11y.js" defer></script><script src="/jsonld-events.js" defer></script>' + (/^(www\.)?soundlightprod\.(fr|com)$/.test(url.hostname) ? '<script src="/carte-concerts.js" defer></script>' : ""), { html: true }); },
   }).transform(resp);
@@ -1020,6 +1020,14 @@ async function performanceDepartements(env, url, cutoff) {
   return { total: lignes.length, situes, liste: Object.values(deps).sort((a, b) => b.visiteurs - a.visiteurs || b.contacts - a.contacts) };
 }
 // Communes saisies par les clients dans les formulaires de contact (uniquement le nom du lieu et le nombre de demandes).
+// Temps passé (SuiviStats, site SLP) : par visite (somme des pages) et par page, sur les seules visites chronométrées, hors robots.
+async function tempsPasse(env, url, cutoff) {
+  const ou = "is_bot = 0 AND site = 'slp' AND session_id IS NOT NULL AND duree IS NOT NULL AND (? IS NULL OR visited_at >= ?) AND " + siteWhere(url);
+  const v = ((await env.DB.prepare("SELECT SUM(duree) AS s FROM page_visits WHERE " + ou + " GROUP BY session_id ORDER BY s").bind(cutoff, cutoff).all()).results || []).map((x) => x.s);
+  if (!v.length) return null;
+  const pages = (await env.DB.prepare("SELECT artist_slug AS page, COUNT(*) AS n, ROUND(AVG(duree)) AS moyenne FROM page_visits WHERE " + ou + " GROUP BY artist_slug ORDER BY (COUNT(*) >= 3) DESC, moyenne DESC LIMIT 10").bind(cutoff, cutoff).all()).results || [];
+  return { visites: v.length, moyenne: Math.round(v.reduce((a, b) => a + b, 0) / v.length), mediane: v[Math.floor((v.length - 1) / 2)], courtes: v.filter((s) => s < 10).length, longues: v.filter((s) => s >= 60).length, pages };
+}
 // (carte « Des concerts près de chez vous ? », voir plus bas : totaux par réponse sur la période)
 async function totauxCarte(env, url, cutoff) {
   const p = ["(? IS NULL OR jour >= substr(?, 1, 10))"], v = [cutoff, cutoff], jour = /^\d{4}-\d{2}-\d{2}$/, f = url.searchParams.get("from"), t = url.searchParams.get("to");
@@ -2100,6 +2108,18 @@ export default {
         return json({ commune: c.nom }, 200, origin);
       }
 
+      // POST /api/temps — { session_id, page, s } : secondes d'affichage de la page (/temps.js, site SLP), ajoutées à la visite déjà enregistrée.
+      if (url.pathname === "/api/temps" && request.method === "POST") {
+        const b = await request.json().catch(() => ({})) || {};
+        const s = Math.min(3600, Math.round(Number(b.s)));
+        if (!(s >= 1) || typeof b.session_id !== "string" || typeof b.page !== "string" || b.session_id.length > 60 || b.page.length > 200 || request.headers.get("Origin") !== url.origin) return json({ ok: false }, 400, origin);
+        try {
+          await env.DB.prepare("UPDATE page_visits SET duree = MAX(COALESCE(duree, 0), ?) WHERE id = (SELECT id FROM page_visits WHERE session_id = ? AND artist_slug = ? AND site = 'slp' AND visited_at >= datetime('now', '-6 hours') ORDER BY id DESC LIMIT 1)")
+            .bind(s, b.session_id, b.page).run();
+        } catch (e) { console.error("temps", e && e.message); }
+        return json({ ok: true }, 200, origin);
+      }
+
       // POST /api/carte-concerts — { r } : réponses à la carte « Des concerts près de chez vous ? » (/carte-concerts.js).
       // Totaux anonymes par jour, sans identifiant. Après un oui ou un non, le cookie slp_carte évite de reposer la question pendant 6 mois.
       if (url.pathname === "/api/carte-concerts" && request.method === "POST") {
@@ -2920,7 +2940,7 @@ export default {
         const session = url.searchParams.get("session");
         if (!session) return json({ visits: [] }, 200, origin);
         const { results } = await env.DB.prepare(
-          "SELECT id, artist_slug as page, visited_at, site, network, device, referrer, lang, domaine, city, postal_code, country, lieu_source FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC"
+          "SELECT id, artist_slug as page, visited_at, site, network, device, referrer, lang, domaine, city, postal_code, country, lieu_source, duree FROM page_visits WHERE session_id = ? ORDER BY visited_at ASC"
         ).bind(session).all();
         // Même visiteur (identifiant accepté) : ses autres sessions, pour voir ses retours et ce qu'il a consulté.
         const vrow = await env.DB.prepare("SELECT visitor_id FROM page_visits WHERE session_id = ? AND visitor_id IS NOT NULL LIMIT 1").bind(session).first();
@@ -2937,7 +2957,7 @@ export default {
         const artist = url.searchParams.get("artist");
         if (!artist) return json({ total: 0, visits: [] }, 200, origin);
         const { results } = await env.DB.prepare(
-          "SELECT id, city, region, country, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine, lieu_source FROM page_visits WHERE artist_slug = ? AND " + siteWhere(url) + " ORDER BY visited_at DESC LIMIT 200"
+          "SELECT id, city, region, country, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine, lieu_source, duree FROM page_visits WHERE artist_slug = ? AND " + siteWhere(url) + " ORDER BY visited_at DESC LIMIT 200"
         ).bind(artist).all();
         const totalRow = await env.DB.prepare(
           "SELECT COUNT(*) as n FROM page_visits WHERE artist_slug = ? AND " + siteWhere(url)
@@ -3128,6 +3148,7 @@ export default {
           total: totalRow?.n || 0,
           retours,
           performance: suivi ? await essai(() => performanceDepartements(env, url, cutoff)) : undefined,
+          temps: suivi ? await essai(() => tempsPasse(env, url, cutoff)) : undefined,
           carte_concerts: suivi ? await essai(() => totauxCarte(env, url, cutoff)) : undefined,
           communes_demandes: suivi ? await essai(() => communesDemandes(env, url, cutoff)) : undefined,
           by_country: byCountry.results,
