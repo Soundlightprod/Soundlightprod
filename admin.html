@@ -312,6 +312,7 @@
   .vz-feed .it:first-child{border-top:0;} .vz-feed .it:hover{background:rgba(255,178,56,.07);}
   .vz-feed .t{font-family:'JetBrains Mono',monospace; font-size:.76rem; color:var(--muted);}
   .vz-feed .m{color:var(--muted); font-size:.78rem;}
+  .vz-temps{color:var(--amber); font-size:.78rem; font-weight:700; margin-top:2px; text-transform:none;} .vz-temps.non{color:var(--muted); font-weight:400;}
   .vz-more{margin:0 0 14px;} .vz-more summary{cursor:pointer; color:var(--muted); font-size:.88rem; padding:10px 0; list-style:none;} .vz-more summary::before{content:'▸ ';} .vz-more[open] summary::before{content:'▾ ';}
   .vz-modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:400; padding:20px;} .vz-modal.open{display:flex;}
   .vz-modal-box{background:var(--ink-2); border:1px solid var(--line); border-radius:16px; padding:18px 20px; width:min(520px,100%); max-height:80vh; overflow:auto;}
@@ -1827,6 +1828,7 @@
       if (!d.site) w.lastChild.textContent = who + ' · ' + ((MT_SITES[r.site] || {}).nom || r.site);
       if (r.session_id){ const sid = mtEl('i', null, '#' + String(r.session_id).slice(-4)); w.appendChild(sid); }
       it.append(mtEl('span', 't', dt.toLocaleTimeString('fr-FR', { timeZone:'Europe/Paris', hour:'2-digit', minute:'2-digit' })), mtEl('span', 'p', dbPageName(r.page)), w);
+      const tps = tempsTxt(r); if (tps) w.appendChild(mtEl('div', 'vz-temps' + (r.duree ? '' : ' non'), tps));
       if (r.session_id) it.addEventListener('click', () => showJourney(r.session_id));
       lg.appendChild(it);
     });
@@ -4033,9 +4035,15 @@
     if (/mobile|tablette/i.test(device || '') && !/free sas|freebox|dsl|ftt[hx]|broadband|residentiel|spacex|starlink|static ip/i.test(n)) return '⚠️ lieu peu fiable (réseau mobile possible)';
     return (!country || country === 'FR') && GRANDES_VILLES.test(postal || '') ? '≈ ville approximative' : '';
   }
+  // Temps passé dans les listes de visites : mesuré sur SLP et la boutique depuis le 01/01/2027 à 19h30 (rien d'affiché ailleurs ni avant).
+  function tempsTxt(v){
+    if (v.duree) return '⏱ ' + dureeTxt(v.duree);
+    return ['slp', 'store'].includes(v.site || 'slp') && String(v.visited_at || '') >= '2027-01-01 18:30:00' ? '⏱ non mesuré' : '';
+  }
+  function tempsHtml(v){ const t = tempsTxt(v); return t ? `<div class="vz-temps${v.duree ? '' : ' non'}">${t}</div>` : ''; }
   function visitorInfo(v){
     const bits = [lieuDouteux(v.network, v.device, v.postal_code, v.country), v.network, v.device, v.referrer ? 'via ' + refLabel(v.referrer) : ''].filter(Boolean);
-    return bits.length ? `<div style="color:var(--muted); font-size:0.76rem; margin-top:2px;">${bits.join(' · ')}${v.is_bot ? ' · 🤖 robot' : ''}</div>` : '';
+    return (bits.length ? `<div style="color:var(--muted); font-size:0.76rem; margin-top:2px;">${bits.join(' · ')}${v.is_bot ? ' · 🤖 robot' : ''}</div>` : '') + tempsHtml(v);
   }
   const LANGS = { fr:'🇫🇷 FR', en:'🇬🇧 EN', es:'🇪🇸 ES', it:'🇮🇹 IT' };
   const langLabel = (l) => LANGS[l] || String(l || '').toUpperCase();
@@ -4227,7 +4235,7 @@
       const when = d ? `${d.split('-').reverse().slice(0,2).join('/')} ${(t||'').slice(0,5)}` : '';
       const loc = [p.city, p.region].filter(Boolean).join(', ') || p.country || 'Lieu inconnu';
       const meta = [langDom(p.lang, p.domaine), p.device, p.referrer ? 'via ' + refLabel(p.referrer) : 'accès direct', p.network].filter(Boolean).join(' · ');
-      return `<div class="it" onclick="${p.session_id ? `showJourney('${p.session_id}')` : ''}"><span class="t">${when}</span><span>${pageLabel(p.page)} ${currentVisitsSite ? '' : siteTag(p.site)}</span><span>${loc}<div class="m">${meta}</div></span><span class="m">${p.session_id ? 'Parcours →' : ''}</span></div>`;
+      return `<div class="it" onclick="${p.session_id ? `showJourney('${p.session_id}')` : ''}"><span class="t">${when}</span><span>${pageLabel(p.page)} ${currentVisitsSite ? '' : siteTag(p.site)}${tempsHtml(p)}</span><span>${loc}<div class="m">${meta}</div></span><span class="m">${p.session_id ? 'Parcours →' : ''}</span></div>`;
     }).join('') || '<p class="vz-note">Aucune visite sur la période.</p>';
   }
 

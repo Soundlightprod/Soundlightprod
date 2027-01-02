@@ -1370,7 +1370,7 @@ async function dashboardData(env, siteParam, daysParam, offParam, scopeParam) {
   const start = `date(${today}, '-${days - 1} day')`;
   const pStart = `date(${today}, '-${2 * days - 1} day')`;
   const pEnd = `date(${today}, '-${days} day')`;
-  const vWith = (extra) => `v AS (SELECT session_id, site, artist_slug AS page, visited_at, device, referrer, city, postal_code, country, network, latitude, longitude, date(visited_at, ${PARIS_OFFSET("visited_at")}) AS jour, CAST(strftime('%H', datetime(visited_at, ${PARIS_OFFSET("visited_at")})) AS INTEGER) AS h FROM page_visits WHERE is_bot = 0 AND ${notTest("visited_at")}${privSql(suivi)}${extra} AND visited_at >= datetime('now', '-${Math.max(2 * days + 2, 16)} days'))`;
+  const vWith = (extra) => `v AS (SELECT session_id, site, artist_slug AS page, visited_at, device, referrer, city, postal_code, country, network, duree, latitude, longitude, date(visited_at, ${PARIS_OFFSET("visited_at")}) AS jour, CAST(strftime('%H', datetime(visited_at, ${PARIS_OFFSET("visited_at")})) AS INTEGER) AS h FROM page_visits WHERE is_bot = 0 AND ${notTest("visited_at")}${privSql(suivi)}${extra} AND visited_at >= datetime('now', '-${Math.max(2 * days + 2, 16)} days'))`;
   const vS = vWith(site ? ` AND site = '${site}'` : "");
   const vAll = vWith("");
   const cur = `jour >= ${start} AND jour <= ${today}`;
@@ -1397,7 +1397,7 @@ async function dashboardData(env, siteParam, daysParam, offParam, scopeParam) {
     q(`WITH ${vS}, s AS (SELECT session_id, MIN(jour) AS jour, COUNT(*) AS n FROM v WHERE ${jCmp} GROUP BY session_id) SELECT jour, COUNT(*) AS visiteurs, SUM(n) AS pages, SUM(CASE WHEN n = 1 THEN 1 ELSE 0 END) AS rebonds FROM s GROUP BY jour`),
     q(`WITH ${vS}, a AS (SELECT session_id, jour, MIN(h) AS h FROM v WHERE ${jCmp} GROUP BY session_id, jour) SELECT jour, h, COUNT(*) AS n FROM a GROUP BY jour, h`),
     // journal des pages vues : qui (ville, appareil, réseau, provenance) et à quelle heure, les plus récentes d'abord
-    q(`WITH ${vS} SELECT session_id, site, page, visited_at, city, postal_code, country, device, network, referrer FROM v WHERE ${cur} ORDER BY visited_at DESC LIMIT 300`),
+    q(`WITH ${vS} SELECT session_id, site, page, visited_at, city, postal_code, country, device, network, referrer, duree FROM v WHERE ${cur} ORDER BY visited_at DESC LIMIT 300`),
     // carte des connexions : lieux regroupés (arrondi ~1 km), mêmes filtres que le reste du tableau (sans robots ni tests)
     q(`WITH ${vS} SELECT ROUND(latitude, 2) AS lat, ROUND(longitude, 2) AS lng, MAX(city) AS city, MAX(country) AS country, site, COUNT(DISTINCT session_id) AS visiteurs, COUNT(*) AS pages FROM v WHERE ${cur} AND latitude IS NOT NULL AND longitude IS NOT NULL GROUP BY ROUND(latitude, 2), ROUND(longitude, 2), site ORDER BY visiteurs DESC LIMIT 500`),
   ]);
@@ -3107,7 +3107,7 @@ export default {
         return cachedAdminJson(url, 120, origin, async () => {
         const cutoff = periodCutoff(url.searchParams.get("period"));
         const { results } = await env.DB.prepare(
-          `SELECT id, artist_slug as page, city, region, country, latitude, longitude, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine, lieu_source
+          `SELECT id, artist_slug as page, city, region, country, latitude, longitude, visited_at, session_id, site, network, device, referrer, is_bot, postal_code, lang, domaine, lieu_source, duree
            FROM page_visits WHERE latitude IS NOT NULL AND longitude IS NOT NULL
            AND (? IS NULL OR visited_at >= ?) AND ` + siteWhere(url) + `
            ORDER BY visited_at DESC LIMIT 1000`
