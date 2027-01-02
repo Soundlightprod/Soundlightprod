@@ -1814,7 +1814,7 @@
 
     // journal des pages vues : heure (Paris), page, et qui (ville, appareil, réseau, provenance)
     const lg = document.getElementById('dbVues'); lg.replaceChildren();
-    const vues = d.vues || [];
+    const vues = d.vues || [], totaux = totauxSessions(vues);
     document.getElementById('dbVuesNote').textContent = vues.length ? `${vues.length >= 300 ? '300 dernières' : vues.length} pages vues · clique pour voir le parcours` : '';
     if (!vues.length) lg.appendChild(mtEl('p', 'empty', 'Aucune page vue sur cette période.'));
     let dernierJour = '';
@@ -1828,7 +1828,7 @@
       if (!d.site) w.lastChild.textContent = who + ' · ' + ((MT_SITES[r.site] || {}).nom || r.site);
       if (r.session_id){ const sid = mtEl('i', null, '#' + String(r.session_id).slice(-4)); w.appendChild(sid); }
       it.append(mtEl('span', 't', dt.toLocaleTimeString('fr-FR', { timeZone:'Europe/Paris', hour:'2-digit', minute:'2-digit' })), mtEl('span', 'p', dbPageName(r.page)), w);
-      const tps = tempsTxt(r); if (tps) w.appendChild(mtEl('div', 'vz-temps' + (r.duree ? '' : ' non'), tps));
+      const tps = tempsTxt(r) && tempsTxt(r) + totalTxt(r, totaux); if (tps) w.appendChild(mtEl('div', 'vz-temps' + (r.duree ? '' : ' non'), tps));
       if (r.session_id) it.addEventListener('click', () => showJourney(r.session_id));
       lg.appendChild(it);
     });
@@ -4040,7 +4040,10 @@
     if (v.duree) return '⏱ ' + dureeTxt(v.duree);
     return ['slp', 'store'].includes(v.site || 'slp') && String(v.visited_at || '') >= '2027-01-01 18:30:00' ? '⏱ non mesuré' : '';
   }
-  function tempsHtml(v){ const t = tempsTxt(v); return t ? `<div class="vz-temps${v.duree ? '' : ' non'}">${t}</div>` : ''; }
+  // Total de la visite (toutes ses pages), ajouté au temps de la page quand la visite en compte plusieurs.
+  function totauxSessions(liste){ const m = {}; (liste || []).forEach(v => { if (!v.session_id) return; const t = m[v.session_id] || (m[v.session_id] = { n:0, s:0 }); t.n++; t.s += v.duree || 0; }); return m; }
+  function totalTxt(v, totaux){ const t = totaux && totaux[v.session_id]; return t && t.n > 1 && t.s ? ` · visite entière : ${dureeTxt(t.s)}` : ''; }
+  function tempsHtml(v, totaux){ const t = tempsTxt(v) && tempsTxt(v) + totalTxt(v, totaux); return t ? `<div class="vz-temps${v.duree ? '' : ' non'}">${t}</div>` : ''; }
   function visitorInfo(v){
     const bits = [lieuDouteux(v.network, v.device, v.postal_code, v.country), v.network, v.device, v.referrer ? 'via ' + refLabel(v.referrer) : ''].filter(Boolean);
     return (bits.length ? `<div style="color:var(--muted); font-size:0.76rem; margin-top:2px;">${bits.join(' · ')}${v.is_bot ? ' · 🤖 robot' : ''}</div>` : '') + tempsHtml(v);
@@ -4230,12 +4233,13 @@
     const max = top.length ? top[0][1] : 1;
     document.getElementById('vzTopPages').innerHTML = top.slice(0, 10).map(([k, n]) => { const [site, page] = k.split('|'); return `
       <div class="row" onclick="showVisitDetail('${page}','${site}')"><div class="bl"><span class="f" style="width:${Math.round(n*100/max)}%"></span><span>${pageLabel(page)}${currentVisitsSite ? '' : ' <span class="vz-note">· ' + (SITE_LABELS[site]||site) + '</span>'}</span></div><span class="n">${n}</span></div>`; }).join('') || '<p class="vz-note">Aucune visite sur la période.</p>';
+    const totaux = totauxSessions(pts);
     document.getElementById('vzFeed').innerHTML = pts.slice(0, 15).map(p => {
       const [d, t] = parisDT(p.visited_at).split(' ');
       const when = d ? `${d.split('-').reverse().slice(0,2).join('/')} ${(t||'').slice(0,5)}` : '';
       const loc = [p.city, p.region].filter(Boolean).join(', ') || p.country || 'Lieu inconnu';
       const meta = [langDom(p.lang, p.domaine), p.device, p.referrer ? 'via ' + refLabel(p.referrer) : 'accès direct', p.network].filter(Boolean).join(' · ');
-      return `<div class="it" onclick="${p.session_id ? `showJourney('${p.session_id}')` : ''}"><span class="t">${when}</span><span>${pageLabel(p.page)} ${currentVisitsSite ? '' : siteTag(p.site)}${tempsHtml(p)}</span><span>${loc}<div class="m">${meta}</div></span><span class="m">${p.session_id ? 'Parcours →' : ''}</span></div>`;
+      return `<div class="it" onclick="${p.session_id ? `showJourney('${p.session_id}')` : ''}"><span class="t">${when}</span><span>${pageLabel(p.page)} ${currentVisitsSite ? '' : siteTag(p.site)}${tempsHtml(p, totaux)}</span><span>${loc}<div class="m">${meta}</div></span><span class="m">${p.session_id ? 'Parcours →' : ''}</span></div>`;
     }).join('') || '<p class="vz-note">Aucune visite sur la période.</p>';
   }
 
@@ -4413,7 +4417,7 @@
     tb.innerHTML = (r.liste || []).length ? r.liste.map(v => {
       const d = parisDT(v.derniere).split(' ')[0].split('-').reverse().slice(0,2).join('/');
       const pages = String(v.pages_vues || '').split(',').filter(Boolean).slice(0,6).map(pageLabel).join(' · ');
-      return `<tr onclick="showJourney('${escapeAttr(v.derniere_session)}')"><td><div class="bl"><span>🔁 <b>${v.sessions}</b> passages · ${escH([v.ville || 'Ville inconnue', lieuDouteux(v.reseau, v.appareil, v.code_postal)].filter(Boolean).join(' · '))} · ${escH(v.appareil || '')} · dernier le ${d}<br><span class="vz-note">${pages}</span></span></div></td></tr>`;
+      return `<tr onclick="showJourney('${escapeAttr(v.derniere_session)}')"><td><div class="bl"><span>🔁 <b>${v.sessions}</b> passages · ${escH([v.ville || 'Ville inconnue', lieuDouteux(v.reseau, v.appareil, v.code_postal)].filter(Boolean).join(' · '))} · ${escH(v.appareil || '')} · dernier le ${d}${tempsTxt({ duree:v.derniere_duree, site:v.site, visited_at:v.derniere }) ? ' · <b>' + tempsTxt({ duree:v.derniere_duree, site:v.site, visited_at:v.derniere }) + '</b>' : ''}<br><span class="vz-note">${pages}</span></span></div></td></tr>`;
     }).join('') : '<tr><td class="vz-note" style="cursor:default">Aucun retour pour l’instant : les visiteurs identifiés apparaissent ici dès leur 2ᵉ visite.</td></tr>';
   }
 
@@ -4468,7 +4472,7 @@
         const autres = data.autres_sessions || [];
         body.innerHTML += data.visitor_connu
           ? (autres.length
-              ? `<p class="vz-note" style="margin:14px 0 6px;"><b>🔁 Visiteur de retour</b> : ${autres.length} autre(s) passage(s)</p>` + autres.map(a => `<div class="vz-step"><span class="t">${parisDT(a.debut).split(' ')[0].split('-').reverse().slice(0,2).join('/')}</span><span>${a.pages} page(s) · ${String(a.parcours || '').split(' › ').map(pageLabel).join(' › ')}</span></div>`).join('')
+              ? `<p class="vz-note" style="margin:14px 0 6px;"><b>🔁 Visiteur de retour</b> : ${autres.length + 1} passages, du plus récent au plus ancien</p>` + [{ session_id:sessionId, debut:visits[0].visited_at, pages:visits.length, parcours:visits.map(v => v.page).join(' › '), duree:visits.reduce((t, v) => t + (v.duree || 0), 0), site:visits[0].site, ici:true }, ...autres].sort((a, b) => String(b.debut).localeCompare(String(a.debut))).map(a => `<div class="vz-step"${a.ici ? '' : ` style="cursor:pointer" onclick="showJourney('${escapeAttr(a.session_id)}')"`}><span class="t">${quandTxt(a.debut).replace(' à ', '<br>')}</span><span>${a.pages} page(s)${a.ici ? ' · <b>affiché ci-dessus</b>' : ''} · ${String(a.parcours || '').split(' › ').map(pageLabel).join(' › ')}${tempsHtml({ duree:a.duree, site:a.site, visited_at:a.debut })}</span></div>`).join('')
               : '<p class="vz-note" style="margin:14px 0 0;">Visiteur identifié (il a accepté le suivi) : première visite connue.</p>')
           : '<p class="vz-note" style="margin:14px 0 0;">Visiteur non identifié (pas encore de choix, ou refus) : ses retours ne sont pas suivis.</p>';
       }
